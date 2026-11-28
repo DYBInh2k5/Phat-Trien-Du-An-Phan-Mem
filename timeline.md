@@ -57,6 +57,7 @@ Trưởng nhóm & Quản lý: **Võ Duy Bình (PM / Lead BA)**
 13. **Tuần 13 (Nghiệm thu UAT)**: Thẩm định toàn diện 43 Use Cases đạt kết quả Pass 100%.
 14. **Tuần 14 (Release Packaging & Hướng dẫn Sử dụng)**: Đóng gói Release v1.0, biên soạn `docs/DEPLOYMENT_GUIDE.md` và `docs/API_SPECIFICATION.md`.
 15. **Tuần 15 (Tổng kết Đồ án & Kịch bản Bảo vệ)**: Đánh giá KPI 5 thành viên (20% mỗi người - 100% hoàn thành) và dàn ý thuyết trình bảo vệ đồ án.
+16. **Tuần 16 (28/11/2026 — Hoàn thiện Sản phẩm)**: CRUD Học sinh + Excel Import/Export, Pagination Server-side, Layout Navy HSU Enterprise, BGH Dashboard recharts, AuditLogsPage, ProfilePage, ErrorBoundary, Notifications Broadcast, Điểm danh 2 cấp UAT-06. Đã push lên GitHub (DYBInh2k5) & GitHub (Osutsuki93).
 
 ---
 
