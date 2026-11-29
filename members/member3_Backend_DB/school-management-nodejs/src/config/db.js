@@ -132,7 +132,7 @@ export async function initDatabaseSchema() {
         status VARCHAR(20) DEFAULT 'APPROVED' -- Trạng thái: DRAFT / APPROVED / LOCKED
       );
 
-      -- 4. BẢNG ĐIỂM DANH CHUYÊN CẦN HÀNG NGÀY
+      -- 4. BẢNG ĐIỂM DANH CHUYÊN CẦN HÀNG NGÀY (Hỗ trợ Điểm danh 2 cấp: period 0 = GVCN đầu giờ, 1..10 = GVBM theo tiết)
       CREATE TABLE IF NOT EXISTS attendances (
         id SERIAL PRIMARY KEY,
         student_id INT,
@@ -140,7 +140,11 @@ export async function initDatabaseSchema() {
         student_name VARCHAR(100),
         class_name VARCHAR(30),
         att_date VARCHAR(20) NOT NULL,
-        status VARCHAR(30) NOT NULL,      -- PRESENT / LATE / ABSENT
+        period INT NOT NULL DEFAULT 0,    -- 0 = GVCN đầu giờ, 1..10 = tiết học GVBM
+        subject_name VARCHAR(100),        -- Tên môn học (khi điểm danh theo tiết)
+        recorded_by VARCHAR(100),         -- Username người thực hiện điểm danh
+        late_minutes INT NOT NULL DEFAULT 0, -- Số phút đi trễ (khi LATE)
+        status VARCHAR(30) NOT NULL,      -- PRESENT / LATE / EXCUSED / UNEXCUSED
         note TEXT
       );
 
@@ -316,15 +320,21 @@ export async function initDatabaseSchema() {
       ALTER TABLE schedule_templates ADD COLUMN IF NOT EXISTS room VARCHAR(50);
     `);
 
-    // ===== UNIQUE constraint cho attendances (idempotent) =====
+    // ===== Bổ sung cột & UNIQUE constraint điểm danh 2 cấp (UAT-06) cho attendances (idempotent) =====
     await query(`
+      ALTER TABLE attendances ADD COLUMN IF NOT EXISTS period INT NOT NULL DEFAULT 0;
+      ALTER TABLE attendances ADD COLUMN IF NOT EXISTS subject_name VARCHAR(100);
+      ALTER TABLE attendances ADD COLUMN IF NOT EXISTS recorded_by VARCHAR(100);
+      ALTER TABLE attendances ADD COLUMN IF NOT EXISTS late_minutes INT NOT NULL DEFAULT 0;
+      ALTER TABLE attendances DROP CONSTRAINT IF EXISTS uq_attendances_student_class_date;
+      ALTER TABLE attendances DROP CONSTRAINT IF EXISTS uq_attendance_student_date;
       DO $$ BEGIN
         IF NOT EXISTS (
-          SELECT 1 FROM pg_constraint WHERE conname = 'uq_attendances_student_class_date'
+          SELECT 1 FROM pg_constraint WHERE conname = 'uq_attendances_student_class_date_period'
         ) THEN
           ALTER TABLE attendances
-            ADD CONSTRAINT uq_attendances_student_class_date
-            UNIQUE (student_code, class_name, att_date);
+            ADD CONSTRAINT uq_attendances_student_class_date_period
+            UNIQUE (student_code, class_name, att_date, period);
         END IF;
       END $$;
     `);

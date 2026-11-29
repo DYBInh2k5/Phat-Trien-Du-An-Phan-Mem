@@ -136,11 +136,11 @@ describe('AttendancePage', () => {
       expect(screen.getByText('Nguyễn Thị Ánh')).toBeInTheDocument();
     });
 
-    const saveBtn = screen.getByRole('button', { name: /Lưu điểm danh/i });
+    const saveBtn = screen.getByRole('button', { name: /Lưu (điểm danh|Đầu giờ|Tiết)/i });
     expect(saveBtn).not.toBeDisabled();
   });
 
-  // C. Ngày không có lịch học → text "Không có tiết học", nút lưu disabled
+  // C. Ngày không có lịch học → text "không có lịch học", nút lưu disabled
   it('C. Ngày không có lịch học: hiển thị thông báo và nút lưu bị disabled', async () => {
     useAuth.mockReturnValue(gvcnAuth);
     fetchSchedulePageData.mockResolvedValue(makeScheduleEmpty());
@@ -149,10 +149,10 @@ describe('AttendancePage', () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText(/Không có tiết học/i)).toBeInTheDocument();
+      expect(screen.getByText(/không có (tiết|lịch) học/i)).toBeInTheDocument();
     });
 
-    const saveBtn = screen.getByRole('button', { name: /Lưu điểm danh/i });
+    const saveBtn = screen.getByRole('button', { name: /Lưu (điểm danh|Đầu giờ|Tiết)/i });
     expect(saveBtn).toBeDisabled();
   });
 
