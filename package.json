@@ -12,10 +12,17 @@
     "test": "npm test --prefix members/member3_Backend_DB/school-management-nodejs && npm run test:unit --prefix members/member4_Logic_Security && node -e \"import('./members/member5_Modules_QA/tests/unitTestingSuite.test.js').then(m => m.runSystemUnitTests())\"",
     "test:backend": "npm test --prefix members/member3_Backend_DB/school-management-nodejs",
     "test:security": "npm run test:unit --prefix members/member4_Logic_Security",
-    "test:qa": "node -e \"import('./members/member5_Modules_QA/tests/unitTestingSuite.test.js').then(m => m.runSystemUnitTests())\""
+    "test:qa": "node -e \"import('./members/member5_Modules_QA/tests/unitTestingSuite.test.js').then(m => m.runSystemUnitTests())\"",
+    "test:gaps": "node members/member5_Modules_QA/tests/gapDetection.test.js",
+    "test:e2e": "cypress run",
+    "test:e2e:open": "cypress open",
+    "test:e2e:vi": "node members/member5_Modules_QA/scripts/doi-ten-thu-muc-anh.mjs",
+    "start:preview": "npm run build --prefix members/member2_Frontend && npm run preview --prefix members/member2_Frontend",
+    "ci:local": "npm run test:qa && npm run build && npm run test:e2e"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^9.1.2",
+    "cypress": "^16.4.0"
   },
   "dependencies": {
     "@neon/config": "^1.14.6",

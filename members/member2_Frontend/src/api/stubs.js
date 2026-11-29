@@ -818,3 +818,129 @@ export const importStudents = async (rows) => {
   if (!data?.success) throw new Error(data?.message || 'Import học sinh thất bại');
   return data.data ?? { inserted: 0, skipped: [] };
 };
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SPRINT 6 — LỚP GỌI API CHO 4 PBI CÒN LẠI (member5 bàn giao)
+// KAN-159 (import Excel) · KAN-166 (lịch thi + đổi mật khẩu)
+// KAN-171 (dashboard chuyên cần) · KAN-177 (nhật ký rèn luyện)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * Lấy lịch thi theo lớp/học kỳ (GET /api/exams).
+ * @param {{className?: string, semester?: string, schoolYear?: string}} [params]
+ * @returns {Promise<Array<Object>>} Danh sách lịch thi (snake_case từ backend).
+ * @throws {Error} khi backend phản hồi lỗi.
+ */
+export const fetchExams = async ({ className, semester, schoolYear } = {}) => {
+  const qs = new URLSearchParams();
+  if (className) qs.set('className', className);
+  if (semester) qs.set('semester', semester);
+  if (schoolYear) qs.set('schoolYear', schoolYear);
+  const suffix = qs.toString();
+  const data = await apiClient(`/exams${suffix ? `?${suffix}` : ''}`);
+  if (Array.isArray(data)) return data;
+  if (data?.success === false) throw new Error(data?.message || 'Không tải được lịch thi');
+  return data?.data ?? [];
+};
+
+/**
+ * Tạo lịch thi mới (POST /api/exams) — dành cho BGH/GV.
+ * @param {Object} payload { className, subjectName, examType, examDate, startTime, durationMinutes, room, note, semester, schoolYear }
+ * @returns {Promise<Object>} Bản ghi vừa tạo.
+ */
+export const createExam = async (payload) => {
+  const data = await apiClient('/exams', { method: 'POST', body: payload });
+  if (!data?.success) throw new Error(data?.message || 'Tạo lịch thi thất bại');
+  return data.data ?? data;
+};
+
+/**
+ * Cập nhật lịch thi (PUT /api/exams/:id).
+ * @param {number|string} id Mã lịch thi.
+ * @param {Object} payload Các trường cần cập nhật.
+ * @returns {Promise<Object>} Bản ghi sau cập nhật.
+ */
+export const updateExam = async (id, payload) => {
+  const data = await apiClient(`/exams/${encodeURIComponent(id)}`, { method: 'PUT', body: payload });
+  if (!data?.success) throw new Error(data?.message || 'Cập nhật lịch thi thất bại');
+  return data.data ?? data;
+};
+
+/**
+ * Xoá lịch thi (DELETE /api/exams/:id).
+ * @param {number|string} id Mã lịch thi.
+ * @returns {Promise<boolean>} true nếu xoá thành công.
+ */
+export const deleteExam = async (id) => {
+  const data = await apiClient(`/exams/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  if (!data?.success) throw new Error(data?.message || 'Xoá lịch thi thất bại');
+  return true;
+};
+
+/**
+ * Đổi mật khẩu khi đã đăng nhập (POST /api/auth/change-password).
+ * @param {{currentPassword: string, newPassword: string}} payload
+ * @returns {Promise<Object>} Kết quả từ backend.
+ * @throws {Error} khi mật khẩu cũ sai (backend trả 400).
+ */
+export const changePassword = async ({ currentPassword, newPassword }) => {
+  const data = await apiClient('/auth/change-password', {
+    method: 'POST',
+    body: { currentPassword, newPassword },
+  });
+  if (!data?.success) throw new Error(data?.message || 'Đổi mật khẩu thất bại');
+  return data;
+};
+
+/**
+ * Lấy nhật ký rèn luyện theo lớp (GET /api/conduct-records).
+ * @param {{className?: string, recordType?: string, fromDate?: string, toDate?: string}} [params]
+ * @returns {Promise<Array<Object>>} Danh sách bản ghi khen thưởng/vi phạm.
+ */
+export const fetchConductRecords = async ({ className, recordType, fromDate, toDate } = {}) => {
+  const qs = new URLSearchParams();
+  if (className) qs.set('className', className);
+  if (recordType) qs.set('recordType', recordType);
+  if (fromDate) qs.set('fromDate', fromDate);
+  if (toDate) qs.set('toDate', toDate);
+  const suffix = qs.toString();
+  const data = await apiClient(`/conduct-records${suffix ? `?${suffix}` : ''}`);
+  if (Array.isArray(data)) return data;
+  if (data?.success === false) throw new Error(data?.message || 'Không tải được nhật ký rèn luyện');
+  return data?.data ?? [];
+};
+
+/**
+ * Lấy nhật ký rèn luyện của một học sinh (GET /api/conduct-records/student/:code).
+ * @param {string} studentCode Mã học sinh.
+ * @returns {Promise<Array<Object>>} Danh sách bản ghi của học sinh đó.
+ */
+export const fetchStudentConductRecords = async (studentCode) => {
+  const data = await apiClient(`/conduct-records/student/${encodeURIComponent(studentCode)}`);
+  if (Array.isArray(data)) return data;
+  if (data?.success === false) throw new Error(data?.message || 'Không tải được nhật ký rèn luyện');
+  return data?.data ?? [];
+};
+
+/**
+ * Ghi nhận một bản ghi rèn luyện (POST /api/conduct-records).
+ * @param {Object} payload { studentCode, className, recordType, category, pointsDelta, description, recordDate }
+ * @returns {Promise<Object>} Bản ghi vừa tạo.
+ */
+export const createConductRecord = async (payload) => {
+  const data = await apiClient('/conduct-records', { method: 'POST', body: payload });
+  if (!data?.success) throw new Error(data?.message || 'Ghi nhận rèn luyện thất bại');
+  return data.data ?? data;
+};
+
+/**
+ * Xoá một bản ghi rèn luyện (DELETE /api/conduct-records/:id).
+ * @param {number|string} id Mã bản ghi.
+ * @returns {Promise<boolean>} true nếu xoá thành công.
+ */
+export const deleteConductRecord = async (id) => {
+  const data = await apiClient(`/conduct-records/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  if (!data?.success) throw new Error(data?.message || 'Xoá bản ghi rèn luyện thất bại');
+  return true;
+};

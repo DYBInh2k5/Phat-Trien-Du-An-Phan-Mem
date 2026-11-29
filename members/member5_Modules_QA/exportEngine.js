@@ -895,3 +895,466 @@ export function exportTuitionReceiptToPDF(tuitionData) {
     status,
   };
 }
+
+// ════════════════════════════════════════════════════════════════════════════
+// PBI-42 / KAN-159 — ĐỘNG CƠ SINH FILE MẪU & KIỂM TRA DỮ LIỆU IMPORT ĐIỂM
+// ════════════════════════════════════════════════════════════════════════════
+// Phần việc thuộc Member 5 (QA/Export Engine): GradebookPage.jsx chỉ lo phần UI
+// chọn tệp và đổ dữ liệu vào lưới; toàn bộ việc SINH FILE MẪU .xlsx và
+// KIỂM TRA BIÊN ĐỘ ĐIỂM 0.0 – 10.0 được đặt ở đây để dùng chung cho cả
+// trình duyệt (member2) và bộ kiểm thử tự động (member5).
+
+/** Điểm số hợp lệ theo thang điểm 10 của Thông tư 22/2021/TT-BGDĐT. */
+export const SCORE_MIN = 0;
+export const SCORE_MAX = 10;
+
+/**
+ * Danh sách cột chuẩn của tệp mẫu import bảng điểm.
+ * Thứ tự cột này là HỢP ĐỒNG DỮ LIỆU với GradebookPage.jsx — đổi thứ tự sẽ
+ * làm lệch việc ánh xạ cột khi đọc tệp người dùng tải lên.
+ * @type {string[]}
+ */
+export const GRADEBOOK_IMPORT_HEADERS = [
+  'STT',
+  'Mã Học Sinh',
+  'Họ và Tên',
+  'Điểm Miệng',
+  'Điểm 15 Phút',
+  'Điểm 1 Tiết',
+  'Điểm Giữa Kỳ',
+  'Điểm Cuối Kỳ',
+];
+
+/**
+ * Các trường điểm trong một dòng import, kèm khóa snake_case tương ứng của CSDL.
+ * Dùng chung cho cả bộ kiểm thử lẫn tầng đọc tệp phía trình duyệt.
+ * @type {Array<{key: string, label: string, dbField: string}>}
+ */
+export const GRADEBOOK_IMPORT_SCORE_FIELDS = [
+  { key: 'scoreOral',      label: 'Điểm Miệng',     dbField: 'score_oral' },
+  { key: 'score15m',       label: 'Điểm 15 Phút',   dbField: 'score_15m' },
+  { key: 'score1Hour',     label: 'Điểm 1 Tiết',    dbField: 'score_1hour' },
+  { key: 'scoreMidTerm',   label: 'Điểm Giữa Kỳ',   dbField: 'score_mid_term' },
+  { key: 'scoreFinalTerm', label: 'Điểm Cuối Kỳ',   dbField: 'score_final_term' },
+];
+
+/**
+ * Sinh cấu trúc dữ liệu của tệp mẫu import bảng điểm (không ghi tệp).
+ * Tách riêng khỏi phần ghi .xlsx để bộ kiểm thử QA xác minh được nội dung
+ * mẫu ngay cả khi môi trường không cài SheetJS (chạy thuần Node.js).
+ *
+ * @param {{className?: string, subjectName?: string, semester?: string}} [options]
+ *   Thông tin bối cảnh để điền dòng minh họa cho đúng lớp/môn/học kỳ.
+ * @returns {{headers: string[], sampleRows: Array<Object>, instructions: string[]}}
+ *   Cấu trúc tệp mẫu gồm tiêu đề cột, 2 dòng minh họa và hướng dẫn sử dụng.
+ */
+export function buildGradebookImportTemplate(options = {}) {
+  const className   = options.className   || '10A1';
+  const subjectName = options.subjectName || 'Toán Học';
+  const semester    = options.semester    || 'HK1';
+
+  // Hai dòng minh họa giúp giáo viên nhận biết đúng định dạng ô điểm.
+  // Điểm minh họa nằm trong biên 0.0 – 10.0 và dùng 1 chữ số thập phân.
+  const sampleRows = [
+    {
+      STT: 1,
+      'Mã Học Sinh': 'HS001',
+      'Họ và Tên': 'Nguyễn Thị Ánh',
+      'Điểm Miệng': 8.5,
+      'Điểm 15 Phút': 9.0,
+      'Điểm 1 Tiết': 8.0,
+      'Điểm Giữa Kỳ': 8.5,
+      'Điểm Cuối Kỳ': 9.0,
+    },
+    {
+      STT: 2,
+      'Mã Học Sinh': 'HS002',
+      'Họ và Tên': 'Trần Văn Bảo',
+      'Điểm Miệng': 7.0,
+      'Điểm 15 Phút': 6.5,
+      'Điểm 1 Tiết': 7.5,
+      'Điểm Giữa Kỳ': 7.0,
+      'Điểm Cuối Kỳ': 7.5,
+    },
+  ];
+
+  const instructions = [
+    `Tệp mẫu nhập bảng điểm — Lớp ${className} · Môn ${subjectName} · Học kỳ ${semester}`,
+    '1. KHÔNG đổi tên hoặc thứ tự các cột ở dòng tiêu đề.',
+    '2. Cột "Mã Học Sinh" bắt buộc và phải khớp mã học sinh có trong hệ thống.',
+    '3. Điểm nhập theo thang 10, biên độ hợp lệ từ 0.0 đến 10.0, tối đa 1 chữ số thập phân.',
+    '4. Ô điểm để trống nghĩa là "chưa có điểm" — hệ thống bỏ qua, không coi là điểm 0.',
+    '5. Xóa 2 dòng minh họa trước khi nhập dữ liệu thật.',
+  ];
+
+  return { headers: [...GRADEBOOK_IMPORT_HEADERS], sampleRows, instructions };
+}
+
+/**
+ * Sinh và ghi tệp mẫu import bảng điểm ra đĩa dưới định dạng .xlsx.
+ * Tệp gồm 2 sheet: "Mau Nhap Diem" (dữ liệu mẫu) và "Huong Dan" (hướng dẫn).
+ * Thiếu SheetJS thì trả về cấu trúc dòng để nơi gọi tự sinh CSV/khác.
+ *
+ * @param {string} [outputDir='.'] Thư mục ghi tệp mẫu.
+ * @param {{className?: string, subjectName?: string, semester?: string}} [options]
+ * @returns {{success: boolean, fileName: string, rowCount: number, rows: Array<Object>,
+ *            filePath?: string, buffer?: Buffer}}
+ */
+export function exportGradebookImportTemplateToExcel(outputDir = '.', options = {}) {
+  const fileName = 'Mau_Import_BangDiem.xlsx';
+  const template = buildGradebookImportTemplate(options);
+  const fallback = {
+    success: true,
+    fileName,
+    rowCount: template.sampleRows.length,
+    rows: template.sampleRows,
+  };
+
+  try {
+    const lib = getXlsx();
+    if (!lib || !lib.utils) return fallback;
+
+    // Sheet 1: tiêu đề cột + 2 dòng minh họa
+    const aoa = [
+      template.headers,
+      ...template.sampleRows.map((row) => template.headers.map((h) => row[h] ?? '')),
+    ];
+    const dataSheet = lib.utils.aoa_to_sheet(aoa);
+    dataSheet['!cols'] = template.headers.map((h, i) => ({ wch: i === 0 ? 6 : Math.min(Math.max(h.length + 6, 12), 30) }));
+    // Dùng lại bộ style sổ điểm: header in đậm + nền xanh, hàng lẻ nền xám
+    styleGradeBookSheet(lib, dataSheet, aoa.length);
+
+    // Sheet 2: hướng dẫn sử dụng (mỗi dòng một bước)
+    const helpSheet = lib.utils.aoa_to_sheet(template.instructions.map((line) => [line]));
+    helpSheet['!cols'] = [{ wch: 95 }];
+
+    const workbook = lib.utils.book_new();
+    lib.utils.book_append_sheet(workbook, dataSheet, 'Mau Nhap Diem');
+    lib.utils.book_append_sheet(workbook, helpSheet, 'Huong Dan');
+
+    const filePath = `${outputDir.replace(/[\\/]+$/, '')}/${fileName}`;
+    try {
+      lib.writeFile(workbook, filePath);
+      return { ...fallback, filePath };
+    } catch {
+      return { ...fallback, buffer: lib.write(workbook, { type: 'buffer', bookType: 'xlsx' }) };
+    }
+  } catch (err) {
+    console.error('[exportEngine] exportGradebookImportTemplateToExcel error:', err?.message);
+    return fallback;
+  }
+}
+
+/**
+ * Kiểm tra và chuẩn hóa dữ liệu import bảng điểm trước khi ghi vào CSDL.
+ *
+ * Quy tắc nghiệp vụ (PBI-42):
+ *  - Mã học sinh bắt buộc, không rỗng, tối đa 30 ký tự.
+ *  - Mỗi ô điểm phải là số trong biên [0.0, 10.0]; ô trống được phép (bỏ qua).
+ *  - Điểm được làm tròn 1 chữ số thập phân theo Thông tư 22.
+ *  - Dòng không có bất kỳ đầu điểm nào bị coi là lỗi (không có gì để lưu).
+ *
+ * @param {Array<Object>} rows Dữ liệu thô đọc từ tệp .xlsx.
+ * @returns {{valid: boolean, rows: Array<Object>, errors: Array<{row: number, field: string, message: string}>}}
+ *   `valid` chỉ true khi KHÔNG có lỗi nào; `rows` là dữ liệu đã chuẩn hóa.
+ */
+export function validateGradebookImportRows(rows = []) {
+  const errors = [];
+  const normalized = [];
+
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return { valid: false, rows: [], errors: [{ row: 0, field: 'sheet', message: 'Tệp không có dòng dữ liệu nào.' }] };
+  }
+
+  rows.forEach((raw, index) => {
+    // Số dòng hiển thị cho người dùng = index + 2 (dòng 1 là tiêu đề trong Excel)
+    const displayRow = index + 2;
+    if (!raw || typeof raw !== 'object') {
+      errors.push({ row: displayRow, field: 'row', message: 'Dòng dữ liệu không hợp lệ.' });
+      return;
+    }
+
+    // Chấp nhận cả khóa camelCase (từ API) và nhãn tiếng Việt (từ tệp Excel)
+    const studentCode = String(
+      raw.studentCode ?? raw.student_code ?? raw['Mã Học Sinh'] ?? '',
+    ).trim();
+    const studentName = String(
+      raw.studentName ?? raw.student_name ?? raw['Họ và Tên'] ?? '',
+    ).trim();
+
+    if (!studentCode) {
+      errors.push({ row: displayRow, field: 'studentCode', message: 'Thiếu mã học sinh.' });
+      return;
+    }
+    if (studentCode.length > 30) {
+      errors.push({ row: displayRow, field: 'studentCode', message: `Mã học sinh vượt quá 30 ký tự (${studentCode.length}).` });
+      return;
+    }
+
+    const record = { studentCode, studentName };
+    let scoreFieldCount = 0;
+    let scoreErrorCount = 0;
+
+    for (const field of GRADEBOOK_IMPORT_SCORE_FIELDS) {
+      const rawValue = raw[field.key] ?? raw[field.dbField] ?? raw[field.label];
+      // Ô trống: được phép — nghĩa là "chưa có điểm", không phải điểm 0
+      if (rawValue === undefined || rawValue === null || String(rawValue).trim() === '') {
+        record[field.key] = null;
+        continue;
+      }
+
+      const num = Number(String(rawValue).replace(',', '.'));
+      if (!Number.isFinite(num)) {
+        errors.push({ row: displayRow, field: field.key, message: `${field.label} không phải là số hợp lệ ("${rawValue}").` });
+        scoreErrorCount += 1;
+        continue;
+      }
+      if (num < SCORE_MIN || num > SCORE_MAX) {
+        errors.push({
+          row: displayRow,
+          field: field.key,
+          message: `${field.label} = ${num} nằm ngoài biên độ ${SCORE_MIN.toFixed(1)} – ${SCORE_MAX.toFixed(1)}.`,
+        });
+        scoreErrorCount += 1;
+        continue;
+      }
+
+      record[field.key] = Math.round(num * 10) / 10; // làm tròn 1 chữ số thập phân
+      scoreFieldCount += 1;
+    }
+
+    // Chỉ báo "không có đầu điểm" khi dòng thật sự trống điểm; nếu đã có lỗi
+    // biên độ/định dạng thì lỗi đó đã đủ thông tin, tránh báo trùng.
+    if (scoreFieldCount === 0) {
+      if (scoreErrorCount === 0) {
+        errors.push({ row: displayRow, field: 'scores', message: `Học sinh ${studentCode} không có đầu điểm nào để lưu.` });
+      }
+      return;
+    }
+
+    normalized.push(record);
+  });
+
+  return { valid: errors.length === 0, rows: normalized, errors };
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// PBI-60 / KAN-177 — TỔNG HỢP & XUẤT BÁO CÁO RÈN LUYỆN (KHEN THƯỞNG/VI PHẠM)
+// ════════════════════════════════════════════════════════════════════════════
+// Member 5 phụ trách phần tổng hợp số liệu và xuất báo cáo phục vụ GVCN đối
+// chiếu khi xếp loại hạnh kiểm theo Thông tư 22; phần API/CSDL do member3 làm.
+
+/** Nhãn tiếng Việt cho hai loại bản ghi rèn luyện. */
+export const CONDUCT_TYPE_LABELS = { REWARD: 'Khen thưởng', VIOLATION: 'Vi phạm' };
+
+/**
+ * Tổng hợp nhật ký rèn luyện của một học sinh hoặc một lớp.
+ * Dùng làm căn cứ minh bạch để xếp loại hạnh kiểm (PBI-60).
+ *
+ * @param {Array<Object>} records Danh sách bản ghi conduct_records.
+ * @returns {{total: number, rewardCount: number, violationCount: number,
+ *            totalPoints: number, rewardPoints: number, violationPoints: number,
+ *            byCategory: Array<{category: string, count: number, points: number}>}}
+ */
+export function buildConductSummary(records = []) {
+  const safeRecords = Array.isArray(records) ? records.filter((r) => r && typeof r === 'object') : [];
+
+  let rewardCount = 0;
+  let violationCount = 0;
+  let rewardPoints = 0;
+  let violationPoints = 0;
+  const categoryMap = new Map();
+
+  for (const rec of safeRecords) {
+    // Chuẩn hóa cả camelCase (API) và snake_case (CSDL)
+    const type   = String(rec.recordType ?? rec.record_type ?? '').toUpperCase();
+    const points = Number(rec.pointsDelta ?? rec.points_delta ?? 0) || 0;
+    const category = String(rec.category ?? 'Khác').trim() || 'Khác';
+
+    if (type === 'REWARD') {
+      rewardCount += 1;
+      rewardPoints += points;
+    } else if (type === 'VIOLATION') {
+      violationCount += 1;
+      violationPoints += points; // points_delta của vi phạm là số âm
+    }
+
+    const bucket = categoryMap.get(category) || { category, count: 0, points: 0 };
+    bucket.count += 1;
+    bucket.points += points;
+    categoryMap.set(category, bucket);
+  }
+
+  return {
+    total: safeRecords.length,
+    rewardCount,
+    violationCount,
+    totalPoints: rewardPoints + violationPoints,
+    rewardPoints,
+    violationPoints,
+    byCategory: [...categoryMap.values()].sort((a, b) => b.count - a.count),
+  };
+}
+
+/**
+ * Xuất báo cáo nhật ký rèn luyện (khen thưởng / vi phạm) ra tệp Excel (.xlsx).
+ * Tệp gồm 2 sheet: "Nhat Ky Ren Luyen" (chi tiết) và "Tong Hop" (số liệu tổng).
+ *
+ * @param {Array<Object>} records Danh sách conduct_records.
+ * @param {{className?: string, semester?: string, outputDir?: string, fileName?: string}} [options]
+ * @returns {{success: boolean, fileName: string, rowCount: number, rows: Array<Object>,
+ *            summary: Object, filePath?: string, buffer?: Buffer}}
+ */
+export function exportConductRecordsToExcel(records = [], options = {}) {
+  const className = options.className ?? 'ToanTruong';
+  const semester  = options.semester  ?? 'HK1';
+  const outputDir = options.outputDir ?? '.';
+  const fileName  = options.fileName
+    ?? `Bao_Cao_Ren_Luyen_${toFileSegment(className, 'Lop')}_${toFileSegment(semester, 'HK1')}.xlsx`;
+
+  const rows = (Array.isArray(records) ? records : [])
+    .filter((r) => r && typeof r === 'object')
+    .map((r, index) => ({
+      stt:         index + 1,
+      studentCode: String(r.studentCode ?? r.student_code ?? ''),
+      studentName: String(r.studentName ?? r.student_name ?? ''),
+      className:   String(r.className ?? r.class_name ?? ''),
+      recordType:  String(r.recordType ?? r.record_type ?? '').toUpperCase(),
+      category:    String(r.category ?? ''),
+      pointsDelta: Number(r.pointsDelta ?? r.points_delta ?? 0) || 0,
+      recordDate:  String(r.recordDate ?? r.record_date ?? ''),
+      description: String(r.description ?? ''),
+      recordedBy:  String(r.recordedBy ?? r.recorded_by ?? ''),
+    }));
+
+  const summary = buildConductSummary(records);
+  const fallback = { success: true, fileName, rowCount: rows.length, rows, summary };
+
+  try {
+    const lib = getXlsx();
+    if (!lib || !lib.utils) return fallback;
+
+    // Sheet 1: chi tiết từng bản ghi
+    const detailHeaders = ['STT', 'Mã HS', 'Họ và Tên', 'Lớp', 'Loại', 'Danh mục', 'Điểm', 'Ngày', 'Diễn giải', 'Người ghi nhận'];
+    const detailSheet = lib.utils.aoa_to_sheet([
+      [`NHẬT KÝ RÈN LUYỆN — Lớp ${className} · Học kỳ ${semester}`],
+      detailHeaders,
+      ...rows.map((r) => [
+        r.stt, r.studentCode, r.studentName, r.className,
+        CONDUCT_TYPE_LABELS[r.recordType] ?? r.recordType,
+        r.category, r.pointsDelta, r.recordDate, r.description, r.recordedBy,
+      ]),
+    ]);
+    detailSheet['!cols'] = [
+      { wch: 6 }, { wch: 12 }, { wch: 28 }, { wch: 10 }, { wch: 14 },
+      { wch: 20 }, { wch: 8 }, { wch: 14 }, { wch: 45 }, { wch: 18 },
+    ];
+    styleGradeBookSheet(lib, detailSheet, rows.length + 2);
+
+    // Sheet 2: bảng tổng hợp theo danh mục
+    const summarySheet = lib.utils.aoa_to_sheet([
+      [`TỔNG HỢP RÈN LUYỆN — Lớp ${className} · Học kỳ ${semester}`],
+      ['Chỉ tiêu', 'Giá trị'],
+      ['Tổng số bản ghi', summary.total],
+      ['Số lần khen thưởng', summary.rewardCount],
+      ['Số lần vi phạm', summary.violationCount],
+      ['Điểm khen thưởng', summary.rewardPoints],
+      ['Điểm vi phạm', summary.violationPoints],
+      ['Tổng điểm rèn luyện', summary.totalPoints],
+      [],
+      ['Danh mục', 'Số lần', 'Điểm'],
+      ...summary.byCategory.map((c) => [c.category, c.count, c.points]),
+    ]);
+    summarySheet['!cols'] = [{ wch: 26 }, { wch: 12 }, { wch: 12 }];
+
+    const workbook = lib.utils.book_new();
+    lib.utils.book_append_sheet(workbook, detailSheet, 'Nhat Ky Ren Luyen');
+    lib.utils.book_append_sheet(workbook, summarySheet, 'Tong Hop');
+
+    const filePath = `${outputDir.replace(/[\\/]+$/, '')}/${fileName}`;
+    try {
+      lib.writeFile(workbook, filePath);
+      return { ...fallback, filePath };
+    } catch {
+      return { ...fallback, buffer: lib.write(workbook, { type: 'buffer', bookType: 'xlsx' }) };
+    }
+  } catch (err) {
+    console.error('[exportEngine] exportConductRecordsToExcel error:', err?.message);
+    return fallback;
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// PBI-49 / KAN-166 — XUẤT LỊCH THI THẬT RA EXCEL
+// ════════════════════════════════════════════════════════════════════════════
+// Member 5 phụ trách phần kết xuất lịch thi (in ấn/phát cho học sinh); phần
+// API & CSDL bảng exams do member3 đảm nhiệm.
+
+/**
+ * Xuất lịch thi của một lớp ra tệp Excel (.xlsx) để in ấn/phát hành.
+ *
+ * @param {Array<Object>} exams Danh sách lịch thi (camelCase hoặc snake_case).
+ * @param {{className?: string, semester?: string, schoolYear?: string,
+ *          outputDir?: string, fileName?: string}} [options]
+ * @returns {{success: boolean, fileName: string, rowCount: number, rows: Array<Object>,
+ *            filePath?: string, buffer?: Buffer}}
+ */
+export function exportExamScheduleToExcel(exams = [], options = {}) {
+  const className = options.className ?? 'ToanTruong';
+  const semester  = options.semester  ?? 'HK1';
+  const schoolYear = options.schoolYear ?? '2026-2027';
+  const outputDir = options.outputDir ?? '.';
+  const fileName  = options.fileName
+    ?? `Lich_Thi_${toFileSegment(className, 'Lop')}_${toFileSegment(semester, 'HK1')}.xlsx`;
+
+  // Sắp xếp theo ngày rồi theo giờ bắt đầu để lịch thi ra đúng thứ tự thời gian
+  const rows = (Array.isArray(exams) ? exams : [])
+    .filter((e) => e && typeof e === 'object')
+    .map((e) => ({
+      subjectName:     String(e.subjectName ?? e.subject_name ?? ''),
+      examType:        String(e.examType ?? e.exam_type ?? ''),
+      examDate:        String(e.examDate ?? e.exam_date ?? ''),
+      startTime:       String(e.startTime ?? e.start_time ?? ''),
+      durationMinutes: Number(e.durationMinutes ?? e.duration_minutes ?? 0) || 0,
+      room:            String(e.room ?? ''),
+      note:            String(e.note ?? ''),
+    }))
+    .sort((a, b) => (a.examDate + a.startTime).localeCompare(b.examDate + b.startTime));
+
+  const fallback = { success: true, fileName, rowCount: rows.length, rows };
+
+  try {
+    const lib = getXlsx();
+    if (!lib || !lib.utils) return fallback;
+
+    const headers = ['STT', 'Môn thi', 'Hình thức', 'Ngày thi', 'Giờ bắt đầu', 'Thời lượng (phút)', 'Phòng', 'Ghi chú'];
+    const aoa = [
+      [`LỊCH THI — Lớp ${className} · Học kỳ ${semester} · Năm học ${schoolYear}`],
+      headers,
+      ...rows.map((r, i) => [
+        i + 1, r.subjectName, r.examType, r.examDate, r.startTime,
+        r.durationMinutes, r.room, r.note,
+      ]),
+    ];
+    const worksheet = lib.utils.aoa_to_sheet(aoa);
+    worksheet['!cols'] = [
+      { wch: 6 }, { wch: 22 }, { wch: 16 }, { wch: 14 },
+      { wch: 14 }, { wch: 18 }, { wch: 10 }, { wch: 40 },
+    ];
+    styleGradeBookSheet(lib, worksheet, aoa.length);
+
+    const workbook = lib.utils.book_new();
+    lib.utils.book_append_sheet(workbook, worksheet, `Lich Thi ${className}`);
+
+    const filePath = `${outputDir.replace(/[\\/]+$/, '')}/${fileName}`;
+    try {
+      lib.writeFile(workbook, filePath);
+      return { ...fallback, filePath };
+    } catch {
+      return { ...fallback, buffer: lib.write(workbook, { type: 'buffer', bookType: 'xlsx' }) };
+    }
+  } catch (err) {
+    console.error('[exportEngine] exportExamScheduleToExcel error:', err?.message);
+    return fallback;
+  }
+}

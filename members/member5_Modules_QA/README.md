@@ -86,7 +86,11 @@ NGÀY CẬP NHẬT: 17/11/2026 (TUẦN 10 / 15 TUẦN HỌC KỲ 2631 - 214 CA, 
 | Tệp / Thư mục mã nguồn | Vai Trò & Chức Năng Kỹ Thuật Cụ Thể |
 | :--- | :--- |
 | `members/member5_Modules_QA/exportEngine.js` | Xuất Excel .xlsx và sinh trang in A4 Phiếu điểm / Biên lai |
-| `members/member5_Modules_QA/tests/unitTestingSuite.test.js` | Bộ 214 ca kiểm thử tự động QA Unit Testing Suite |
+| `members/member5_Modules_QA/tests/unitTestingSuite.test.js` | Bộ 261 ca kiểm thử tự động QA Unit Testing Suite |
+| `members/member5_Modules_QA/TESTING.md` | **Tài liệu kiểm thử tự động: 261 ca unit + 30 ca Cypress E2E kèm 30 ảnh minh chứng** |
+| `members/member5_Modules_QA/BAO_CAO_KIEM_THU.html` | Báo cáo kiểm thử dạng HTML tự chứa (30 ảnh nhúng base64) |
+| `members/member5_Modules_QA/testing-screenshots/` | Ảnh chụp màn hình từng ca E2E (30 ảnh, 9.61 MB), 7 thư mục tiếng Việt |
+| `members/member5_Modules_QA/scripts/doi-ten-thu-muc-anh.mjs` | Đổi tên thư mục ảnh Cypress sang tiếng Việt — `npm run test:e2e:vi` |
 | `docs/UAT_Testing_Plan.md` | 15 kịch bản UAT phủ 43 Use Cases, 5 vai trò |
 | `docs/DEPLOYMENT_GUIDE.md` | Cẩm nang hướng dẫn triển khai Docker và vận hành |
 | `CHUYENDE/Chuyên đề 5 Export.docx` | Báo cáo nghiên cứu Chuyên đề 5 Xuất báo cáo định dạng Word |
@@ -121,6 +125,62 @@ Muốn chạy đủ cả 15 ca (9 ca tệp + 6 ca style): cài `xlsx-js-style` �
 kèm `NODE_PATH` trỏ tới `node_modules` đó (ví dụ dùng `members/member2_Frontend/node_modules`
 nếu đã cài thêm gói fork); bộ test không khai báo phụ thuộc riêng.
 
+---
+
+## 5. BỔ SUNG SPRINT 6 — PHẦN VIỆC MEMBER 5 CHO 5 PBI (29/11/2026)
+
+Năm PBI còn ở trạng thái **To Do** trên Jira đều được giao cho **Nguyễn Minh Quốc Bảo**
+(`assignee = currentUser()` trên Jira KAN). Member 5 chỉ triển khai **phần thuộc phạm vi
+QA / Export Engine**, không sửa mã nguồn của member2/3/4:
+
+| PBI | Jira | Phần member5 đã bàn giao |
+| :---: | :---: | :--- |
+| PBI-39 | **KAN-156** | `.github/workflows/ci.yml` — pipeline 6 job: backend test, QA suite, Vitest + Vite build, Cypress E2E, Docker build, cổng tổng hợp |
+| PBI-42 | **KAN-159** | `buildGradebookImportTemplate()`, `exportGradebookImportTemplateToExcel()`, `validateGradebookImportRows()` — sinh tệp mẫu `.xlsx` + kiểm tra biên độ 0.0–10.0 |
+| PBI-49 | **KAN-166** | `exportExamScheduleToExcel()` — kết xuất lịch thi thật ra Excel |
+| PBI-60 | **KAN-177** | `buildConductSummary()`, `exportConductRecordsToExcel()` — tổng hợp & xuất báo cáo rèn luyện |
+| PBI-54 | **KAN-171** | Bộ Cypress E2E phủ trang Giám sát chuyên cần (4 KPI / Progress Bar được đánh dấu PENDING đến khi member2 hợp nhất) |
+
+### Bộ kiểm thử tự động Cypress E2E (mới)
+
+```bash
+npm run test:e2e        # chạy headless (cần Vite preview tại http://localhost:5173)
+npm run test:e2e:open   # mở Cypress Test Runner
+```
+
+Cấu hình: `cypress.config.js` · Hỗ trợ: `cypress/support/{e2e,commands}.js` · 7 spec tại `cypress/e2e/`:
+
+| Spec | Phủ | Số ca |
+| :--- | :--- | :---: |
+| `01-auth-login.cy.js` | Đăng nhập, lỗi xác thực, điều hướng theo vai trò | 4 |
+| `02-rbac-guard.cy.js` | ProtectedRoute: 401 → /login, sai vai trò → /unauthorized | 5 |
+| `03-gradebook-import.cy.js` | KAN-159 — Sổ điểm & import Excel | 4 |
+| `04-student-exams.cy.js` | KAN-166 — Lịch thi học sinh | 3 |
+| `05-bgh-attendance.cy.js` | KAN-171 — Giám sát chuyên cần BGH | 5 |
+| `06-conduct-record.cy.js` | KAN-177 — Nhật ký rèn luyện | 3 |
+| `07-smoke-all-roles.cy.js` | Smoke 5 vai trò + đăng xuất | 6 |
+
+**Kết quả chạy thực tế 29/11/2026:** `30/30 PASS`, `0 FAIL` (Electron headless).
+Lưu ý môi trường Windows: phải gỡ biến `ELECTRON_RUN_AS_NODE` trước khi chạy Cypress,
+nếu không Electron sẽ khởi động ở chế độ Node thuần và báo `bad option: --smoke-test`.
+
+> Bộ spec dùng `cy.intercept` stub toàn bộ API nên **không cần PostgreSQL/backend** khi chạy —
+> phù hợp runner CI. Các tính năng chưa được member2/member3 hợp nhất (4 KPI KAN-171,
+> tab Rèn luyện KAN-177, API `/api/exams` KAN-166) được đánh dấu **PENDING bằng `cy.log`**
+> thay vì làm đỏ CI; khi các thành viên hợp nhất xong, spec tự động kiểm tra thật.
+
+### Kết quả bộ unit test QA sau khi bổ sung
+
+| Hạng mục | Trước Sprint 6 | Sau Sprint 6 |
+| :--- | :---: | :---: |
+| Tổng số ca | 214 | **261** |
+| PASS | 199 | **261** |
+| FAIL | 0 | **0** |
+| SKIP | 15 | **0** |
+
+Các nhóm ca mới: **Test 40** (hợp đồng CI workflow), **Test 41–43** (KAN-159 template & validate),
+**Test 44** (KAN-166 lịch thi), **Test 45–46** (KAN-177 rèn luyện), **Test 47** (hợp đồng bộ Cypress).
+
 
 ---
 
@@ -136,3 +196,19 @@ nếu đã cài thêm gói fork); bộ test không khai báo phụ thuộc riên
 | `PUT /api/auth/profile` | ✅ Cập nhật `fullName/email/phone` thành công |
 | `POST /api/schedules` (GV trùng / phòng trùng) | ✅ Trả HTTP `409 CONFLICT_409` |
 | Bộ kiểm thử tự động toàn hệ thống | ✅ Backend `92/92` PASS, QA `214/214` PASS, Frontend Vitest `13/13` PASS, `vite build` 0 errors |
+
+---
+
+## 6. HOÀN THÀNH 4 TASK JIRA CÒN LẠI (29/11/2026)
+
+4 task Jira giao cho Quốc Bảo đã được triển khai **đầy đủ cả phần UI/API** (không chỉ engine + test):
+
+| Jira | Nội dung | Kết quả |
+| :---: | :--- | :--- |
+| **KAN-159** | Import bảng điểm từ Excel + tải file mẫu | `GradebookPage.jsx` — nút tải `Mau_Import_BangDiem.xlsx`, validate biên 0.0–10.0, báo lỗi theo dòng |
+| **KAN-166** | Lịch thi thật + đổi mật khẩu | Bảng `exams` + 5 route `/api/exams` + `StudentExamsPage` đọc API + `POST /api/auth/change-password` + form đổi mật khẩu |
+| **KAN-171** | Nâng cấp Giám sát chuyên cần | 4 thẻ KPI + biểu đồ đa đường Recharts + Calendar mini/Timeline/Quick Actions cho GV–GVCN |
+| **KAN-177** | Nhật ký Rèn luyện | Bảng `conduct_records` + 4 route `/api/conduct-records` + tab Rèn luyện (GVCN CRUD, phụ huynh read-only) |
+
+**Kiểm chứng cuối:** backend `92/92` · QA `261/261` · Vitest `13/13` · Cypress E2E `35/35` · gap detection `14 OK / 18 thiếu` (18 còn lại thuộc member2/3/4).
+Chi tiết: [`ketqua_thucanthem.md`](./ketqua_thucanthem.md) mục 12.

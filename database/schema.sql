@@ -279,6 +279,46 @@ CREATE INDEX IF NOT EXISTS idx_payments_order_code ON payments(order_code);
 CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status);
 
 -- =============================================================================
+-- BẢNG LỊCH THI (EXAMS) — PBI-49 / KAN-166
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS exams (
+  id               SERIAL PRIMARY KEY,
+  class_name       VARCHAR(30)  NOT NULL,
+  subject_name     VARCHAR(100) NOT NULL,
+  exam_type        VARCHAR(50)  NOT NULL DEFAULT 'KT 1 tiết',
+  exam_date        VARCHAR(20)  NOT NULL,
+  start_time       VARCHAR(10),
+  duration_minutes INT          NOT NULL DEFAULT 45,
+  room             VARCHAR(50),
+  note             TEXT,
+  semester         VARCHAR(10)  NOT NULL DEFAULT 'HK1',
+  school_year      VARCHAR(20)  NOT NULL DEFAULT '2026-2027',
+  created_at       TIMESTAMPTZ  DEFAULT NOW(),
+  updated_at       TIMESTAMPTZ  DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_exams_class_date ON exams(class_name, exam_date);
+CREATE INDEX IF NOT EXISTS idx_exams_semester   ON exams(semester, school_year);
+
+-- =============================================================================
+-- BẢNG NHẬT KÝ RÈN LUYỆN (CONDUCT_RECORDS) — PBI-60 / KAN-177
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS conduct_records (
+  id           SERIAL PRIMARY KEY,
+  student_code VARCHAR(30)  NOT NULL,
+  class_name   VARCHAR(30),
+  record_type  VARCHAR(20)  NOT NULL,
+  category     VARCHAR(100) NOT NULL,
+  points_delta INT          NOT NULL DEFAULT 0,
+  description  TEXT,
+  recorded_by  VARCHAR(100),
+  record_date  VARCHAR(20)  NOT NULL,
+  created_at   TIMESTAMPTZ  DEFAULT NOW(),
+  CONSTRAINT chk_conduct_record_type CHECK (record_type IN ('REWARD', 'VIOLATION'))
+);
+CREATE INDEX IF NOT EXISTS idx_conduct_records_student ON conduct_records(student_code, record_date DESC);
+CREATE INDEX IF NOT EXISTS idx_conduct_records_class   ON conduct_records(class_name, record_type);
+
+-- =============================================================================
 -- DỮ LIỆU MẪU BAN ĐẦU (SEED DATA - PASSWORD HASH: password123)
 -- =============================================================================
 INSERT INTO subjects (code, name, credits) VALUES

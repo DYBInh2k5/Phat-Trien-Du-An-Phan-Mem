@@ -5,17 +5,20 @@
  * Tệp: members/member2_Frontend/src/pages/gv/GVDashboardPage.jsx
  * Vai trò: Bảng Điều Khiển Tổng Quan Dành Cho Giáo Viên Bộ Môn (GV Dashboard)
  * Kiến trúc: Clean Architecture - UI Presentation Layer
- * Tác giả: Nhóm 6 Sinh viên HSU & Võ Duy Bình (Reviewer)
- * Ngày cập nhật: 24/11/2026
+ * Tác giả: Nhóm 6 Sinh viên HSU & Võ Duy Bình (Reviewer) — cập nhật: Nguyễn Minh Quốc Bảo
+ * Ngày cập nhật: 29/11/2026 (Bổ sung Event Calendar mini + Today's Timeline
+ *                + Quick Actions — Jira KAN-171 / PBI-54)
  * Mô tả:
  *   - Hiển thị 4 thẻ KPI: Lớp đang dạy, Tổng học sinh, Buổi học tuần này, Tỉ lệ chuyên cần.
  *   - Lấy dữ liệu sổ điểm từ PostgreSQL (chuẩn Thông tư 22) hiển thị 8 điểm số gần nhất.
  *   - Lấy lịch dạy tuần này từ PostgreSQL (Schedule Templates/Slots).
+ *   - KAN-171: Event Calendar mini, Today's Timeline, Quick Actions (Điểm danh + Nhập điểm).
  *   - Tuyệt đối không dùng dữ liệu cứng mockData — tích hợp 100% CSDL.
  * ==============================================================================
  */
 
 import { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import KpiCard from '../../components/shared/KpiCard.jsx';
 import DataTable from '../../components/shared/DataTable.jsx';
 import {
@@ -24,6 +27,9 @@ import {
   fetchAttendanceSummary,
   fetchClasses,
 } from '../../api/stubs.js';
+// Hằng số đường dẫn thật của dự án (src/constants/routes.js) — Quick Actions
+// bắt buộc dùng ROUTES.* để khớp <Route path={ROUTES.*}> trong src/routes/AppRouter.jsx.
+import { ROUTES } from '../../constants/routes.js';
 
 /**
  * Trả về class Tailwind định dạng màu sắc theo mức điểm chuẩn
@@ -44,6 +50,112 @@ const DAY_LABELS = {
   4: 'Thứ Năm',
   5: 'Thứ Sáu',
 };
+
+/** Nhãn thứ rút gọn cho lưới lịch tháng, cột đầu tiên là Thứ Hai. */
+const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+// ─── Helpers dùng riêng cho KAN-171 ──────────────────────────────────────────
+// GHI CHÚ KIẾN TRÚC: Các helper lịch/timeline dưới đây ĐƯỢC CHẤP NHẬN TRÙNG LẶP
+// CÓ CHỦ ĐÍCH với GVCNDashboardPage.jsx. Lý do: phạm vi của task KAN-171 chỉ cho
+// phép sửa 4 tệp page và KHÔNG được tạo tệp mới (không thể tách shared helper
+// vào components/ hay utils/). Việc nhân bản nhỏ này giữ cho hai trang độc lập,
+// tránh phát sinh phụ thuộc chéo giữa dashboard GVCN và dashboard GV bộ môn.
+
+/**
+ * Chuyển một đối tượng Date về chuỗi ngày dạng YYYY-MM-DD theo giờ ĐỊA PHƯƠNG
+ * (tránh lệch ngày do toISOString() luôn quy về UTC).
+ * @param {Date} d - Ngày cần định dạng.
+ * @returns {string} Chuỗi 'YYYY-MM-DD'.
+ */
+function toISODate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Dựng lưới tháng mini 7 cột × 6 hàng (cột đầu là Thứ Hai) để vẽ Event Calendar.
+ *
+ * @param {number} year  - Năm dương lịch.
+ * @param {number} month - Tháng 0-based (0 = tháng 1).
+ * @returns {Array<Array<{date:string, day:number, inMonth:boolean, isToday:boolean}>>}
+ */
+function buildMonthMatrix(year, month) {
+  const todayISO = toISODate(new Date());
+  const firstDay = new Date(year, month, 1);
+  // getDay(): CN = 0 → quy về chỉ số cột bắt đầu Thứ Hai (T2 = 0 ... CN = 6)
+  const startColumn = (firstDay.getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  const cells = [];
+  // Ô đệm thuộc tháng trước
+  for (let i = 0; i < startColumn; i += 1) {
+    const d = new Date(year, month, i - startColumn + 1);
+    cells.push({ date: toISODate(d), day: d.getDate(), inMonth: false, isToday: false });
+  }
+  // Các ngày trong tháng hiện tại
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const d = new Date(year, month, day);
+    const iso = toISODate(d);
+    cells.push({ date: iso, day, inMonth: true, isToday: iso === todayISO });
+  }
+  // Bù đủ 42 ô (6 hàng) để lưới giữ nguyên kích thước giữa các tháng
+  let trailing = 1;
+  while (cells.length % 7 !== 0 || cells.length < 42) {
+    const d = new Date(year, month, daysInMonth + trailing);
+    cells.push({ date: toISODate(d), day: d.getDate(), inMonth: false, isToday: false });
+    trailing += 1;
+  }
+
+  const rows = [];
+  for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
+  return rows;
+}
+
+/**
+ * Chuẩn hoá sự kiện lịch dạy thành map theo ngày để lịch mini tra cứu.
+ *
+ * Hợp đồng dữ liệu kỳ vọng (nếu backend bổ sung): trường `teachingEvents`
+ * hoặc `events` dạng [{ date: 'YYYY-MM-DD', title: '...' }].
+ * Với dữ liệu hiện tại (chỉ có scheduleSlots theo thứ trong tuần), hàm trả map
+ * rỗng → lịch vẫn render bình thường dưới dạng lịch trống.
+ *
+ * @param {Array<Object>} slots - Danh sách tiết dạy (schedule templates).
+ * @returns {Object<string, Array<{title:string}>>}
+ */
+function buildTeachingEventMap(slots) {
+  const map = {};
+  if (!Array.isArray(slots)) return map;
+
+  for (const slot of slots) {
+    const iso = String(slot?.date ?? slot?.eventDate ?? '').slice(0, 10);
+    if (!iso) continue;
+    if (!map[iso]) map[iso] = [];
+    map[iso].push({ title: slot?.subjectName || slot?.subject_name || 'Tiết dạy' });
+  }
+  return map;
+}
+
+/**
+ * Lọc ra các tiết dạy rơi vào HÔM NAY theo thứ trong tuần.
+ *
+ * Lịch dạy hiện được nạp dưới dạng template tuần (dayOfWeek 1..6) nên "hôm nay"
+ * được xác định bằng thứ của ngày hiện tại. Chủ nhật (getDay() = 0) không có
+ * tiết theo template → trả mảng rỗng và UI hiển thị thông báo.
+ *
+ * @param {Array<Object>} slots - Danh sách tiết dạy.
+ * @returns {Array<Object>} Danh sách tiết của hôm nay, đã sắp xếp theo tiết.
+ */
+function extractTodaySlots(slots) {
+  if (!Array.isArray(slots)) return [];
+  const jsDay = new Date().getDay();          // 0 = Chủ nhật
+  if (jsDay === 0) return [];                 // Chủ nhật: không có tiết theo template
+  const todayDow = jsDay;                     // 1 = Thứ Hai ... 6 = Thứ Bảy
+  return slots
+    .filter((s) => Number(s?.dayOfWeek ?? s?.day_of_week ?? 1) === todayDow)
+    .sort((a, b) => Number(a?.period ?? 0) - Number(b?.period ?? 0));
+}
 
 /**
  * Thẻ hiển thị một tiết dạy trong thời khóa biểu tuần
@@ -91,6 +203,215 @@ function ScheduleDayGroup({ dayLabel, slots }) {
       {slots.map((slot, idx) => (
         <ScheduleSlotCard key={`${slot.dayOfWeek || slot.day_of_week}-${slot.period}-${idx}`} slot={slot} />
       ))}
+    </div>
+  );
+}
+
+/**
+ * Lịch tháng mini (Event Calendar mini — KAN-171) cho giáo viên bộ môn.
+ *
+ * Hiển thị lưới ngày của tháng đang chọn, đánh dấu ngày hôm nay và những ngày
+ * có sự kiện/tiết dạy được đánh dấu trong `eventMap`. Cho phép chuyển tháng.
+ *
+ * @param {{ eventMap: Object<string, Array<{title:string}>> }} props
+ * @returns {JSX.Element}
+ */
+function CalendarMini({ eventMap }) {
+  const now = new Date();
+  // State tháng đang xem — mặc định tháng hiện tại
+  const [cursor, setCursor] = useState({ year: now.getFullYear(), month: now.getMonth() });
+  const matrix = useMemo(() => buildMonthMatrix(cursor.year, cursor.month), [cursor]);
+
+  /** Chuyển tháng đang xem (delta = -1 hoặc +1). */
+  function shiftMonth(delta) {
+    setCursor((prev) => {
+      const d = new Date(prev.year, prev.month + delta, 1);
+      return { year: d.getFullYear(), month: d.getMonth() };
+    });
+  }
+
+  return (
+    <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-xs p-5">
+      <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9]">
+        <h2 className="text-sm sm:text-base font-bold text-[#0f172a] flex items-center gap-2">
+          <span className="material-symbols-outlined text-[20px] text-[#2563eb]" aria-hidden="true">calendar_month</span>
+          Lịch dạy &amp; sự kiện
+        </h2>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => shiftMonth(-1)}
+            aria-label="Tháng trước"
+            className="w-7 h-7 rounded-md border border-[#e2e8f0] text-[#64748b] hover:bg-[#f8fafc] flex items-center justify-center"
+          >
+            <span className="material-symbols-outlined text-[16px]">chevron_left</span>
+          </button>
+          <span className="text-xs font-bold text-[#334155] px-1.5 min-w-[92px] text-center">
+            Tháng {cursor.month + 1}/{cursor.year}
+          </span>
+          <button
+            type="button"
+            onClick={() => shiftMonth(1)}
+            aria-label="Tháng sau"
+            className="w-7 h-7 rounded-md border border-[#e2e8f0] text-[#64748b] hover:bg-[#f8fafc] flex items-center justify-center"
+          >
+            <span className="material-symbols-outlined text-[16px]">chevron_right</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Nhãn thứ */}
+      <div className="grid grid-cols-7 gap-1 pt-3">
+        {WEEKDAY_LABELS.map((w) => (
+          <div key={w} className="text-center text-[11px] font-semibold text-[#94a3b8] py-1">{w}</div>
+        ))}
+      </div>
+
+      {/* Lưới ngày */}
+      <div className="grid grid-cols-7 gap-1">
+        {matrix.flat().map((cell) => {
+          const hasEvent = (eventMap?.[cell.date]?.length ?? 0) > 0;
+          const title = hasEvent ? eventMap[cell.date].map((e) => e.title).join(' · ') : undefined;
+          return (
+            <div
+              key={cell.date}
+              title={title}
+              className={[
+                'relative h-9 flex flex-col items-center justify-center rounded-md text-xs',
+                cell.inMonth ? 'text-[#0f172a]' : 'text-[#cbd5e1]',
+                cell.isToday ? 'border border-[#004ac6] font-bold text-[#004ac6] bg-[#eff4ff]' : '',
+                hasEvent && !cell.isToday ? 'bg-[#fff7ed]' : '',
+              ].join(' ')}
+            >
+              <span style={{ fontVariantNumeric: 'tabular-nums' }}>{cell.day}</span>
+              {hasEvent && <span className="absolute bottom-1 w-1.5 h-1.5 rounded-full bg-[#f97316]" />}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="pt-3 mt-2 border-t border-[#f1f5f9] flex items-center gap-4 text-[11px] text-[#64748b]">
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#f97316]" />
+          Ngày có tiết dạy/sự kiện
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block w-2.5 h-2.5 rounded-sm border border-[#004ac6] bg-[#eff4ff]" />
+          Hôm nay
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Timeline các tiết dạy của hôm nay (Today's Timeline — KAN-171).
+ *
+ * @param {{ items: Array<Object> }} props - items: tiết dạy hôm nay.
+ * @returns {JSX.Element}
+ */
+function TodayTimeline({ items }) {
+  const todayLabel = new Date().toLocaleDateString('vi-VN', {
+    weekday: 'long',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+
+  return (
+    <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-xs p-5">
+      <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9] flex-wrap gap-2">
+        <h2 className="text-sm sm:text-base font-bold text-[#0f172a] flex items-center gap-2">
+          <span className="material-symbols-outlined text-[20px] text-[#7c3aed]" aria-hidden="true">timeline</span>
+          Lịch dạy hôm nay
+        </h2>
+        <span className="text-[11px] text-[#64748b] bg-[#f8fafc] border border-[#e2e8f0] px-2 py-0.5 rounded">
+          {todayLabel}
+        </span>
+      </div>
+
+      {items.length === 0 ? (
+        // Fallback an toàn: không có tiết hôm nay (hoặc Chủ nhật) → thông báo rỗng
+        <div className="flex flex-col items-center justify-center py-8 text-[#94a3b8]">
+          <span className="material-symbols-outlined text-[34px] mb-2" aria-hidden="true">event_busy</span>
+          <p className="text-xs">Hôm nay bạn không có tiết dạy nào</p>
+        </div>
+      ) : (
+        <ul className="pt-2">
+          {items.map((slot, idx) => (
+            <li key={`${slot.period ?? idx}-${idx}`} className="flex gap-3 py-2.5 border-b border-[#f1f5f9] last:border-0">
+              <div className="flex-none w-9 h-9 rounded-full bg-[#f5f3ff] flex items-center justify-center">
+                <span className="text-xs font-bold text-[#7c3aed]">{slot.period ?? idx + 1}</span>
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-[#0f172a] truncate">
+                    {slot.subjectName || slot.subject_name || 'Tiết dạy'}
+                  </span>
+                  <span className="flex-none text-[11px] text-[#64748b] bg-[#f8fafc] border border-[#e2e8f0] px-2 py-0.5 rounded">
+                    {slot.room || '—'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#64748b] mt-0.5 truncate">
+                  {slot.className || slot.class_name || ''}
+                  {slot.timeRange ? ` · ${slot.timeRange}` : ''}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Khối Quick Actions cho giáo viên BỘ MÔN (KAN-171).
+ *
+ * Khác GVCN: chỉ có 2 thao tác là Điểm danh và Nhập điểm — KHÔNG có
+ * "Duyệt đơn" và KHÔNG có "Rèn luyện" vì GVBM không phụ trách công tác chủ nhiệm.
+ * Path lấy từ hằng số ROUTES (src/constants/routes.js), khớp AppRouter.jsx.
+ *
+ * @param {{ onAttendance:Function, onGradebook:Function }} props
+ * @returns {JSX.Element}
+ */
+function QuickActions({ onAttendance, onGradebook }) {
+  const actions = [
+    {
+      key: 'attendance',
+      label: 'Điểm danh',
+      icon: 'how_to_reg',
+      onClick: onAttendance,
+      cls: 'bg-[#004ac6] hover:bg-[#003ea8] text-white border-transparent',
+    },
+    {
+      key: 'gradebook',
+      label: 'Nhập điểm',
+      icon: 'edit_note',
+      onClick: onGradebook,
+      cls: 'bg-[#eff4ff] hover:bg-[#dbe6ff] text-[#1d4ed8] border-[#bfdbfe]',
+    },
+  ];
+
+  return (
+    <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-xs p-5">
+      <h2 className="text-sm sm:text-base font-bold text-[#0f172a] flex items-center gap-2 pb-3 border-b border-[#f1f5f9]">
+        <span className="material-symbols-outlined text-[20px] text-[#0891b2]" aria-hidden="true">bolt</span>
+        Thao tác nhanh
+      </h2>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4">
+        {actions.map((a) => (
+          <button
+            key={a.key}
+            type="button"
+            onClick={a.onClick}
+            className={`inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg border text-sm font-semibold transition-all ${a.cls}`}
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{a.icon}</span>
+            {a.label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -172,6 +493,9 @@ export default function GVDashboardPage() {
   const [scheduleSlots, setScheduleSlots] = useState([]);
   const [attendanceRate, setAttendanceRate] = useState(94);
   const [totalStudentsCount, setTotalStudentsCount] = useState(16);
+
+  // Điều hướng cho Quick Actions (KAN-171)
+  const navigate = useNavigate();
 
   useEffect(() => {
     let isMounted = true;
@@ -266,6 +590,18 @@ export default function GVDashboardPage() {
     return groups;
   }, [scheduleSlots]);
 
+  // ── Dữ liệu cho KAN-171 ───────────────────────────────────────────────────
+
+  /**
+   * Map sự kiện theo ngày cho lịch mini.
+   * Hiện schedule template chỉ có dayOfWeek (không có ngày tuyệt đối) nên map
+   * thường rỗng → lịch mini render lịch trống, vẫn chuyển tháng bình thường.
+   */
+  const teachingEventMap = useMemo(() => buildTeachingEventMap(scheduleSlots), [scheduleSlots]);
+
+  /** Danh sách tiết dạy của hôm nay (theo thứ trong tuần), fallback mảng rỗng. */
+  const todaySlots = useMemo(() => extractTodaySlots(scheduleSlots), [scheduleSlots]);
+
   return (
     <div className="space-y-6 antialiased">
       {/* ── Tiêu đề trang ─────────────────────────────────────────────────── */}
@@ -356,7 +692,7 @@ export default function GVDashboardPage() {
               Hiển thị tối đa 8 mục đánh giá mới nhất
             </span>
             <a
-              href="/gradebook"
+              href={ROUTES.GRADEBOOK}
               className="inline-flex items-center gap-1 text-xs font-bold text-[#2563eb] hover:text-[#004ac6] transition-colors"
             >
               Mở sổ điểm chi tiết
@@ -405,7 +741,7 @@ export default function GVDashboardPage() {
           {/* Footer liên kết */}
           <div className="px-5 py-3 border-t border-[#f1f5f9]">
             <a
-              href="/schedule"
+              href={ROUTES.SCHEDULE}
               className="inline-flex items-center gap-1 text-xs font-bold text-[#2563eb] hover:text-[#004ac6] transition-colors"
             >
               Xem thời khóa biểu toàn trường
@@ -416,6 +752,17 @@ export default function GVDashboardPage() {
           </div>
         </section>
       </div>
+
+      {/* ── KAN-171: Event Calendar mini + Today's Timeline + Quick Actions ── */}
+      <section aria-label="Lịch và thao tác nhanh" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <CalendarMini eventMap={teachingEventMap} />
+        <TodayTimeline items={todaySlots} />
+        <QuickActions
+          // GV bộ môn chỉ có Điểm danh + Nhập điểm (không duyệt đơn, không rèn luyện)
+          onAttendance={() => navigate(ROUTES.ATTENDANCE)}
+          onGradebook={() => navigate(ROUTES.GRADEBOOK)}
+        />
+      </section>
     </div>
   );
 }

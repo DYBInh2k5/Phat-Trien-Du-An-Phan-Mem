@@ -1,5 +1,31 @@
+/**
+ * ==============================================================================
+ * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+ * ==============================================================================
+ * Tệp: members/member2_Frontend/src/pages/communication/ParentPortalPage.jsx
+ * Vai trò: Cổng Sổ Liên Lạc Điện Tử & Quản Lý Học Phí dành cho PHỤ HUYNH
+ * Kiến trúc: Clean Architecture — UI Presentation Layer (React Page Component)
+ * Tác giả: Nhóm Đồ Án PTDA PM — member2_Frontend / cập nhật: Nguyễn Minh Quốc Bảo
+ * Ngày cập nhật: 29/11/2026 (Bổ sung tab "Rèn luyện" read-only — Jira KAN-177 / PBI-60)
+ *
+ * Chức năng:
+ *   - Tab "Sổ liên lạc & Điểm số": bảng điểm HK1 + thông báo từ GVCN.
+ *   - Tab "Nộp đơn xin nghỉ học": gửi đơn trực tuyến tới GVCN.
+ *   - Tab "Tra cứu & Đóng học phí": danh sách khoản thu + thanh toán VietQR động.
+ *   - Tab "Rèn luyện" (KAN-177): nhật ký khen thưởng / vi phạm của CON — CHỈ ĐỌC,
+ *     phụ huynh KHÔNG được tạo hoặc xoá bản ghi rèn luyện.
+ *
+ * Dữ liệu: GET /api/conduct-records/student/:code (fetchStudentConductRecords)
+ * ==============================================================================
+ */
+
 import { useState, useEffect } from 'react';
-import { fetchGradeBook, fetchTuitions, checkoutTuition } from '../../api/stubs.js';
+import {
+  fetchGradeBook,
+  fetchTuitions,
+  checkoutTuition,
+  fetchStudentConductRecords,
+} from '../../api/stubs.js';
 import { apiClient } from '../../api/client.js';
 import { exportTuitionReceiptPDF } from '../../utils/exportEngine.js';
 import VietQrPaymentModal from '../../components/VietQrPaymentModal.jsx';
@@ -33,6 +59,42 @@ function getStudentCode() {
   return 'HS001';
 }
 
+// ─── Helpers cho tab "Rèn luyện" (KAN-177) ───────────────────────────────────
+
+/**
+ * Định dạng ngày về dạng dd/mm/yyyy để hiển thị cho phụ huynh.
+ * Hỗ trợ cả chuỗi YYYY-MM-DD lẫn ISO timestamp; trả về '—' khi không có dữ liệu.
+ *
+ * @param {string} str - Chuỗi ngày từ backend (`record_date`).
+ * @returns {string} Ngày đã định dạng hoặc '—'.
+ */
+function fmtConductDate(str) {
+  if (!str) return '—';
+  const d = new Date(str);
+  if (isNaN(d)) return String(str);
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
+
+/**
+ * Định dạng điểm rèn luyện kèm dấu +/− tường minh.
+ * @param {number} delta - Điểm thay đổi (âm = trừ điểm, dương = cộng điểm).
+ * @returns {string} Chuỗi dạng '+5' hoặc '-3'; '0' nếu thiếu dữ liệu.
+ */
+function fmtConductPoints(delta) {
+  const n = Number(delta ?? 0);
+  if (Number.isNaN(n)) return '0';
+  return n > 0 ? `+${n}` : String(n);
+}
+
+/**
+ * Nhãn tiếng Việt cho loại bản ghi rèn luyện.
+ * @param {'REWARD'|'VIOLATION'} recordType - Loại bản ghi.
+ * @returns {string} 'Khen thưởng' hoặc 'Vi phạm'.
+ */
+function conductTypeText(recordType) {
+  return recordType === 'VIOLATION' ? 'Vi phạm' : 'Khen thưởng';
+}
+
 export default function ParentPortalPage() {
   // Student info
   const studentCode = getStudentCode();
@@ -62,6 +124,12 @@ export default function ParentPortalPage() {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [checkoutData, setCheckoutData] = useState(null);
   const [payingItemId, setPayingItemId] = useState(null);
+
+  // ── State tab "Rèn luyện" (KAN-177) — chỉ đọc, phụ huynh không tạo/xoá ──
+  const [conductRecords,        setConductRecords]        = useState([]);
+  const [conductLoading,        setConductLoading]        = useState(false);
+  const [conductError,          setConductError]          = useState(null);
+  const [conductLoaded,         setConductLoaded]         = useState(false);
 
   // UC-PAR-04: Fetch grades
   useEffect(() => {
@@ -150,6 +218,62 @@ export default function ParentPortalPage() {
   useEffect(() => {
     loadTuitions();
   }, []);
+
+  /**
+   * Nạp nhật ký rèn luyện của CON (KAN-177).
+   * Chỉ gọi API đọc `fetchStudentConductRecords(studentCode)` — phụ huynh không có
+   * quyền tạo/xoá bản ghi nên màn hình này hoàn toàn read-only.
+   *
+   * @returns {Promise<void>}
+   */
+  const loadConductRecords = () => {
+    if (!studentCode) {
+      setConductRecords([]);
+      setConductLoaded(true);
+      return Promise.resolve();
+    }
+    setConductLoading(true);
+    setConductError(null);
+    return fetchStudentConductRecords(studentCode)
+      .then((list) => {
+        setConductRecords(Array.isArray(list) ? list : []);
+      })
+      .catch((err) => {
+        setConductError(err.message || 'Không tải được nhật ký rèn luyện của con.');
+        setConductRecords([]);
+      })
+      .finally(() => {
+        setConductLoading(false);
+        setConductLoaded(true);
+      });
+  };
+
+  // Lazy-load: chỉ nạp khi phụ huynh mở tab "Rèn luyện" lần đầu (tránh gọi API thừa)
+  useEffect(() => {
+    if (activeTab !== 'conduct' || conductLoaded) return;
+    loadConductRecords();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, conductLoaded]);
+
+  /**
+   * Tổng hợp số liệu rèn luyện của con — tính hoàn toàn client-side từ danh sách bản ghi.
+   * - rewardCount / violationCount: số bản ghi theo từng loại.
+   * - totalPoints: tổng điểm có dấu (khen thưởng +, vi phạm −).
+   */
+  const conductStats = conductRecords.reduce(
+    (acc, r) => {
+      if (r.record_type === 'VIOLATION') acc.violationCount += 1;
+      else acc.rewardCount += 1;
+      acc.totalPoints += Number(r.points_delta ?? 0);
+      return acc;
+    },
+    { rewardCount: 0, violationCount: 0, totalPoints: 0 },
+  );
+
+  /** Bản ghi rèn luyện sắp xếp mới nhất lên đầu (theo record_date). */
+  const sortedConductRecords = [...conductRecords].sort((a, b) =>
+    String(b.record_date ?? '').localeCompare(String(a.record_date ?? '')),
+  );
 
   const totalAmount = tuitionItems.reduce((sum, item) => sum + item.amount, 0);
   const paidAmount  = tuitionItems.filter(i => i.status === 'paid').reduce((sum, item) => sum + item.amount, 0);
@@ -244,6 +368,12 @@ export default function ParentPortalPage() {
           className={`px-4 py-3 text-body-sm font-bold border-b-2 transition-all flex items-center gap-2 ${activeTab === 'tuition' ? 'border-[#004ac6] text-[#004ac6]' : 'border-transparent text-[#64748b] hover:text-[#0f172a]'}`}>
           <span className="material-symbols-outlined text-[18px]">payments</span>
           Tra Cứu &amp; Đóng Học Phí
+        </button>
+        {/* Tab "Rèn luyện" (KAN-177) — phụ huynh chỉ xem, không tạo/xoá */}
+        <button type="button" onClick={() => setActiveTab('conduct')}
+          className={`px-4 py-3 text-body-sm font-bold border-b-2 transition-all flex items-center gap-2 ${activeTab === 'conduct' ? 'border-[#7c3aed] text-[#7c3aed]' : 'border-transparent text-[#64748b] hover:text-[#0f172a]'}`}>
+          <span className="material-symbols-outlined text-[18px]">workspace_premium</span>
+          Rèn luyện
         </button>
       </div>
 
@@ -439,6 +569,155 @@ export default function ParentPortalPage() {
               </table>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Tab 4: Rèn luyện (KAN-177) — READ-ONLY cho phụ huynh */}
+      {activeTab === 'conduct' && (
+        <div className="space-y-6">
+          {/* Strip tổng hợp — tính client-side từ nhật ký rèn luyện của con */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-[#f0fdf4] border border-[#bbf7d0] rounded-xl p-4 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-label-sm font-semibold text-[#15803d]">Tổng khen thưởng</span>
+                <span className="material-symbols-outlined text-[20px] text-[#15803d]">emoji_events</span>
+              </div>
+              <p className="text-headline-lg font-bold text-[#15803d]" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                {conductStats.rewardCount}
+                <span className="text-body-sm font-semibold ml-1">bản ghi</span>
+              </p>
+              <p className="text-label-sm text-[#15803d]">Ghi nhận khen thưởng của con</p>
+            </div>
+
+            <div className="bg-[#fef2f2] border border-[#fecaca] rounded-xl p-4 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-label-sm font-semibold text-[#b91c1c]">Tổng vi phạm</span>
+                <span className="material-symbols-outlined text-[20px] text-[#b91c1c]">gpp_bad</span>
+              </div>
+              <p className="text-headline-lg font-bold text-[#b91c1c]" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                {conductStats.violationCount}
+                <span className="text-body-sm font-semibold ml-1">bản ghi</span>
+              </p>
+              <p className="text-label-sm text-[#b91c1c]">Ghi nhận vi phạm của con</p>
+            </div>
+
+            <div className={`border rounded-xl p-4 space-y-1 ${conductStats.totalPoints < 0 ? 'bg-[#fef2f2] border-[#fecaca]' : 'bg-[#eff4ff] border-[#bfdbfe]'}`}>
+              <div className="flex items-center justify-between">
+                <span className={`text-label-sm font-semibold ${conductStats.totalPoints < 0 ? 'text-[#b91c1c]' : 'text-[#1d4ed8]'}`}>
+                  Tổng điểm rèn luyện
+                </span>
+                <span className={`material-symbols-outlined text-[20px] ${conductStats.totalPoints < 0 ? 'text-[#b91c1c]' : 'text-[#1d4ed8]'}`}>calculate</span>
+              </div>
+              <p
+                className={`text-headline-lg font-bold ${conductStats.totalPoints < 0 ? 'text-[#b91c1c]' : 'text-[#1d4ed8]'}`}
+                style={{ fontVariantNumeric: 'tabular-nums' }}
+              >
+                {fmtConductPoints(conductStats.totalPoints)}
+                <span className="text-body-sm font-semibold ml-1">điểm</span>
+              </p>
+              <p className={`text-label-sm ${conductStats.totalPoints < 0 ? 'text-[#b91c1c]' : 'text-[#1d4ed8]'}`}>
+                Cộng dồn điểm có dấu
+              </p>
+            </div>
+          </div>
+
+          {/* Danh sách nhật ký rèn luyện */}
+          <div className="bg-white rounded-xl border border-[#cbd5e1] shadow-xs p-5 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9] flex-wrap gap-2">
+              <div>
+                <h2 className="text-body-md font-bold text-[#0f172a] flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[20px] text-[#7c3aed]">workspace_premium</span>
+                  Nhật ký rèn luyện của con
+                </h2>
+                <p className="text-label-sm text-[#64748b] mt-0.5">
+                  Học sinh: <strong className="text-[#0f172a]">{studentName}</strong> ({studentCode}) · Lớp {studentClass}
+                </p>
+              </div>
+              <span className="text-label-sm text-[#64748b] bg-[#f8fafc] border border-[#e2e8f0] px-2 py-0.5 rounded">
+                {conductLoading ? '—' : `${sortedConductRecords.length} bản ghi`}
+              </span>
+            </div>
+
+            {conductLoading ? (
+              // Loading skeleton
+              <div className="space-y-3">
+                {[...Array(3)].map((_, i) => (
+                  <div key={i} className="p-4 rounded-lg border border-[#e2e8f0] space-y-2">
+                    <div className="animate-pulse h-4 bg-[#e2e8f0] rounded w-1/3" />
+                    <div className="animate-pulse h-3 bg-[#e2e8f0] rounded w-3/4" />
+                  </div>
+                ))}
+              </div>
+            ) : conductError ? (
+              // Error state
+              <div className="flex flex-col items-center py-8 text-[#b91c1c]">
+                <span className="material-symbols-outlined text-[34px] mb-2">error</span>
+                <p className="text-body-sm font-medium text-center">{conductError}</p>
+                <button
+                  type="button"
+                  onClick={() => { setConductLoaded(false); loadConductRecords(); }}
+                  className="mt-3 px-3.5 py-1.5 rounded-lg border border-[#fecaca] bg-[#fef2f2] text-label-sm font-semibold hover:bg-[#fee2e2]"
+                >
+                  Thử lại
+                </button>
+              </div>
+            ) : sortedConductRecords.length === 0 ? (
+              // Empty state tiếng Việt
+              <div className="flex flex-col items-center py-12 text-[#94a3b8]">
+                <span className="material-symbols-outlined text-[40px] mb-2">inbox</span>
+                <p className="text-body-sm">Con chưa có bản ghi khen thưởng hoặc vi phạm nào</p>
+                <p className="text-label-sm mt-1">Nhật ký sẽ hiển thị khi giáo viên chủ nhiệm ghi nhận</p>
+              </div>
+            ) : (
+              <ul className="space-y-3">
+                {sortedConductRecords.map((r) => {
+                  const isViolation = r.record_type === 'VIOLATION';
+                  // Badge xanh cho REWARD, badge đỏ cho VIOLATION
+                  const badgeCls = isViolation
+                    ? 'bg-[#fef2f2] text-[#b91c1c] border-[#fecaca]'
+                    : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]';
+                  return (
+                    <li
+                      key={r.id}
+                      className={`p-4 rounded-lg border ${isViolation ? 'border-[#fecaca] bg-[#fffafa]' : 'border-[#bbf7d0] bg-[#f7fef9]'}`}
+                    >
+                      <div className="flex items-start justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-label-sm font-bold border ${badgeCls}`}>
+                            <span className="material-symbols-outlined text-[14px]">
+                              {isViolation ? 'gpp_bad' : 'emoji_events'}
+                            </span>
+                            {conductTypeText(r.record_type)}
+                          </span>
+                          <span
+                            className={`text-label-sm font-bold ${isViolation ? 'text-[#b91c1c]' : 'text-[#15803d]'}`}
+                            style={{ fontVariantNumeric: 'tabular-nums' }}
+                          >
+                            {fmtConductPoints(r.points_delta)} điểm
+                          </span>
+                          <span className="text-label-sm text-[#64748b] bg-white border border-[#e2e8f0] px-2 py-0.5 rounded">
+                            {r.category || 'Khác'}
+                          </span>
+                        </div>
+                        <span className="text-label-sm text-[#64748b]">{fmtConductDate(r.record_date)}</span>
+                      </div>
+
+                      <p className="text-body-sm text-[#0f172a] mt-2">{r.description || '—'}</p>
+                      {r.recorded_by && (
+                        <p className="text-label-sm text-[#94a3b8] mt-1">Ghi nhận bởi: {r.recorded_by}</p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {/* Ghi chú quyền hạn: phụ huynh chỉ xem */}
+            <div className="pt-3 border-t border-[#f1f5f9] flex items-center gap-1.5 text-label-sm text-[#64748b]">
+              <span className="material-symbols-outlined text-[14px]">visibility</span>
+              Phụ huynh chỉ có quyền theo dõi. Mọi ghi nhận do giáo viên chủ nhiệm thực hiện.
+            </div>
+          </div>
         </div>
       )}
 
