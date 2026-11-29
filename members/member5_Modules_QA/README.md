@@ -120,3 +120,19 @@ npm run test:qa     # 198 PASS + 16 SKIP khi máy chưa cài gì; 213 PASS + 1 S
 Muốn chạy đủ cả 15 ca (9 ca tệp + 6 ca style): cài `xlsx-js-style` ở một thư mục bất kỳ rồi chạy
 kèm `NODE_PATH` trỏ tới `node_modules` đó (ví dụ dùng `members/member2_Frontend/node_modules`
 nếu đã cài thêm gói fork); bộ test không khai báo phụ thuộc riêng.
+
+
+---
+
+## Cập Nhật Kết Quả Kiểm Thử & Nghiệm Thu (28/11/2026)
+
+| Hạng mục / Kịch bản kiểm thử | Kết quả |
+| :--- | :--- |
+| `GET /api/students?page=1&limit=2` | ✅ `total=5, totalPages=3, returned=2` |
+| `DELETE /api/students/HS005` (BGH) | ✅ `success=true` |
+| `POST /api/students/import` (100 dòng) | ✅ `inserted=100, skipped=[]` |
+| `POST /api/notifications/broadcast` (GV) & `PATCH /read-all` | ✅ `recipients=[BGH,GV]`, `unreadCount → 0` |
+| `POST /api/attendance/save` (`period=0` vs `period=2` cùng ngày) | ✅ Lưu 4 bản ghi độc lập, `GET ?period=0` trả đúng tiết GVCN |
+| `PUT /api/auth/profile` | ✅ Cập nhật `fullName/email/phone` thành công |
+| `POST /api/schedules` (GV trùng / phòng trùng) | ✅ Trả HTTP `409 CONFLICT_409` |
+| Bộ kiểm thử tự động toàn hệ thống | ✅ Backend `92/92` PASS, QA `214/214` PASS, Frontend Vitest `13/13` PASS, `vite build` 0 errors |

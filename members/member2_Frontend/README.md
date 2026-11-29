@@ -86,3 +86,24 @@ NGÀY CẬP NHẬT: 17/11/2026 (TUẦN 10 / 15 TUẦN HỌC KỲ 2631 - VIETQR M
 | `src/pages/gv/GVCNDashboardPage.jsx` | Bảng điều khiển quản lý lớp chủ nhiệm và duyệt đơn nghỉ học |
 | `src/pages/communication/ParentPortalPage.jsx` | Cổng thông tin sổ liên lạc điện tử dành cho phụ huynh |
 | `CHUYENDE/Chuyên Đề 1 UXUI.docx` | Báo cáo nghiên cứu Chuyên đề 1 định dạng Microsoft Word |
+
+
+---
+
+## Cập Nhật Tính Năng Frontend (28/11/2026)
+
+### 1. Danh sách Học sinh (`src/pages/students/StudentListPage.jsx` & `src/utils/exportEngine.js`)
+- **CRUD Modal**: `StudentFormModal` (thêm/sửa, validate client-side, disable Mã HS khi sửa) và `DeleteConfirmModal` (xác nhận 2 bước, xử lý lỗi FK 409).
+- **Xuất / Import Excel**: `exportStudentsToExcel()`, `downloadStudentImportTemplate()` (2 sheet `HuongDan` + `DuLieuMau`), `parseStudentImportFile()` (chuẩn hóa tên cột tiếng Việt NFD/NFC, đánh dấu dòng lỗi).
+- **Phân trang Server-side**: Debounce 400ms, component `Pagination`, reset `page=1` khi đổi filter, sửa lỗi detect GVCN chỉ chạy khi mount (`total <= 45`).
+
+### 2. Layout Enterprise & Dashboard BGH
+- **`Sidebar.jsx`**: Nền gradient Navy HSU (`#0a2d6e → #0d3580`), logo trắng, collapse/expand từng nhóm menu, active accent `#60a5fa`, sóng SVG 2 lớp ở chân trang.
+- **`Header.jsx` & `SemesterContext.jsx`**: `GlobalSearch` (debounce 300ms), `BellDropdown` (polling 30s dùng chung 1 nguồn `fetchNotifications()`), `SemesterSelector` (`SemesterProvider` bọc `MainLayout`), `UserMenu`.
+- **`BGHDashboardPage.jsx`**: Hero Banner (`/hsu-campus-bg.jpg`), 4 Sparkline KPI cards, Area Chart xu hướng chuyên cần 5 tuần & Grouped Bar Chart học lực dùng `recharts ^3.11.2` (tách chunk `vendor-charts`).
+
+### 3. Trang & Chức năng mới
+- **`AuditLogsPage.jsx` (`/bgh/audit-logs`)**: Bộ lọc action/username/entity/ngày, xem `previousValue → newValue`, xuất Excel (chỉ BGH).
+- **`ProfilePage.jsx` (`/profile`) & `ErrorBoundary.jsx`**: Xem/chỉnh sửa hồ sơ cá nhân qua `PUT /api/auth/profile` + `AuthContext.updateUser()`, bọc `ErrorBoundary` toàn app trong `App.jsx`.
+- **`NotificationsPage.jsx`**: Nút *Đánh dấu tất cả đã đọc* (optimistic update) & `BroadcastModal` cho BGH (4 chế độ: Toàn trường / Vai trò / Khối / Lớp).
+- **`AttendancePage.jsx` (UAT-06)**: Dropdown chọn **Tiết học** (`0 = Đầu giờ GVCN`, `1..10 = Tiết GVBM`), tự điền môn từ TKB và ô `LateMinutesInput` khi chọn *Đi trễ*.

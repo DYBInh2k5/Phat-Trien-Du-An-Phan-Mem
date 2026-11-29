@@ -83,3 +83,13 @@ NGÀY CẬP NHẬT: 15/11/2026 (TUẦN 10 / 15 TUẦN HỌC KỲ 2631 — HOÀN 
 | [docs/HUONG_DAN_LAP_TRINH_VA_SUA_CODE.md](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/HUONG_DAN_LAP_TRINH_VA_SUA_CODE.md) | Cẩm nang lập trình, sửa mã nguồn và danh mục tutorial chính thức |
 | [docs/Requirements_Traceability_Matrix.md](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/Requirements_Traceability_Matrix.md) | Ma trận RTM kết nối nghiệp vụ với mã nguồn và kiểm thử |
 | [docs/UAT_Testing_Plan.md](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/UAT_Testing_Plan.md) | Kịch bản nghiệm thu người dùng 43 Use Cases |
+
+
+---
+
+## Cập Nhật Tiến Độ Sản Phẩm (28/11/2026)
+
+- **Vai trò PM & Lead BA (Võ Duy Bình)**:
+  - Điều phối, review toàn bộ đợt hoàn thiện tính năng sản phẩm (CRUD Học sinh + Excel Import/Export, Phân trang Server-side, Navy HSU Enterprise Layout, Dashboard BGH Recharts, Thông báo Broadcast, Điểm danh 2 cấp `UAT-06`, Hồ sơ cá nhân & ErrorBoundary).
+  - Kiểm toán chất lượng, rà soát tài liệu nghiệp vụ và đồng bộ trạng thái PBI lên **Jira Cloud (`KAN`)**, **ClickUp (`Group 2_PTDAPM`)** và **Trello (`gkdRNT57`)**.
+  - Kiểm tra đối chiếu quy chuẩn `UAT-06` và đảm bảo triển khai đồng bộ lên Vercel Production + GitHub & Bitbucket.
