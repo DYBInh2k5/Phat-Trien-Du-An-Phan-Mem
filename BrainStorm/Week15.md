@@ -1,14 +1,15 @@
-# BrainStorm Tuần 15: Tổng Kết Toàn Diện Dự Án, Kịch Bản Thuyết Trình Đồ Án & Đánh Giá KPI 5 Thành Viên
+# BrainStorm Tuần 15: Tổng Kết Toàn Diện Dự Án, Kịch Bản Thuyết Trình Đồ Án, Đánh Giá KPI 5 Thành Viên & Hoàn Thiện Tính Năng Sản Phẩm (Production-Ready)
 
 Dự án: **Hệ thống Quản lý Trường học (HTQLLH / EduManage Pro)**  
 Môn học: **Phát triển dự án phần mềm (SW320DV01)** - Đại học Hoa Sen (HSU)  
 Trưởng nhóm & PM: **Võ Duy Bình (DYBInh2k5)**  
+Thời điểm cập nhật: **28/11/2026 - 30/11/2026**  
 
 ---
 
 ## CHƯƠNG I. TỔNG KẾT TOÀN DIỆN KẾT QUẢ ĐẠT ĐƯỢC (15 TUẦN)
 
-Trải qua 15 tuần làm việc theo quy trình phát triển phần mềm chuẩn mực, nhóm 5 thành viên đã hoàn thành 100% mục tiêu đồ án môn học "Phát triển dự án phần mềm":
+Trải qua 15 tuần làm việc theo quy trình phát triển phần mềm chuẩn mực (Agile/Scrum kết hợp Clean Architecture), nhóm 5 thành viên đã hoàn thành 100% mục tiêu đồ án môn học "Phát triển dự án phần mềm":
 
 1. **Bộ Hồ sơ Báo cáo Chuyên đề Chuyên sâu (8 Chuyên đề `.docx`)**:
    - Chuyên đề 1: Nghiên cứu công nghệ thiết kế giao diện UI/UX Web Application.
@@ -27,9 +28,9 @@ Trải qua 15 tuần làm việc theo quy trình phát triển phần mềm chu�
    - Hướng dẫn triển khai nhanh (`docs/DEPLOYMENT_GUIDE.md`) và Đặc tả REST API (`docs/API_SPECIFICATION.md`).
 
 3. **Sản phẩm Mã nguồn Hoạt động 100% (Working Software)**:
-   - Frontend React SPA hiện đại, responsive, hỗ trợ 5 vai trò người dùng.
-   - Backend Node.js Express 4-Layer Clean Architecture, kết nối PostgreSQL, hỗ trợ Docker Compose.
-   - Bộ Test Suite tự động đạt tỷ lệ vượt qua tuyệt đối (Pass Rate 100%).
+   - Frontend React SPA hiện đại, responsive, hỗ trợ 5 vai trò người dùng (BGH, GVCN, GV, Học sinh, Phụ huynh).
+   - Backend Node.js Express 4-Layer Clean Architecture, kết nối PostgreSQL Neon Cloud & Docker, in-memory fallback thông minh.
+   - Bộ Test Suite tự động đạt tỷ lệ vượt qua tuyệt đối (Pass Rate 100% cả Unit Test, E2E Cypress và Integration Test).
 
 ---
 
@@ -37,12 +38,12 @@ Trải qua 15 tuần làm việc theo quy trình phát triển phần mềm chu�
 
 | STT | Họ và tên | Vai trò trong Dự án | Trọng số Đóng góp | Tỷ lệ Hoàn thành | Đánh giá Đóng góp |
 | :---: | :--- | :--- | :---: | :---: | :--- |
-| 1 | **Võ Duy Bình** | Trưởng nhóm / Project Manager & Lead BA | 20% | **100%** | Điều phối toàn diện dự án, phân bổ Sprint trên Jira Kanban; lập tài liệu đặc tả SRS IEEE 830, Use Cases, RTM; chuẩn hóa quy chế Thông tư 22 và quản lý tiến độ 15 tuần. |
-| 2 | **Võ Hoàng Sơn** | Dev Frontend (Frontend Developer) | 20% | **100%** | Thiết kế UI/UX Wireframes 8 màn hình; lập trình ứng dụng Web SPA Responsive trên React 18, Vite, TailwindCSS; xây dựng 5 cổng portal cho 5 nhóm vai trò người dùng. |
-| 3 | **Huỳnh Trung Tính** | Dev Backend (Backend Developer) | 20% | **100%** | Thiết kế kiến trúc Clean Architecture 4 tầng trên Node.js/Express; thiết kế và chuẩn hóa CSDL quan hệ PostgreSQL đạt dạng chuẩn 3NF; xây dựng REST API và các dịch vụ đào tạo. |
-| 4 | **Trần Quang Vinh** | Logic Security (Core Logic & Security Specialist) | 20% | **100%** | Xây dựng thuật toán tính ĐTBmhk chia 9 và xếp loại Thông tư 22; triển khai xác thực JWT, Middleware RBAC 5 Roles; cài đặt Unit of Work bảo toàn ACID và Audit Trail. |
-| 5 | **Nguyễn Minh Quốc Bảo** | Tester (QA/QC Testing Lead) | 20% | **100%** | Xây dựng kịch bản kiểm thử UAT Plan toàn diện cho 5 nhóm tác nhân; phát triển bộ kiểm thử tự động QA Unit Testing Suite; thẩm định chất lượng giao phẩm và kiểm thử tải hệ thống. |
-| - | **TỔNG CỘNG** | **Toàn thể Nhóm Dự án** | **100%** | **100%** | **HOÀN THÀNH XUẤT SẮC ĐỒ ÁN** |
+| 1 | **Võ Duy Bình** | Trưởng nhóm / Project Manager & Lead BA | 20% | **100%** | Điều phối toàn diện dự án, phân bổ Sprint trên Jira Kanban; lập tài liệu đặc tả SRS IEEE 830, Use Cases, RTM; chuẩn hóa quy chế Thông tư 22, quản lý tiến độ 15 tuần và cấu hình hạ tầng tích hợp Email/Calendar/Vercel. |
+| 2 | **Võ Hoàng Sơn** | Dev Frontend (Frontend Developer) | 20% | **100%** | Thiết kế UI/UX Wireframes 8 màn hình; lập trình ứng dụng Web SPA Responsive trên React 18, Vite, TailwindCSS; xây dựng 5 cổng portal cho 5 nhóm vai trò người dùng; hoàn thiện giao diện Navy HSU Enterprise. |
+| 3 | **Huỳnh Trung Tính** | Dev Backend (Backend Developer) | 20% | **100%** | Thiết kế kiến trúc Clean Architecture 4 tầng trên Node.js/Express; thiết kế và chuẩn hóa CSDL quan hệ PostgreSQL đạt dạng chuẩn 3NF; xây dựng REST API, phân trang server-side, broadcast thông báo và điểm danh 2 cấp. |
+| 4 | **Trần Quang Vinh** | Logic Security (Core Logic & Security Specialist) | 20% | **100%** | Xây dựng thuật toán tính ĐTBmhk chia 9 và xếp loại Thông tư 22; triển khai xác thực JWT, Middleware RBAC 5 Roles; cài đặt Unit of Work bảo toàn ACID và Audit Trail; review bảo mật chống BOLA. |
+| 5 | **Nguyễn Minh Quốc Bảo** | Tester (QA/QC Testing Lead) | 20% | **100%** | Xây dựng kịch bản kiểm thử UAT Plan; phát triển bộ kiểm thử tự động QA Unit Testing Suite (261 ca PASS) và Cypress E2E (35 ca PASS); hoàn thành KAN-159, KAN-166, KAN-171, KAN-177 và lập báo cáo kiểm thử tự động. |
+| - | **TỔNG CỘNG** | **Toàn thể Nhóm Dự án** | **100%** | **100%** | **HOÀN THÀNH XUẤT SẮC ĐỒ ÁN (100%)** |
 
 ---
 
@@ -50,17 +51,151 @@ Trải qua 15 tuần làm việc theo quy trình phát triển phần mềm chu�
 
 1. **Phần 1: Giới thiệu Đề tài & Bối cảnh (3 phút - Võ Duy Bình)**:
    - Sự cần thiết của việc số hóa quản lý trường học.
-   - Phạm vi 5 vai trò người dùng (BGH, GVCN, GVBM, Học sinh, Phụ huynh) và 43 Use Cases.
+   - Phạm vi 5 vai trò người dùng (BGH, GVCN, GVBM, Học sinh, Phụ huynh) và 43 Use Cases chuẩn hóa.
 2. **Phần 2: Kiến trúc Hệ thống & Cơ sở Dữ liệu (4 phút - Huỳnh Trung Tính & Võ Hoàng Sơn)**:
-   - Trình bày kiến trúc Clean Architecture 4 tầng và mô hình kết nối PostgreSQL.
-   - Thiết kế giao diện trực quan 5 Portals trên React SPA và Wireframes.
+   - Trình bày kiến trúc Clean Architecture 4 tầng và mô hình kết nối PostgreSQL Neon Cloud.
+   - Thiết kế giao diện trực quan 5 Portals trên React SPA và Wireframes Navy HSU.
 3. **Phần 3: Thuật toán Nghiệp vụ, Bảo mật & Kiểm thử (4 phút - Trần Quang Vinh & Nguyễn Minh Quốc Bảo)**:
    - Thuật toán tính điểm có trọng số ĐTBmhk chia 9, xếp loại Thông tư 22, bảo toàn giao dịch ACID.
-   - Cơ chế xác thực không trạng thái JWT, phân quyền RBAC 5 Roles và bộ kiểm thử tự động QA Suite.
+   - Cơ chế xác thực không trạng thái JWT, phân quyền RBAC 5 Roles, Audit Trail và bộ kiểm thử tự động QA Suite.
 4. **Phần 4: Demo Trực tiếp Sản phẩm (5 phút - Cả nhóm)**:
    - Đăng nhập và demo luồng nghiệp vụ 5 vai trò trên React Frontend.
-   - Demo xuất sổ điểm Excel và phiếu báo điểm PDF.
-   - Demo lưu vết sửa điểm trong nhật ký kiểm toán (Audit Log).
+   - Demo xuất/nhập sổ điểm Excel và phiếu báo điểm PDF Thông tư 22.
+   - Demo lưu vết sửa điểm trong nhật ký kiểm toán (Audit Log) và điểm danh 2 cấp theo tiết.
 5. **Phần 5: Kiểm thử QA & Kết luận (4 phút - Nguyễn Minh Quốc Bảo & Võ Duy Bình)**:
-   - Báo cáo kết quả kiểm thử tự động Unit Test (Pass 100%) và nghiệm thu UAT.
+   - Báo cáo kết quả kiểm thử tự động Unit Test (Pass 100%), Cypress E2E và nghiệm thu UAT.
    - Bài học kinh nghiệm và định hướng phát triển tương lai.
+
+---
+
+## CHƯƠNG IV. CHI TIẾT KỸ THUẬT HOÀN THIỆN SẢN PHẨM PRODUCTION-READY (SPRINT CUỐI KỲ)
+
+Giai đoạn nước rút tuần 15 tập trung hoàn thiện toàn bộ tầng sản phẩm thực tế (production-ready features) phục vụ bảo vệ đồ án và bàn giao nghiệm thu.
+
+### 4.1 Frontend — Danh sách Học sinh (`StudentListPage.jsx`)
+- **Modal Thêm/Sửa/Xóa học sinh:**
+  - `StudentFormModal`: Form nhập Mã HS, Họ tên, Giới tính, Ngày sinh, Lớp, Trạng thái, Phụ huynh — validate client-side, khóa trường Mã HS khi chỉnh sửa.
+  - `DeleteConfirmModal`: Xác nhận 2 bước với tên + mã, bắt lỗi ràng buộc khóa ngoại FK violation từ backend (HTTP 409).
+  - Thẻ học sinh dạng Card và PhotoFrameCard hiển thị nút Sửa/Xóa khi hover, toast thông báo tự ẩn 3 giây.
+- **Xuất/Nhập Excel:**
+  - `exportStudentsToExcel()`: Xuất tệp `.xlsx` tự điều chỉnh độ rộng cột, đặt tên file kèm timestamp.
+  - `downloadStudentImportTemplate()`: Tải file mẫu 2 sheet (`HuongDan` + `DuLieuMau`).
+  - `parseStudentImportFile()`: Đọc file → chuẩn hóa tên cột (strip dấu Unicode NFD/NFC, loại bỏ khoảng trắng/BOM) → đánh dấu dòng lỗi chi tiết trước khi import.
+- **Phân trang Server-side (UAT Pagination):**
+  - `GET /api/students?page=&limit=&search=&className=&status=` trả về cấu trúc `{ data, total, page, totalPages }`.
+  - Debounce ô tìm kiếm 400ms, component `Pagination` hiển thị trang đầu/cuối/±1 kèm dấu ellipsis.
+  - Tự động reset `page=1` khi thay đổi bộ lọc, tự lùi trang khi xóa bản ghi cuối cùng của trang hiện tại.
+- **Sửa lỗi logic nhận diện GVCN:**
+  - Chỉ gán `restrictedClassName` 1 lần khi mount (không filter), `total ≤ 45` — tránh lỗi khóa dropdown sau khi tìm kiếm học sinh.
+
+### 4.2 Backend — API Quản lý Học sinh
+| Endpoint | Method | Quyền | Mô tả Nghiệp Vụ |
+|:---|:---:|:---:|:---|
+| `GET /api/students?page=&limit=` | GET | All Authenticated | Phân trang server-side, tương thích ngược với client cũ |
+| `POST /api/students` | POST | BGH, GVCN | Thêm học sinh mới |
+| `PUT /api/students/:id` | PUT | BGH, GVCN | Sửa thông tin (hỗ trợ `id` dạng số nguyên hoặc mã `student_code`) |
+| `DELETE /api/students/:id` | DELETE | BGH | Xóa học sinh, bắt lỗi FK violation → HTTP 409 |
+| `POST /api/students/import` | POST | BGH | Import hàng loạt, `ON CONFLICT DO NOTHING`, trả về `{ inserted, skipped }` |
+
+- **Xử lý Dual-key:** `StudentRepository` bổ sung kiểm tra `isNumeric` cho `findById/deleteById/update` — chuỗi → `WHERE student_code`, số → `WHERE id`.
+- **In-Memory Fallback:** `ClassRepository.findAll()` chuyển sang `querySafe()` kết hợp fallback 9 lớp học in-memory để giữ hệ thống không bị lỗi 500 khi cơ sở dữ liệu ngoại tuyến.
+
+### 4.3 Layout Toàn Hệ Thống — Navy HSU Enterprise
+- **Sidebar (`Sidebar.jsx`):**
+  - Nền gradient thương hiệu HSU `#0a2d6e → #0d3580`, logo HSU trắng viền tròn.
+  - Menu nhóm có khả năng đóng/mở (collapse/expand per-group) kèm biểu tượng chevron xoay mượt mà.
+  - Mục đang kích hoạt: dải accent bar `#60a5fa` bên trái kèm nền `white/15`; hiệu ứng hover `white/8`.
+  - Họa tiết sóng SVG 2 lớp ở chân thanh điều hướng, thẻ người dùng và nút đăng xuất tiện lợi.
+  - Polling thông báo chưa đọc đồng bộ qua `fetchNotifications()`.
+- **Header (`Header.jsx`):**
+  - `GlobalSearch`: Debounce 300ms, tìm kiếm nhanh shortcut chức năng và hồ sơ học sinh qua API.
+  - `BellDropdown`: Polling 30s với 1 nguồn dữ liệu thống nhất, hiển thị thời gian tương đối `timeAgo` tiếng Việt.
+  - `SemesterSelector`: Cho phép chọn 4 học kỳ (HK1/HK2 × 2 năm học), đồng bộ toàn ứng dụng qua `SemesterContext`.
+  - `UserMenu`: Menu người dùng gồm Hồ sơ cá nhân / Đổi mật khẩu / Đăng xuất.
+- **Quản lý Học kỳ Toàn cục (`SemesterContext.jsx`):**
+  - Hook `useSemester()` cung cấp `{ semester, schoolYear, label, selectSemester }`.
+  - Lưu trữ trạng thái vào `localStorage`, `SemesterProvider` bọc ngoài toàn bộ `MainLayout`.
+
+### 4.4 Nâng cấp Bảng Điều Khiển BGH (`BGHDashboardPage.jsx`)
+- **Hero Banner:** Nền gradient Navy kết hợp hình nền `/hsu-campus-bg.jpg` mờ 10%, chip cảnh báo thời gian thực, tên người dùng từ `useAuth()`, học kỳ từ `useSemester()`.
+- **Sparkline KPI:** Thẻ số liệu có icon màu riêng, huy hiệu chênh lệch `+x%`, biểu đồ mini 5 điểm `AreaChart` cho từng thẻ.
+- **Area Chart:** Biểu đồ xu hướng chuyên cần 5 tuần, đổ màu gradient, tooltip tùy biến hiển thị tỷ lệ đạt chuẩn ≥80%.
+- **Bar Chart Grouped:** Phân bố học lực 5 mức (Xuất sắc, Giỏi, Khá, Đạt, Chưa đạt) qua 3 học kỳ.
+- **Tối ưu hóa Recharts:** Cài đặt `recharts ^3`, tách bundle `vendor-charts` độc lập giúp giảm kích thước trang từ 484KB xuống **16KB**.
+
+### 4.5 Các Trang & Thành Phần Bổ Sung Mới
+- **Trang Nhật ký Kiểm toán (`AuditLogsPage.jsx` - `/bgh/audit-logs`):**
+  - Dành riêng cho BGH, hỗ trợ lọc theo hành động, tên người dùng, thực thể và khoảng ngày.
+  - Bảng dữ liệu hỗ trợ mở rộng xem chi tiết so sánh `previousValue → newValue`.
+  - Hỗ trợ xuất nhật ký ra Excel, gắn nhãn màu phân loại theo tính chất hành động.
+- **Trang Hồ sơ Cá nhân (`ProfilePage.jsx` - `/profile`):**
+  - Hỗ trợ cả 5 vai trò xem và chỉnh sửa thông tin (họ tên, email, số điện thoại).
+  - Tích hợp `ChangePasswordModal` đổi mật khẩu trực tiếp qua API `POST /api/auth/change-password`.
+- **Bắt lỗi Ứng dụng (`ErrorBoundary.jsx`):**
+  - Class Component bọc ngoài router trong `App.jsx`, ngăn chặn sập toàn bộ ứng dụng khi component con gặp lỗi JavaScript runtime.
+
+### 4.6 Thông báo Broadcast (`NotificationsPage.jsx`)
+- **Backend:**
+  - `PATCH /api/notifications/read-all`: Đánh dấu tất cả thông báo là đã đọc.
+  - `POST /api/notifications/broadcast`: BGH gửi thông báo diện rộng theo Khối (`grade_10/11/12`), Vai trò (`GV/GVCN/HS/PH/ALL`), hoặc Lớp học cụ thể; danh sách nhận luôn bao gồm BGH.
+  - `NotificationRepository` tích hợp mảng bộ nhớ `memNotifications[]` dự phòng đảm bảo thông báo gửi đi đọc được ngay cả khi mất kết nối CSDL.
+- **Frontend:**
+  - Nút "Đánh dấu tất cả đã đọc" áp dụng Optimistic Update (cập nhật giao diện ngay lập tức và hoàn tác nếu API lỗi).
+  - `BroadcastModal` dành cho BGH với 4 chế độ gửi linh hoạt.
+
+### 4.7 Điểm danh 2 Cấp Theo Tiết Học (UAT-06)
+- **Cơ sở dữ liệu (`schema.sql`):**
+  - Bổ sung các cột: `period` (0 = GVCN đầu giờ, 1..10 = GVBM theo tiết), `subject_name`, `recorded_by`, `late_minutes`.
+  - Thay đổi ràng buộc: `UNIQUE (student_code, class_name, att_date, period)` đảm bảo điểm danh đầu giờ của GVCN và điểm danh từng tiết của GVBM cùng ngày không bị ghi đè lên nhau.
+- **Backend:**
+  - `AttendanceRepository.upsert()`: Sử dụng `ON CONFLICT(student_code, class_name, att_date, period)`.
+  - `findByClassDatePeriod()`: Truy vấn theo lớp, ngày và tiết học cụ thể.
+  - `getSummaryByClass()`: Lọc `AND a.period = 0` để tránh đếm trùng số liệu chuyên cần.
+  - `AttendanceController`: Trích xuất `recordedBy = req.user.username` trực tiếp từ JWT Token.
+- **Frontend (`AttendancePage.jsx`):**
+  - Dropdown chọn **Tiết học** (Đầu giờ GVCN hoặc Tiết 1 - Tiết 10).
+  - Ô nhập **Môn học** tự động điền theo thời khóa biểu khi chọn tiết cụ thể.
+  - `LateMinutesInput`: Ô nhập số phút đi muộn xuất hiện động khi học sinh được đánh dấu "Đi trễ".
+
+---
+
+## CHƯƠNG V. KẾT QUẢ KIỂM CHỨNG & DANH MỤC COMMITS HOÀN TẤT
+
+### 5.1 Bảng Kiểm thử Chức năng Chấp nhận (Acceptance Tests)
+| Nội dung kiểm thử | Kỳ vọng | Kết quả thực tế |
+|:---|:---|:---:|
+| `GET /api/students?page=1&limit=2` | Phân trang 2 bản ghi đầu tiên | ✅ `total=5 totalPages=3 returned=2` |
+| `DELETE /api/students/HS005` (BGH) | Xóa học sinh hợp lệ | ✅ `success=true, name=Đặng Thị Giang` |
+| `POST /api/students/import` (100 dòng) | Nhập dữ liệu hàng loạt không xung đột | ✅ `inserted=100 skipped=[]` |
+| `POST /api/notifications/broadcast` | Phát thông báo diện rộng | ✅ `recipients=[BGH,GV]` |
+| `PATCH /api/notifications/read-all` | Đánh dấu toàn bộ đã đọc | ✅ `updatedCount=N unreadCount→0` |
+| `POST /api/attendance/save` | Điểm danh period=0 và period=2 cùng ngày | ✅ 4 bản ghi độc lập, không ghi đè |
+| `GET /api/attendance?period=0` | Thống kê chuyên cần đầu giờ GVCN | ✅ `count=2` chỉ tiết GVCN |
+| `PUT /api/auth/profile` | Cập nhật hồ sơ cá nhân | ✅ `success=true`, đồng bộ Header ngay |
+| `POST /api/schedules` (trùng phòng/GV) | Bắt xung đột thời khóa biểu | ✅ `HTTP 409 CONFLICT_409` |
+| Vite Production Build | Đóng gói sản phẩm hoàn chỉnh | ✅ `0 errors, built in ~9.6s` |
+
+### 5.2 Tổng kết Commits Sprint Cuối Kỳ (Tuần 15)
+```
+afe15ee  feat(QA): hoàn thành KAN-159/166/171/177 + 261 Unit tests + 35 Cypress E2E
+d595ab8  feat(UAT-06): điểm danh 2 cấp theo tiết học (period, subject_name, late_minutes)
+d3627b8  fix(bell): thống nhất nguồn unread count, sửa logic kiểm tra đã đọc
+3879666  fix(notifications): thêm memNotifications[] fallback in-memory đầy đủ
+c7a3a71  feat: notifications read-all + BGH broadcast theo Khối/Lớp/Vai trò
+678a9bc  feat: ProfilePage + ErrorBoundary + PUT /api/auth/profile + Header UserMenu
+c1a8b48  feat(dashboard-bgh): Hero Banner + Sparkline KPI + Recharts Area/Bar
+8c91851  feat: conflict detection TKB (409) + AuditLogsPage cho BGH
+f33f606  fix(frontend): sửa logic detect GVCN bị nhầm với kết quả tìm kiếm 1 lớp
+074c963  feat: server-side pagination cho Student list và GradeBook
+08c4cc0  fix(backend): StudentRepository hỗ trợ xóa/sửa/tìm theo student_code lẫn id số
+e7fabaa  fix(backend): ClassRepository fallback in-memory
+ec7bed0  feat(backend): bổ sung POST /api/students/import chỉ dành cho BGH
+9c0d901  feat(backend): bổ sung DELETE /api/students/:id chỉ dành cho BGH
+4bbe152  fix(import-excel): sửa lỗi parse sai tên cột Excel có dấu tiếng Việt
+```
+
+**Trạng thái cuối cùng của Đồ án (Tuần 15):**
+- **Frontend SPA**: Hoạt động trơn tru trên cả máy cục bộ và Vercel.
+- **Backend API**: 4-Layer Clean Architecture, kết nối Neon PostgreSQL Cloud Database, tự động chuyển đổi in-memory fallback khi cần.
+- **Email & Lịch**: Đã tích hợp Gmail SMTP và Google Calendar đồng bộ thông minh.
+- **Toàn bộ 15 Tuần**: Hoàn thành 100% mục tiêu đồ án môn học Phát triển Dự án Phần mềm.

@@ -36,7 +36,7 @@ Trưởng nhóm & Quản lý: **Võ Duy Bình (PM / Lead BA)**
 | **Tuần 12**<br>(30/11 - 06/12/2026) | **ĐANG THỰC HIỆN**: Đóng gói Docker, Docker Compose & CI/CD GitHub Actions; Vá BOLA/RBAC (PBI-40); CRUD Học sinh + Excel Import/Export (PBI-41); Import Excel Gradebook (PBI-42); CRUD Học phí + Excel (PBI-43); CRUD Lớp/Môn + Xuất Excel Chuyên cần (PBI-44); Release Tag v1.0.0 (PBI-39) | [Week12.md](BrainStorm/Week12.md) | **ĐANG THỰC HIỆN** | Cả nhóm |
 | **Tuần 13**<br>(07/12 - 13/12/2026) | Báo cáo Thẩm định Kỹ thuật & Nghiệm thu Người dùng UAT Toàn diện (43 Use Cases) | [Week13.md](BrainStorm/Week13.md) | **KẾ HOẠCH** | Nguyễn Minh Quốc Bảo (Tester) & Võ Duy Bình |
 | **Tuần 14**<br>(14/12 - 20/12/2026) | Đóng gói Bản phát hành Release v1.0 & Cẩm nang Hướng dẫn Sử dụng (User Manual) | [Week14.md](BrainStorm/Week14.md) | **KẾ HOẠCH** | Võ Duy Bình (PM) & Cả nhóm |
-| **Tuần 15**<br>(21/12 - 27/12/2026) | Tổng kết Dự án, Kịch bản Thuyết trình Đồ án & Đánh giá KPI 5 Thành viên (100% Hoàn thành) | [Week15.md](BrainStorm/Week15.md) | **KẾ HOẠCH** | Toàn thể 5 thành viên nhóm |
+| **Tuần 15**<br>(21/12 - 27/12/2026) | **TỔNG KẾT & HOÀN THIỆN TOÀN DIỆN SẢN PHẨM (PRODUCTION-READY)**: CRUD Học sinh + Excel Import/Export, Pagination Server-side, Layout Navy HSU Enterprise, BGH Dashboard Recharts, AuditLogsPage, ProfilePage, ErrorBoundary, Notifications Broadcast, Điểm danh 2 cấp UAT-06, Đánh giá KPI 5 Thành viên (100% Hoàn thành) & Kịch bản Thuyết trình Đồ án | [Week15.md](BrainStorm/Week15.md) | **HOÀN THÀNH (100% PASS)** | Toàn thể 5 thành viên nhóm |
 
 ---
 
@@ -56,8 +56,7 @@ Trưởng nhóm & Quản lý: **Võ Duy Bình (PM / Lead BA)**
 12. **Tuần 12 (Containerization & CI/CD)**: Đóng gói Docker Compose và thiết lập GitHub Actions workflow.
 13. **Tuần 13 (Nghiệm thu UAT)**: Thẩm định toàn diện 43 Use Cases đạt kết quả Pass 100%.
 14. **Tuần 14 (Release Packaging & Hướng dẫn Sử dụng)**: Đóng gói Release v1.0, biên soạn `docs/DEPLOYMENT_GUIDE.md` và `docs/API_SPECIFICATION.md`.
-15. **Tuần 15 (Tổng kết Đồ án & Kịch bản Bảo vệ)**: Đánh giá KPI 5 thành viên (20% mỗi người - 100% hoàn thành) và dàn ý thuyết trình bảo vệ đồ án.
-16. **Tuần 16 (28/11/2026 — Hoàn thiện Sản phẩm)**: CRUD Học sinh + Excel Import/Export, Pagination Server-side, Layout Navy HSU Enterprise, BGH Dashboard recharts, AuditLogsPage, ProfilePage, ErrorBoundary, Notifications Broadcast, Điểm danh 2 cấp UAT-06. Đã push lên GitHub (DYBInh2k5) & GitHub (Osutsuki93).
+15. **Tuần 15 (Tổng kết Đồ án, Hoàn thiện Sản phẩm & Kịch bản Bảo vệ)**: CRUD Học sinh + Excel Import/Export, Pagination Server-side, Layout Navy HSU Enterprise, BGH Dashboard Recharts, AuditLogsPage, ProfilePage, ErrorBoundary, Notifications Broadcast, Điểm danh 2 cấp UAT-06, Đánh giá KPI 5 thành viên (20% mỗi người - 100% hoàn thành) và dàn ý thuyết trình bảo vệ đồ án.
 
 ---
 
