@@ -237,4 +237,10 @@ Trong buổi rà soát cùng Member 3 và Leader, nhóm đã tiến hành đối
      - `KAN-182` (PBI-65: Trigger PostgreSQL bất biến `audit_logs` & Lý do sửa điểm $\ge$ 20 ký tự BR-05).
 3. **Đồng Bộ Hoàn Chỉnh 3 Nền Tảng**:
    - Dữ liệu Jira Cloud hiện tại khớp 100% với tài liệu [`docs/jira_import_product_backlog.csv`](../docs/jira_import_product_backlog.csv), ClickUp và Trello của nhóm.
+4. **Tạo Task Phản Hồi Kiến Trúc Cho Member 3 (`KAN-192` - PBI-75)**:
+   - Sau khi Member 3 rà soát lý thuyết Clean Architecture, nhóm đã tạo mới Task **`KAN-192`** (giao cho **Huỳnh Trung Tính**, thuộc Epic Module 6 `KAN-11`) trên Jira Cloud và đồng bộ sang ClickUp (`z8qgvckn1x`):
+     - Loại bỏ toàn bộ `querySafe` và câu lệnh SQL trực tiếp trong các Controller (`TuitionController.js`, `ConductRecordController.js`, `ExamController.js`, `GradeBookController.js`), chuyển về các lớp Repository sạch.
+     - Thay thế `import { withTransaction } from '../config/db.js'` trong `PasswordResetService.js` bằng `UnitOfWork` để bảo toàn tính trừu tượng của tầng Service (DIP).
+     - Giữ nguyên 100% tỷ lệ pass của 261 Unit tests và duy trì cơ chế In-Memory Fallback.
+
 
