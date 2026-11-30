@@ -3,15 +3,19 @@
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
  * ==============================================================================
  * Tệp: members/member2_Frontend/src/pages/profile/ProfilePage.jsx
- * Vai trò: Trang Hồ Sơ Cá Nhân (User Profile Page)
+ * Vai trò: Trang Hồ Sơ Cá Nhân (User Profile Page) — React Layout Layer
  * Phân quyền: Tất cả 5 vai trò (BGH, GVCN, GV, HS, PH) đều truy cập được
  * Tính năng:
  *   - Xem thông tin cá nhân (tên, username, vai trò, email, SĐT)
  *   - Chỉnh sửa họ tên, email, SĐT
  *   - Avatar đại diện (hiển thị chữ cái đầu, chưa hỗ trợ upload)
  *   - Gọi PUT /api/auth/profile → cập nhật AuthContext ngay lập tức
+ *   - ĐỔI MẬT KHẨU TẠI CHỖ (KAN-166 / PBI-49): modal 3 ô mật khẩu, gọi
+ *     POST /api/auth/change-password qua `changePassword` (src/api/stubs.js).
+ *     Giữ nguyên link /forgot-password cũ cho trường hợp người dùng quên mật khẩu.
  * Tác giả: Nhóm Đồ Án PTDA PM — member2_Frontend
  * Ngày tạo: 28/11/2026
+ * Cập nhật: Nguyễn Minh Quốc Bảo — 29/11/2026 — KAN-166 / PBI-49
  * ==============================================================================
  */
 
@@ -19,8 +23,15 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { ROLES, ROLE_LABELS } from '../../constants/roles.js';
 import { apiClient } from '../../api/client.js';
+import { changePassword } from '../../api/stubs.js';
 
 // ─── Hằng số ──────────────────────────────────────────────────────────────────
+
+/** Độ dài tối thiểu của mật khẩu mới (ràng buộc nghiệp vụ KAN-166). */
+const PASSWORD_MIN_LENGTH = 8;
+
+/** Độ dài tối đa của mật khẩu mới (chặn bcrypt 72 byte của backend). */
+const PASSWORD_MAX_LENGTH = 72;
 
 /** Màu nền avatar theo vai trò */
 const ROLE_AVATAR_BG = {
@@ -59,6 +70,253 @@ function InfoRow({ label, value, icon }) {
   );
 }
 
+/**
+ * Ô nhập mật khẩu có nút ẩn/hiện (giữ đúng idiom `showPassword` của LoginPage:
+ * icon material `visibility` / `visibility_off`).
+ * @param {Object} props
+ * @param {string} props.id Mã ô nhập (dùng cho label htmlFor).
+ * @param {string} props.label Nhãn hiển thị tiếng Việt.
+ * @param {string} props.value Giá trị hiện tại.
+ * @param {Function} props.onChange Hàm xử lý khi thay đổi giá trị.
+ * @param {string} [props.placeholder] Gợi ý trong ô nhập.
+ * @param {string} [props.autoComplete] Gợi ý autocomplete của trình duyệt.
+ * @param {boolean} [props.disabled] Vô hiệu hoá khi đang gửi request.
+ * @returns {JSX.Element}
+ */
+function PasswordField({ id, label, value, onChange, placeholder, autoComplete, disabled }) {
+  // Trạng thái hiện/ẩn mật khẩu riêng cho từng ô
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <div>
+      <label htmlFor={id} className="block text-[12px] font-semibold text-[#334155] mb-1.5">
+        {label} <span className="text-[#dc2626]">*</span>
+      </label>
+      <div className="relative flex items-center">
+        <input
+          id={id}
+          type={visible ? 'text' : 'password'}
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          autoComplete={autoComplete}
+          disabled={disabled}
+          className="w-full pl-3 pr-10 py-2 text-[14px] text-[#0f172a] border border-[#e2e8f0] rounded-lg bg-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] transition disabled:opacity-60 disabled:cursor-not-allowed"
+        />
+        <button
+          type="button"
+          onClick={() => setVisible(v => !v)}
+          disabled={disabled}
+          className="absolute right-2 p-1 rounded text-[#94a3b8] hover:text-[#475569] transition-colors disabled:opacity-50"
+          aria-label={visible ? `Ẩn ${label}` : `Hiện ${label}`}
+          title={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+        >
+          <span className="material-symbols-outlined text-[18px]">
+            {visible ? 'visibility_off' : 'visibility'}
+          </span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Modal ĐỔI MẬT KHẨU tại chỗ (không rời khỏi trang Hồ sơ).
+ *
+ * Nghiệp vụ (KAN-166 / PBI-49):
+ *   1. Validate client: bắt buộc cả 3 ô; mật khẩu mới 8–72 ký tự; xác nhận khớp;
+ *      mật khẩu mới phải KHÁC mật khẩu hiện tại.
+ *   2. Gọi `changePassword({ currentPassword, newPassword })`
+ *      → POST /api/auth/change-password (kèm Bearer token do apiClient tự gắn).
+ *   3. Thành công → thông báo XANH tiếng Việt + reset sạch form.
+ *   4. Sai mật khẩu cũ (backend trả HTTP 400) → hiện thông báo ĐỎ đúng nội dung
+ *      lỗi backend trả về (stubs.changePassword đã throw Error với message đó).
+ *
+ * @param {{ onClose: Function }} props `onClose` đóng modal.
+ * @returns {JSX.Element}
+ */
+function ChangePasswordModal({ onClose }) {
+  // State 3 ô mật khẩu — không lưu ra ngoài component, tự xoá khi đóng modal
+  const [form, setForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState(null);   // lỗi validate / lỗi API (đỏ)
+  const [successMsg, setSuccessMsg] = useState('');   // thông báo thành công (xanh)
+
+  /** Cập nhật một trường của form. */
+  const set = (field, value) => setForm(f => ({ ...f, [field]: value }));
+
+  /**
+   * Validate phía client trước khi gọi API (tránh round-trip không cần thiết).
+   * @returns {string|null} Thông báo lỗi tiếng Việt hoặc null nếu hợp lệ.
+   */
+  function validatePasswordForm() {
+    const current = form.currentPassword;
+    const next = form.newPassword;
+    const confirm = form.confirmPassword;
+
+    // 1) Bắt buộc nhập đủ 3 ô
+    if (!current || !next || !confirm) return 'Vui lòng nhập đầy đủ cả 3 ô mật khẩu.';
+
+    // 2) Độ dài mật khẩu mới 8–72 ký tự
+    if (next.length < PASSWORD_MIN_LENGTH || next.length > PASSWORD_MAX_LENGTH) {
+      return `Mật khẩu mới phải có từ ${PASSWORD_MIN_LENGTH} đến ${PASSWORD_MAX_LENGTH} ký tự.`;
+    }
+
+    // 3) Xác nhận phải trùng khớp mật khẩu mới
+    if (next !== confirm) return 'Xác nhận mật khẩu không khớp. Vui lòng nhập lại.';
+
+    // 4) Mật khẩu mới phải khác mật khẩu hiện tại
+    if (next === current) return 'Mật khẩu mới phải khác mật khẩu hiện tại.';
+
+    return null;
+  }
+
+  /**
+   * Xử lý submit form đổi mật khẩu.
+   * @param {React.FormEvent} e Sự kiện submit.
+   * @returns {Promise<void>}
+   */
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setFormError(null);
+    setSuccessMsg('');
+
+    const err = validatePasswordForm();
+    if (err) { setFormError(err); return; }
+
+    setSubmitting(true);
+    try {
+      // Gọi API thật. `changePassword` throw Error (message tiếng Việt từ backend)
+      // khi mật khẩu cũ sai (HTTP 400) hoặc khi mất kết nối.
+      await changePassword({
+        currentPassword: form.currentPassword,
+        newPassword: form.newPassword,
+      });
+
+      // Thành công → thông báo xanh + reset form để không giữ mật khẩu trong RAM UI
+      setSuccessMsg('Đổi mật khẩu thành công! Hãy dùng mật khẩu mới cho lần đăng nhập sau.');
+      setForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    } catch (apiErr) {
+      // Hiển thị ĐÚNG nội dung backend trả (vd: "Mật khẩu hiện tại không đúng.")
+      setFormError(apiErr?.message || 'Đổi mật khẩu thất bại. Vui lòng thử lại.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="change-password-title">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={submitting ? undefined : onClose} />
+      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[#f1f5f9]">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#eff4ff] flex items-center justify-center" aria-hidden="true">
+              <span className="material-symbols-outlined text-[20px] text-[#2563eb]">key</span>
+            </div>
+            <div>
+              <h3 id="change-password-title" className="text-[15px] font-semibold text-[#0f172a]">Đổi mật khẩu</h3>
+              <p className="text-[11px] text-[#64748b]">Cập nhật mật khẩu đăng nhập của bạn</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={submitting}
+            className="p-1.5 rounded-lg text-[#64748b] hover:bg-[#f1f5f9] transition-colors disabled:opacity-50"
+            aria-label="Đóng"
+          >
+            <span className="material-symbols-outlined text-[20px]">close</span>
+          </button>
+        </div>
+
+        {/* Body */}
+        <form onSubmit={handleSubmit} noValidate>
+          <div className="px-5 py-5 space-y-4">
+            {/* Lỗi: validate client hoặc message backend (sai mật khẩu cũ) */}
+            {formError && (
+              <div className="flex items-start gap-2 p-3 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-[13px]" role="alert">
+                <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">error</span>
+                <span>{formError}</span>
+              </div>
+            )}
+
+            {/* Thành công */}
+            {successMsg && (
+              <div className="flex items-start gap-2 p-3 rounded-lg bg-[#f0fdf4] border border-[#bbf7d0] text-[#15803d] text-[13px]" role="status">
+                <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">check_circle</span>
+                <span>{successMsg}</span>
+              </div>
+            )}
+
+            {/* 3 ô mật khẩu */}
+            <PasswordField
+              id="currentPassword"
+              label="Mật khẩu hiện tại"
+              value={form.currentPassword}
+              onChange={e => set('currentPassword', e.target.value)}
+              placeholder="Nhập mật khẩu đang dùng"
+              autoComplete="current-password"
+              disabled={submitting}
+            />
+
+            <PasswordField
+              id="newPassword"
+              label="Mật khẩu mới"
+              value={form.newPassword}
+              onChange={e => set('newPassword', e.target.value)}
+              placeholder={`Từ ${PASSWORD_MIN_LENGTH} đến ${PASSWORD_MAX_LENGTH} ký tự`}
+              autoComplete="new-password"
+              disabled={submitting}
+            />
+
+            <PasswordField
+              id="confirmPassword"
+              label="Xác nhận mật khẩu mới"
+              value={form.confirmPassword}
+              onChange={e => set('confirmPassword', e.target.value)}
+              placeholder="Nhập lại mật khẩu mới"
+              autoComplete="new-password"
+              disabled={submitting}
+            />
+
+            <p className="text-[11px] text-[#94a3b8]">
+              Mật khẩu mới cần {PASSWORD_MIN_LENGTH}–{PASSWORD_MAX_LENGTH} ký tự và khác mật khẩu hiện tại.
+            </p>
+          </div>
+
+          {/* Footer */}
+          <div className="px-5 py-4 bg-[#f8fafc] border-t border-[#f1f5f9] flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={submitting}
+              className="px-4 py-2 rounded-lg text-[13px] font-medium text-[#475569] bg-white border border-[#e2e8f0] hover:bg-[#f1f5f9] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {successMsg ? 'Đóng' : 'Hủy'}
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg text-[13px] font-semibold text-white bg-[#2563eb] hover:bg-[#1d4ed8] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {submitting && (
+                <span className="animate-spin inline-block w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full" aria-hidden="true" />
+              )}
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">lock_reset</span>
+              {submitting ? 'Đang lưu...' : 'Đổi mật khẩu'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function ProfilePage() {
@@ -69,6 +327,9 @@ export default function ProfilePage() {
   const [saving,    setSaving]    = useState(false);
   const [saveError, setSaveError] = useState(null);
   const [saveOk,    setSaveOk]    = useState(false);
+
+  // Trạng thái mở modal Đổi mật khẩu tại chỗ (KAN-166)
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
 
   const [form, setForm] = useState({
     fullName: '',
@@ -148,6 +409,9 @@ export default function ProfilePage() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
+
+      {/* Modal Đổi mật khẩu tại chỗ (KAN-166 / PBI-49) */}
+      {showPasswordModal && <ChangePasswordModal onClose={() => setShowPasswordModal(false)} />}
 
       {/* ── Page header ── */}
       <div>
@@ -328,27 +592,39 @@ export default function ProfilePage() {
         </form>
       )}
 
-      {/* ── Thông tin bảo mật (chỉ đọc) ── */}
+      {/* ── Thông tin bảo mật: đổi mật khẩu tại chỗ + link quên mật khẩu ── */}
       <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-sm overflow-hidden">
         <div className="px-5 py-4 border-b border-[#f1f5f9] flex items-center gap-2">
           <span className="material-symbols-outlined text-[18px] text-[#64748b]" aria-hidden="true">security</span>
           <h3 className="text-[14px] font-semibold text-[#0f172a]">Bảo mật tài khoản</h3>
         </div>
-        <div className="px-5 py-4 flex items-center justify-between gap-3">
+        <div className="px-5 py-4 flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-[#f0fdf4] flex items-center justify-center" aria-hidden="true">
               <span className="material-symbols-outlined text-[17px] text-[#15803d]">lock</span>
             </div>
             <div>
               <p className="text-[13px] font-medium text-[#0f172a]">Mật khẩu</p>
-              <p className="text-[11px] text-[#64748b]">Lần đổi gần nhất: không rõ</p>
+              <p className="text-[11px] text-[#64748b]">Đổi mật khẩu ngay tại trang này, không cần đăng xuất</p>
             </div>
           </div>
-          <a href="/forgot-password"
-            className="flex items-center gap-1 text-[12px] font-semibold text-[#2563eb] hover:text-[#1d4ed8] hover:underline transition-colors">
-            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">key</span>
-            Đổi mật khẩu
-          </a>
+          <div className="flex items-center gap-3 flex-wrap">
+            {/* Mở modal đổi mật khẩu tại chỗ (gọi POST /api/auth/change-password) */}
+            <button
+              type="button"
+              onClick={() => setShowPasswordModal(true)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[12px] font-semibold text-white bg-[#2563eb] hover:bg-[#1d4ed8] transition-colors"
+            >
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">key</span>
+              Đổi mật khẩu
+            </button>
+            {/* Giữ nguyên link cũ cho trường hợp người dùng QUÊN mật khẩu hiện tại */}
+            <a href="/forgot-password"
+              className="flex items-center gap-1 text-[12px] font-semibold text-[#64748b] hover:text-[#2563eb] hover:underline transition-colors">
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">help</span>
+              Quên mật khẩu?
+            </a>
+          </div>
         </div>
       </div>
 

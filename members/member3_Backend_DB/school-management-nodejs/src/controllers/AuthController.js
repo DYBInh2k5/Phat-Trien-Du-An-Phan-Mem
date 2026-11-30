@@ -214,6 +214,139 @@ export class AuthController {
     return res.status(200).json({ success: true, message: FORGOT_PASSWORD_MESSAGE });
   }
 
+  /**
+   * POST /api/auth/change-password — Đổi mật khẩu khi đã đăng nhập.
+   * Jira: KAN-166 / KAN-177 (bổ trợ bảo mật tài khoản cho luồng lịch thi & nhật ký rèn luyện).
+   * Tác giả: Nguyễn Minh Quốc Bảo — Ngày cập nhật: 29/11/2026.
+   *
+   * Nghiệp vụ:
+   *   1. Bắt buộc có `currentPassword` và `newPassword` → thiếu thì 400.
+   *   2. `newPassword` phải từ 8 đến 72 ký tự. Giới hạn 72 là do bcrypt chỉ xử lý
+   *      72 byte đầu của chuỗi; phần dư bị bỏ qua nên phải chặn từ đầu vào.
+   *   3. Mật khẩu mới trùng mật khẩu cũ → 400 (không tạo ra thay đổi vô nghĩa).
+   *   4. Xác thực mật khẩu hiện tại bằng `bcrypt.compare`; SAI → 400 đúng acceptance
+   *      criteria của PBI (không dùng 401 để tránh nhầm với phiên hết hiệu lực).
+   *   5. Hash mật khẩu mới bằng bcrypt (10 vòng, khớp các hash hiện có) rồi lưu,
+   *      ĐỒNG THỜI tăng `users.token_version` → mọi JWT đã cấp trước đó mất hiệu lực
+   *      (authMiddleware so khớp `tv` trong token với `token_version` trong CSDL).
+   *
+   * @async
+   * @param {import('express').Request} req - Yêu cầu HTTP; req.user do authenticateToken gắn vào
+   * @param {import('express').Response} res - Phản hồi HTTP
+   * @returns {Promise<void>}
+   *
+   * Response 200: { success: true, message: 'Đổi mật khẩu thành công!' }
+   * Response 400: thiếu trường / độ dài sai / trùng mật khẩu cũ / sai mật khẩu hiện tại
+   * Response 401: chưa xác thực (không có req.user)
+   * Response 500: lỗi server
+   */
+  static async changePassword(req, res) {
+    const { currentPassword, newPassword } = req.body ?? {};
+
+    // Giới hạn độ dài mật khẩu mới: tối thiểu 8 ký tự theo chính sách bảo mật,
+    // tối đa 72 vì bcrypt chỉ băm 72 byte đầu (phần dư bị bỏ qua → phải chặn sớm).
+    const PASSWORD_CHANGE_MIN_LENGTH = 8;
+    const PASSWORD_CHANGE_MAX_LENGTH = 72;
+    // Số vòng băm bcrypt, khớp với các hash $2a$10$ đang lưu trong bảng users
+    const BCRYPT_ROUNDS = 10;
+
+    // ── 0. Phải có ngữ cảnh người dùng từ JWT ────────────────────────────────
+    if (!req.user?.id) {
+      return res.status(401).json({
+        success: false,
+        message: 'Chưa xác thực. Vui lòng đăng nhập lại.',
+        code: 'UNAUTHENTICATED',
+      });
+    }
+
+    // ── 1. Kiểm tra đủ trường bắt buộc ───────────────────────────────────────
+    if (
+      typeof currentPassword !== 'string' || currentPassword === '' ||
+      typeof newPassword !== 'string' || newPassword === ''
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới.',
+        code: 'MISSING_FIELDS',
+      });
+    }
+
+    // ── 2. Kiểm tra độ dài mật khẩu mới (8..72 — giới hạn bcrypt) ────────────
+    if (newPassword.length < PASSWORD_CHANGE_MIN_LENGTH || newPassword.length > PASSWORD_CHANGE_MAX_LENGTH) {
+      return res.status(400).json({
+        success: false,
+        message: `Mật khẩu mới phải có từ ${PASSWORD_CHANGE_MIN_LENGTH} đến ${PASSWORD_CHANGE_MAX_LENGTH} ký tự.`,
+        code: 'INVALID_PASSWORD_FORMAT',
+      });
+    }
+
+    try {
+      // ── 3. Tra cứu tài khoản theo username trong JWT (nguồn tin cậy) ──────
+      const user = await UserRepository.findByUsername(req.user.username);
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: 'Tài khoản không tồn tại.',
+          code: 'USER_NOT_FOUND',
+        });
+      }
+
+      // ── 4. So khớp mật khẩu hiện tại bằng bcrypt ──────────────────────────
+      // Guard: tài khoản thiếu hash (dữ liệu bất thường) coi như sai mật khẩu,
+      // tránh ném TypeError từ bcrypt.compare khi password là undefined/null.
+      const storedHash = typeof user.password === 'string' ? user.password : '';
+      const isCurrentValid = storedHash ? await bcrypt.compare(currentPassword, storedHash) : false;
+
+      if (!isCurrentValid) {
+        // 400 (không phải 401) theo đúng acceptance criteria của PBI đổi mật khẩu
+        return res.status(400).json({
+          success: false,
+          message: 'Mật khẩu hiện tại không chính xác.',
+          code: 'INVALID_CURRENT_PASSWORD',
+        });
+      }
+
+      // ── 5. Mật khẩu mới không được trùng mật khẩu cũ ─────────────────────
+      const isSameAsOld = await bcrypt.compare(newPassword, storedHash);
+      if (isSameAsOld) {
+        return res.status(400).json({
+          success: false,
+          message: 'Mật khẩu mới phải khác mật khẩu hiện tại.',
+          code: 'PASSWORD_UNCHANGED',
+        });
+      }
+
+      // ── 6. Hash mật khẩu mới (10 vòng, khớp $2a$10$ của dữ liệu hiện có) ──
+      const newHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+
+      // ── 7. Lưu hash + tăng token_version trong MỘT câu UPDATE duy nhất ────
+      // `updatePasswordAndRevokeSessions` chạy:
+      //   UPDATE users SET password = $2, token_version = token_version + 1 WHERE id = $1
+      // Tham số hóa $1/$2 → chống SQL Injection. Tăng token_version khiến toàn bộ
+      // JWT cũ (mang `tv` cũ) bị authMiddleware từ chối ở request kế tiếp.
+      const updated = await UserRepository.updatePasswordAndRevokeSessions(req.user.id, newHash);
+      if (!updated) {
+        return res.status(404).json({
+          success: false,
+          message: 'Không cập nhật được mật khẩu: tài khoản không tồn tại.',
+          code: 'USER_NOT_FOUND',
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: 'Đổi mật khẩu thành công!',
+      });
+    } catch (err) {
+      console.error('[AuthController] changePassword error:', err.message);
+      return res.status(500).json({
+        success: false,
+        message: 'Lỗi server. Vui lòng thử lại sau.',
+        code: 'SERVER_ERROR',
+      });
+    }
+  }
+
   static async resetPassword(req, res) {
     const { token, newPassword } = req.body || {};
 

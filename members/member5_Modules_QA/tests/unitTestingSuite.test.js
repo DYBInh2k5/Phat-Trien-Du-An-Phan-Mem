@@ -7,7 +7,10 @@ import { calculateAverageSubjectScore, evaluateAcademicRank, convertGPA10To4 } f
 import { authorizeRoles, ROLES } from '../../member4_Logic_Security/rbacMiddleware.js';
 import { AuditLogger } from '../../member3_Backend_DB/school-management-nodejs/src/utils/AuditLogger.js';
 import { formatTlv, crc16Ccitt, generateVietQrPayload, buildVietQrData } from '../../member3_Backend_DB/school-management-nodejs/src/utils/vietQrHelper.js';
-import { exportGradeBookToExcel, exportReportCardToPDF, exportTuitionReceiptToPDF, rankAcademicScore, generateReceiptLookupCode, buildScoreDistribution, exportScoreDistributionToExcel, buildSubjectScoreDistribution, buildAwardLists, exportAwardReportToExcel } from '../exportEngine.js';
+import { exportGradeBookToExcel, exportReportCardToPDF, exportTuitionReceiptToPDF, rankAcademicScore, generateReceiptLookupCode, buildScoreDistribution, exportScoreDistributionToExcel, buildSubjectScoreDistribution, buildAwardLists, exportAwardReportToExcel,
+  buildGradebookImportTemplate, exportGradebookImportTemplateToExcel, validateGradebookImportRows,
+  buildConductSummary, exportConductRecordsToExcel, exportExamScheduleToExcel,
+  GRADEBOOK_IMPORT_HEADERS, GRADEBOOK_IMPORT_SCORE_FIELDS, SCORE_MIN, SCORE_MAX } from '../exportEngine.js';
 
 /**
  * Thư mục tạm dành riêng cho các ca kiểm thử ghi tệp Excel.
@@ -922,6 +925,172 @@ export function runSystemUnitTests() {
   } catch {
     skipped += 1;
     console.log('SKIP: [Test 39a: không đọc được server.js của member3]');
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // SPRINT 6 — PHẦN VIỆC MEMBER 5 (Nguyễn Minh Quốc Bảo) CHO 5 PBI CÒN LẠI
+  // KAN-156 (CI/CD), KAN-159 (import Excel), KAN-166 (lịch thi),
+  // KAN-171 (chuyên cần/dashboard), KAN-177 (rèn luyện).
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // ─── Test 40 — PBI-39 / KAN-156: Hợp đồng đường ống CI GitHub Actions ───
+  // QA Lead chịu trách nhiệm dựng CI, nên ca này kiểm chính tệp workflow:
+  // thiếu tệp hoặc thiếu bước chạy test là FAIL thật (không SKIP), vì đây là
+  // sản phẩm do member5 trực tiếp bàn giao.
+  try {
+    const ciFile = fileURLToPath(new URL('../../../.github/workflows/ci.yml', import.meta.url));
+    const ciSource = fs.readFileSync(ciFile, 'utf8');
+    assertEqual('Test 40a: .github/workflows/ci.yml tồn tại và khai báo tên pipeline',
+      /^name:\s*\S+/m.test(ciSource), true);
+    assertEqual('Test 40b: CI kích hoạt khi push và pull_request nhánh main',
+      ciSource.includes('branches: [ main ]') || ciSource.includes('branches: [main]'), true);
+    assertEqual('Test 40c: CI cài đặt phụ thuộc backend',
+      ciSource.includes('member3_Backend_DB/school-management-nodejs'), true);
+    assertEqual('Test 40d: CI chạy bộ kiểm thử QA member5',
+      ciSource.includes('unitTestingSuite.test.js') || ciSource.includes('test:qa'), true);
+    assertEqual('Test 40e: CI build frontend Vite',
+      ciSource.includes('member2_Frontend') && ciSource.includes('npm run build'), true);
+  } catch (err) {
+    failed += 1;
+    console.error(`FAIL: [Test 40: không đọc được .github/workflows/ci.yml] -> ${err.message}`);
+  }
+
+  // ─── Test 41 — PBI-42 / KAN-159: Cấu trúc tệp mẫu import bảng điểm ──────
+  const importTemplate = buildGradebookImportTemplate({ className: '10A1', subjectName: 'Toán Học', semester: 'HK1' });
+
+  assertEqual('Test 41a: Tệp mẫu có đủ 8 cột chuẩn', importTemplate.headers.length, 8);
+  assertEqual('Test 41b: Cột bắt buộc "Mã Học Sinh" đứng thứ 2',
+    importTemplate.headers[1], 'Mã Học Sinh');
+  assertEqual('Test 41c: Có đúng 5 đầu điểm theo Thông tư 22',
+    GRADEBOOK_IMPORT_SCORE_FIELDS.length, 5);
+  assertEqual('Test 41d: Tệp mẫu có 2 dòng minh họa', importTemplate.sampleRows.length, 2);
+  assertEqual('Test 41e: Dòng minh họa nằm trong biên 0.0 – 10.0',
+    importTemplate.sampleRows.every((row) =>
+      GRADEBOOK_IMPORT_SCORE_FIELDS.every((f) => Number(row[f.label]) >= SCORE_MIN && Number(row[f.label]) <= SCORE_MAX)), true);
+  assertEqual('Test 41f: Có hướng dẫn sử dụng kèm tệp mẫu', importTemplate.instructions.length >= 5, true);
+
+  // ─── Test 42 — PBI-42 / KAN-159: Kiểm tra biên độ & mã học sinh ─────────
+  assertEqual('Test 42a: Biên độ điểm chuẩn là 0.0 – 10.0',
+    `${SCORE_MIN.toFixed(1)}-${SCORE_MAX.toFixed(1)}`, '0.0-10.0');
+
+  const validImport = validateGradebookImportRows([
+    { studentCode: 'HS001', scoreOral: 8.5, score15m: 9, score1Hour: 8, scoreMidTerm: 8.5, scoreFinalTerm: 9 },
+  ]);
+  assertEqual('Test 42b: Dòng hợp lệ được chấp nhận', validImport.valid, true);
+  assertEqual('Test 42c: Điểm được làm tròn 1 chữ số thập phân',
+    validateGradebookImportRows([{ studentCode: 'HS001', scoreOral: 8.46 }]).rows[0].scoreOral, 8.5);
+
+  const outOfRange = validateGradebookImportRows([{ studentCode: 'HS003', scoreOral: 10.5 }]);
+  assertEqual('Test 42d: Điểm 10.5 vượt biên bị từ chối', outOfRange.valid, false);
+  assertEqual('Test 42e: Điểm âm bị từ chối',
+    validateGradebookImportRows([{ studentCode: 'HS004', score1Hour: -0.5 }]).valid, false);
+
+  const edgeScores = validateGradebookImportRows([{ studentCode: 'HS007', scoreOral: 0, scoreFinalTerm: 10 }]);
+  assertEqual('Test 42f: Hai đầu biên 0.0 và 10.0 đều hợp lệ', edgeScores.valid, true);
+  assertEqual('Test 42g: Thiếu mã học sinh bị từ chối',
+    validateGradebookImportRows([{ scoreOral: 5 }]).valid, false);
+  assertEqual('Test 42h: Điểm không phải số bị từ chối',
+    validateGradebookImportRows([{ studentCode: 'HS006', scoreOral: 'abc' }]).valid, false);
+  assertEqual('Test 42i: Ô điểm trống được phép (không coi là điểm 0)',
+    validateGradebookImportRows([{ studentCode: 'HS002', scoreOral: 7, score15m: '' }]).rows[0].score15m, null);
+  assertEqual('Test 42j: Tệp rỗng bị từ chối', validateGradebookImportRows([]).valid, false);
+  assertEqual('Test 42k: Nhận cả dấu phẩy thập phân kiểu Việt Nam ("7,5")',
+    validateGradebookImportRows([{ studentCode: 'HS001', scoreOral: '7,5' }]).rows[0].scoreOral, 7.5);
+
+  // ─── Test 43 — PBI-42 / KAN-159: Ghi tệp mẫu .xlsx thật ─────────────────
+  // Tách nhóm SKIP giống Test 37: thiếu SheetJS thì bỏ qua, không PASS giả.
+  const tplFile = path.join(TMP_DIR, 'Mau_Import_BangDiem.xlsx');
+  const tplResult = exportGradebookImportTemplateToExcel(TMP_DIR, { className: '10A1' });
+  if (!tplResult.filePath) {
+    assertFileWrite('Test 43a: ghi tệp mẫu .xlsx', false, true);
+  } else {
+    assertEqual('Test 43a: Ghi tệp mẫu .xlsx có tên đúng', tplResult.fileName, 'Mau_Import_BangDiem.xlsx');
+    assertEqual('Test 43b: Tệp mẫu tồn tại trên đĩa', fs.existsSync(tplFile), true);
+
+    // Đọc lại chính tệp trên đĩa bằng thư viện SheetJS khả dụng trong môi trường
+    // (ưu tiên xlsx-js-style rồi tới xlsx), không tin object trả về.
+    try {
+      const tplLib = hasXlsxStyle ? require('xlsx-js-style') : require('xlsx');
+      const tplWb = tplLib.readFile(tplFile);
+      assertEqual('Test 43c: Tệp mẫu có 2 sheet (dữ liệu + hướng dẫn)', tplWb.SheetNames.length, 2);
+      const tplAoa = tplLib.utils.sheet_to_json(tplWb.Sheets[tplWb.SheetNames[0]], { header: 1 });
+      assertEqual('Test 43d: Dòng tiêu đề tệp mẫu khớp hợp đồng', tplAoa[0][1], 'Mã Học Sinh');
+    } catch (err) {
+      skipped += 1;
+      console.log(`SKIP: [Test 43c–43d: đọc lại tệp mẫu .xlsx] -> ${err.message}`);
+    }
+  }
+
+  // ─── Test 44 — PBI-49 / KAN-166: Xuất lịch thi thật ra Excel ────────────
+  const examRows = exportExamScheduleToExcel([
+    { subject_name: 'Ngữ Văn', exam_type: 'Thi Cuối HK', exam_date: '2026-12-10', start_time: '09:00', duration_minutes: 90, room: 'P.205' },
+    { subject_name: 'Toán Học', exam_type: 'KT 1 tiết', exam_date: '2026-12-01', start_time: '07:30', duration_minutes: 45, room: 'P.302' },
+  ], { className: '10A1', semester: 'HK1', outputDir: TMP_DIR });
+
+  assertEqual('Test 44a: Tên tệp lịch thi đúng quy ước',
+    examRows.fileName, 'Lich_Thi_10A1_HK1.xlsx');
+  assertEqual('Test 44b: Xuất đủ số dòng lịch thi', examRows.rowCount, 2);
+  assertEqual('Test 44c: Lịch thi được sắp xếp tăng dần theo ngày',
+    examRows.rows[0].subjectName, 'Toán Học');
+  assertEqual('Test 44d: Ánh xạ đúng snake_case → camelCase của bảng exams',
+    examRows.rows[0].examDate, '2026-12-01');
+
+  // ─── Test 45 — PBI-60 / KAN-177: Tổng hợp nhật ký rèn luyện ─────────────
+  const conductRecords = [
+    { record_type: 'REWARD', category: 'Học tập', points_delta: 5 },
+    { record_type: 'REWARD', category: 'Học tập', points_delta: 3 },
+    { record_type: 'VIOLATION', category: 'Nề nếp', points_delta: -2 },
+    { recordType: 'VIOLATION', category: 'Nề nếp', pointsDelta: -4 },
+  ];
+  const conduct = buildConductSummary(conductRecords);
+
+  assertEqual('Test 45a: Đếm đúng tổng số bản ghi rèn luyện', conduct.total, 4);
+  assertEqual('Test 45b: Đếm đúng số lần khen thưởng', conduct.rewardCount, 2);
+  assertEqual('Test 45c: Đếm đúng số lần vi phạm', conduct.violationCount, 2);
+  assertEqual('Test 45d: Tổng điểm rèn luyện = cộng thưởng + trừ vi phạm',
+    conduct.totalPoints, 2);
+  assertEqual('Test 45e: Tổng hợp đúng theo danh mục', conduct.byCategory.length, 2);
+  assertEqual('Test 45f: Tổng hợp rỗng không gây lỗi', buildConductSummary([]).total, 0);
+
+  // ─── Test 46 — PBI-60 / KAN-177: Xuất báo cáo rèn luyện ra Excel ────────
+  const conductExport = exportConductRecordsToExcel(conductRecords, {
+    className: '10A1', semester: 'HK1', outputDir: TMP_DIR,
+  });
+  assertEqual('Test 46a: Tên tệp báo cáo rèn luyện đúng quy ước',
+    conductExport.fileName, 'Bao_Cao_Ren_Luyen_10A1_HK1.xlsx');
+  assertEqual('Test 46b: Báo cáo rèn luyện xuất đủ dòng', conductExport.rowCount, 4);
+  assertEqual('Test 46c: Báo cáo kèm bảng tổng hợp',
+    conductExport.summary.rewardCount, 2);
+
+  // ─── Test 47 — PBI-54 / KAN-171 + Cypress: Hợp đồng bộ kiểm thử E2E ─────
+  // Member 5 bàn giao bộ Cypress E2E; ca này bảo đảm cấu hình và spec tồn tại
+  // để "CI xanh" thực sự có kiểm thử giao diện, không chỉ unit test.
+  try {
+    const cypressConfig = fileURLToPath(new URL('../../../cypress.config.js', import.meta.url));
+    const cypressSupport = fileURLToPath(new URL('../../../cypress/support/e2e.js', import.meta.url));
+    const e2eDir = fileURLToPath(new URL('../../../cypress/e2e/', import.meta.url));
+
+    assertEqual('Test 47a: Có tệp cấu hình Cypress', fs.existsSync(cypressConfig), true);
+    assertEqual('Test 47b: Có tệp support Cypress', fs.existsSync(cypressSupport), true);
+
+    const specFiles = fs.existsSync(e2eDir) ? fs.readdirSync(e2eDir).filter((f) => f.endsWith('.cy.js')) : [];
+    assertEqual('Test 47c: Có ít nhất 5 spec E2E cho 5 PBI', specFiles.length >= 5, true);
+    assertEqual('Test 47d: Có spec phủ đăng nhập/phân quyền (RBAC)',
+      specFiles.some((f) => /auth|rbac|login/i.test(f)), true);
+
+    // Đọc toàn bộ spec để xác minh có phủ các màn hình của 5 PBI
+    const allSpecs = specFiles.map((f) => fs.readFileSync(path.join(e2eDir, f), 'utf8')).join('\n');
+    assertEqual('Test 47e: Spec E2E phủ trang Giám sát chuyên cần (KAN-171)',
+      /bgh\/attendance|BGHAttendanceMonitor|Giám sát chuyên cần/i.test(allSpecs), true);
+    assertEqual('Test 47f: Spec E2E phủ trang Lịch thi (KAN-166)',
+      /student\/exams|StudentExams|Lịch thi/i.test(allSpecs), true);
+    assertEqual('Test 47g: Spec E2E phủ Sổ điểm & import Excel (KAN-159)',
+      /gradebook|Sổ điểm/i.test(allSpecs), true);
+    assertEqual('Test 47h: Spec E2E phủ tab Rèn luyện (KAN-177)',
+      /rèn luyện|conduct|Rèn luyện/i.test(allSpecs), true);
+  } catch (err) {
+    failed += 1;
+    console.error(`FAIL: [Test 47: hợp đồng bộ kiểm thử Cypress] -> ${err.message}`);
   }
 
   // ─── Summary ─────────────────────────────────────────────────────────────
