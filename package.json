@@ -17,10 +17,15 @@
     "test:e2e": "cypress run",
     "test:e2e:open": "cypress open",
     "test:e2e:vi": "node members/member5_Modules_QA/scripts/doi-ten-thu-muc-anh.mjs",
+    "test:playwright": "playwright test --config=members/member5_Modules_QA/playwright.config.js",
+    "test:playwright:ui": "playwright test --config=members/member5_Modules_QA/playwright.config.js --ui",
+    "test:playwright:headed": "playwright test --config=members/member5_Modules_QA/playwright.config.js --headed",
+    "test:playwright:report": "playwright show-report members/member5_Modules_QA/playwright-report",
     "start:preview": "npm run build --prefix members/member2_Frontend && npm run preview --prefix members/member2_Frontend",
     "ci:local": "npm run test:qa && npm run build && npm run test:e2e"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "concurrently": "^9.1.2",
     "cypress": "^16.4.0"
   },

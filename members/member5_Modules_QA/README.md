@@ -210,5 +210,40 @@ Các nhóm ca mới: **Test 40** (hợp đồng CI workflow), **Test 41–43** (
 | **KAN-171** | Nâng cấp Giám sát chuyên cần | 4 thẻ KPI + biểu đồ đa đường Recharts + Calendar mini/Timeline/Quick Actions cho GV–GVCN |
 | **KAN-177** | Nhật ký Rèn luyện | Bảng `conduct_records` + 4 route `/api/conduct-records` + tab Rèn luyện (GVCN CRUD, phụ huynh read-only) |
 
-**Kiểm chứng cuối:** backend `92/92` · QA `261/261` · Vitest `13/13` · Cypress E2E `35/35` · gap detection `14 OK / 18 thiếu` (18 còn lại thuộc member2/3/4).
+**Kiểm chứng cuối:** backend `92/92` · QA `261/261` · Vitest `13/13` · Cypress E2E `35/35` · Playwright E2E `23/23` · gap detection `14 OK / 18 thiếu` (18 còn lại thuộc member2/3/4).
 Chi tiết: [`ketqua_thucanthem.md`](./ketqua_thucanthem.md) mục 12.
+
+---
+
+## 7. BỔ SUNG BỘ TEST E2E TỰ ĐỘNG PLAYWRIGHT ĐỘC LẬP (30/11/2026)
+
+Nhằm tối ưu hóa hiệu năng kiểm thử tự động, hỗ trợ chạy song song đa luồng (multi-workers) và tương thích hoàn toàn với **VS Code Playwright Extension**:
+- Toàn bộ cấu hình và kịch bản Playwright được đặt tập trung tại: `members/member5_Modules_QA/`
+- Tệp cấu hình: [`playwright.config.js`](./playwright.config.js)
+- Thư mục kịch bản: [`playwright/specs/`](./playwright/specs/)
+- Thư mục tiện ích & Mock API: [`playwright/helpers/auth.js`](./playwright/helpers/auth.js)
+- Báo cáo HTML trực quan: [`playwright-report/index.html`](./playwright-report/index.html)
+
+### Danh Sách 7 Kịch Bản Playwright Đã Triển Khai (23/23 PASS 100%):
+1. [`01-auth-login.spec.js`](./playwright/specs/01-auth-login.spec.js): Form đăng nhập, kiểm tra validation rỗng, chuyển hướng theo vai trò (3 tests).
+2. [`02-rbac-guard.spec.js`](./playwright/specs/02-rbac-guard.spec.js): Phân quyền đường dẫn React Router (chưa đăng nhập về `/login`, HS/PH bị chặn khỏi BGH, GVCN/BGH truy cập hợp lệ) (5 tests).
+3. [`03-gradebook-import.spec.js`](./playwright/specs/03-gradebook-import.spec.js): Giao diện Sổ điểm giáo viên, nút Tải file mẫu Excel, nút Import bảng điểm (KAN-159) (3 tests).
+4. [`04-student-exams.spec.js`](./playwright/specs/04-student-exams.spec.js): Giao diện Lịch thi học sinh, kết nối API bài kiểm tra (KAN-166) (2 tests).
+5. [`05-bgh-attendance.spec.js`](./playwright/specs/05-bgh-attendance.spec.js): Màn hình Giám sát chuyên cần BGH, nạp API lớp học, kiểm tra 4 thẻ KPI chuyên cần KAN-171 (3 tests).
+6. [`06-conduct-record.spec.js`](./playwright/specs/06-conduct-record.spec.js): Nhật ký Rèn luyện KAN-177 (GVCN mở tab Rèn luyện, Phụ huynh chỉ đọc lịch sử của con) (2 tests).
+7. [`07-smoke-all-roles.spec.js`](./playwright/specs/07-smoke-all-roles.spec.js): Kiểm thử khói (Smoke Test) truy cập hợp lệ trên toàn bộ 5 vai trò BGH, GVCN, GV, HS, PH (5 tests).
+
+### Lệnh Thực Thi Playwright Của Member 5:
+```bash
+# Chạy toàn bộ 23 ca test Playwright ở chế độ headless (chạy ngầm song song với Google Chrome)
+npm run test:playwright
+
+# Mở giao diện trực quan Playwright Test UI Runner (tương tác trực tiếp từng bước, time-travel debug)
+npm run test:playwright:ui
+
+# Chạy có hiển thị cửa sổ trình duyệt Chrome (headed mode)
+npm run test:playwright:headed
+
+# Mở xem báo cáo chi tiết HTML của Member 5
+npm run test:playwright:report
+```
