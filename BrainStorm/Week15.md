@@ -219,3 +219,22 @@ Trong giai đoạn nghiệm thu cuối kỳ Tuần 15, thành viên **Member 4 (
 - **Kiểm Thử QA Toàn Diện**: Unit tests 261/261 PASS, Cypress E2E 35/35 PASS, Playwright E2E 23/23 PASS 100%.
 - **Cơ Sở Dữ Liệu**: Vận hành ổn định trên Schema v1 và sở hữu bản thiết kế nâng cấp Schema v2 hoàn chỉnh sẵn sàng cho tương lai.
 - **Toàn bộ 15 Tuần**: Hoàn thành 100% mục tiêu đồ án môn học Phát triển Dự án Phần mềm.
+
+---
+
+## VII. Đồng Bộ & Cập Nhật Trực Tiếp Hệ Thống Quản Lý Dự Án Jira Cloud (KAN)
+
+Trong buổi rà soát cùng Member 3 và Leader, nhóm đã tiến hành đối soát toàn bộ bảng công việc trên Jira Cloud (`Group 2_PTDAPM` - Project Key: `KAN`):
+1. **Khắc Phục Lệch Mô Tả (Description Mismatch) Trên Jira**:
+   - Khi import ban đầu, các task từ `KAN-118` đến `KAN-136` bị lệch nội dung so với mã PBI (Ví dụ: `KAN-128` PBI-11 Repository Pattern bị gán mô tả của Thông báo, `KAN-129` PBI-12 Unit of Work bị gán mô tả của Tin nhắn).
+   - Đã sử dụng Jira REST API v2 (`PUT /rest/api/2/issue/{key}`) kết nối tài khoản `bron@reputyze.asia` để cập nhật đồng loạt, chuẩn hóa chính xác mô tả kỹ thuật cho toàn bộ **84 Issue/Epic**.
+2. **Cập Nhật Trạng Thái (Status Workflow Transitions)**:
+   - Chuyển trạng thái sang **Done** (`id: 51`) cho các Task đã hoàn thành thực tế trong Sprint Tuần 14-15:
+     - `KAN-159` (PBI-42: Nút Tải File Mẫu Excel Bảng Điểm & Modal Import Excel).
+     - `KAN-166` (PBI-49: API & CSDL Lịch thi thật `/api/exams` & Đổi mật khẩu `change-password`).
+     - `KAN-171` (PBI-54: Nâng cấp Giám sát Chuyên cần 4 KPI & Dashboard GV/GVCN).
+     - `KAN-177` (PBI-60: Phân hệ Khen thưởng, Vi phạm Kỷ luật & Nhận xét Rèn luyện TT22).
+     - `KAN-182` (PBI-65: Trigger PostgreSQL bất biến `audit_logs` & Lý do sửa điểm $\ge$ 20 ký tự BR-05).
+3. **Đồng Bộ Hoàn Chỉnh 3 Nền Tảng**:
+   - Dữ liệu Jira Cloud hiện tại khớp 100% với tài liệu [`docs/jira_import_product_backlog.csv`](../docs/jira_import_product_backlog.csv), ClickUp và Trello của nhóm.
+
