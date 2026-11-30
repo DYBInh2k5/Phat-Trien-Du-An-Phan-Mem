@@ -194,8 +194,28 @@ ec7bed0  feat(backend): bổ sung POST /api/students/import chỉ dành cho BGH
 4bbe152  fix(import-excel): sửa lỗi parse sai tên cột Excel có dấu tiếng Việt
 ```
 
+---
+
+## VI. Đóng Góp Mở Rộng Cuối Kỳ: Đề Xuất Nâng Cấp Kiến Trúc CSDL Schema v2 Enterprise (Member 4)
+
+Trong giai đoạn nghiệm thu cuối kỳ Tuần 15, thành viên **Member 4 (Trần Quang Vinh - Core Logic & Security Lead)** đã gửi đề xuất nâng cấp toàn diện cơ sở dữ liệu lên **Schema v2** chuẩn hóa 3NF, phục vụ định hướng mở rộng quy mô lớn cho trường THPT:
+1. **Thiết Kế CSDL Schema v2 (26 Bảng 3NF)**:
+   - Thay thế khóa tự tăng `SERIAL` bằng **`UUIDv7`** (sắp xếp tự nhiên theo thời gian milli-giây, chống tấn công đoán ID `IDOR`).
+   - Tách rời tài khoản (`users`), đa vai trò (`user_roles`) và hồ sơ thực thể (`students`, `teachers`, `guardians`).
+   - Chuẩn hóa quan hệ phụ huynh – học sinh M:N qua bảng `student_guardians`.
+   - Chuẩn hóa đầu điểm 1NF qua `score_entries` và máy trạng thái sổ điểm `gradebooks` (`DRAFT` $\to$ `SUBMITTED` $\to$ `APPROVED` $\to$ `LOCKED`).
+   - Bảo vệ kiểm toán cấp database bằng Trigger **Append-only `audit_logs`** (chặn tuyệt đối `UPDATE`, `DELETE`, `TRUNCATE`).
+   - Xây dựng **8 Database Views nghiệp vụ** tính toán ĐTBmhk/ĐTBmcn chuẩn Thông tư 22, BOLA và dư nợ học phí.
+2. **Tài Nguyên Lưu Trữ Dự Án**:
+   - Tệp mã nguồn SQL DDL: [`database/schema.v2.sql`](../database/schema.v2.sql) và [`members/member4_Logic_Security/db/schema.v2.sql`](../members/member4_Logic_Security/db/schema.v2.sql).
+   - Tệp sơ đồ trực quan Draw.io: [`database/HTQLLH_ERD.drawio`](../database/HTQLLH_ERD.drawio) và [`members/member4_Logic_Security/docs/HTQLLH_ERD.drawio`](../members/member4_Logic_Security/docs/HTQLLH_ERD.drawio).
+   - Tài liệu đặc tả ERD: [`database/ERD.md`](../database/ERD.md).
+   - Tài liệu kỹ thuật Member 4: [`members/member4_Logic_Security/docs/08-du-lieu.md`](../members/member4_Logic_Security/docs/08-du-lieu.md).
+
 **Trạng thái cuối cùng của Đồ án (Tuần 15):**
-- **Frontend SPA**: Hoạt động trơn tru trên cả máy cục bộ và Vercel.
+- **Frontend SPA**: Hoạt động trơn tru trên cả máy cục bộ và Vercel, giao diện Split-Screen Navy HSU Enterprise.
 - **Backend API**: 4-Layer Clean Architecture, kết nối Neon PostgreSQL Cloud Database, tự động chuyển đổi in-memory fallback khi cần.
 - **Email & Lịch**: Đã tích hợp Gmail SMTP và Google Calendar đồng bộ thông minh.
+- **Kiểm Thử QA Toàn Diện**: Unit tests 261/261 PASS, Cypress E2E 35/35 PASS, Playwright E2E 23/23 PASS 100%.
+- **Cơ Sở Dữ Liệu**: Vận hành ổn định trên Schema v1 và sở hữu bản thiết kế nâng cấp Schema v2 hoàn chỉnh sẵn sàng cho tương lai.
 - **Toàn bộ 15 Tuần**: Hoàn thành 100% mục tiêu đồ án môn học Phát triển Dự án Phần mềm.

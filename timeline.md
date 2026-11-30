@@ -56,7 +56,7 @@ Trưởng nhóm & Quản lý: **Võ Duy Bình (PM / Lead BA)**
 12. **Tuần 12 (Containerization & CI/CD)**: Đóng gói Docker Compose và thiết lập GitHub Actions workflow.
 13. **Tuần 13 (Nghiệm thu UAT)**: Thẩm định toàn diện 43 Use Cases đạt kết quả Pass 100%.
 14. **Tuần 14 (Release Packaging & Hướng dẫn Sử dụng)**: Đóng gói Release v1.0, biên soạn `docs/DEPLOYMENT_GUIDE.md` và `docs/API_SPECIFICATION.md`.
-15. **Tuần 15 (Tổng kết Đồ án, Hoàn thiện Sản phẩm & Kịch bản Bảo vệ)**: CRUD Học sinh + Excel Import/Export, Pagination Server-side, Layout Navy HSU Enterprise, BGH Dashboard Recharts, AuditLogsPage, ProfilePage, ErrorBoundary, Notifications Broadcast, Điểm danh 2 cấp UAT-06, Đánh giá KPI 5 thành viên (20% mỗi người - 100% hoàn thành) và dàn ý thuyết trình bảo vệ đồ án.
+15. **Tuần 15 (Tổng kết Đồ án, Hoàn thiện Sản phẩm, Tích hợp Playwright & Đề xuất Nâng cấp CSDL Schema v2)**: CRUD Học sinh + Excel Import/Export, Pagination Server-side, Layout Navy HSU Enterprise, BGH Dashboard Recharts, AuditLogsPage, ProfilePage, ErrorBoundary, Notifications Broadcast, Điểm danh 2 cấp UAT-06, Đánh giá KPI 5 thành viên (20% mỗi người - 100% hoàn thành), bộ kiểm thử Playwright E2E độc lập (23/23 tests pass 100%), đề xuất nâng cấp CSDL Schema v2 3NF (26 bảng, UUIDv7, Append-only Audit, 8 Views Thông tư 22) và hoàn thiện báo cáo cuối kỳ.
 
 ---
 

@@ -353,6 +353,30 @@ erDiagram
 - Toàn bộ khóa ngoại đều được thiết lập ràng buộc tham chiếu nghiêm ngặt (`ON DELETE RESTRICT` cho các bảng trọng yếu như học sinh, điểm số, học phí để chống mất dữ liệu dây chuyền).
 - Bảng `audit_logs` được bảo vệ bằng trigger cấp CSDL PostgreSQL: Chặn tuyệt đối mọi lệnh `UPDATE` hoặc `DELETE`. Khi có thao tác sửa đổi điểm số sau khi đã khóa, lý do bắt buộc phải từ 20 ký tự trở lên để đảm bảo tính pháp lý.
 
+### 5.4 Đề Xuất Kiến Trúc CSDL Nâng Cấp Schema v2 Enterprise (Member 4 - Core Logic & Security)
+Nhằm chuẩn bị cho quy mô trường học liên cấp và tích hợp dữ liệu phân tán trong tương lai, nhóm phát triển (chủ trì: Member 4 - Trần Quang Vinh) đã đề xuất và hoàn thiện bộ thiết kế CSDL nâng cấp **Schema v2 Enterprise**:
+- **Tệp mã nguồn DDL hoàn chỉnh**: [`database/schema.v2.sql`](../database/schema.v2.sql) (đồng bộ tại [`members/member4_Logic_Security/db/schema.v2.sql`](../members/member4_Logic_Security/db/schema.v2.sql)).
+- **Sơ đồ ERD 26 thực thể chuyên sâu**: [`database/HTQLLH_ERD.drawio`](../database/HTQLLH_ERD.drawio) (chuẩn định dạng Draw.io).
+- **Tài liệu đặc tả ERD & Data Dictionary v2**: [`database/ERD.md`](../database/ERD.md).
+
+#### Các Điểm Đột Phá Trong Kiến Trúc Schema v2:
+1. **Khóa Chính Định Danh Toàn Cầu `UUIDv7`**:
+   - Thay thế hoàn toàn khóa tự tăng `SERIAL/INTEGER` bằng `UUIDv7` (tương thích nguyên bản từ PostgreSQL 18 và có hàm polyfill thuần SQL cho PG14–17).
+   - Khóa UUIDv7 chứa timestamp 48-bit ở đầu, đảm bảo dữ liệu ghi được sắp xếp tuần tự theo thời gian tự nhiên (giảm phân mảnh B-Tree index) đồng thời triệt tiêu nguy cơ tấn công đoán ID (`Insecure Direct Object Reference - IDOR`).
+2. **Chuẩn Hóa 3NF Tuyệt Đối 26 Bảng**:
+   - Tách rời tài khoản xác thực (`users`), phân quyền đa vai trò (`user_roles`), và hồ sơ thực thể nghiệp vụ (`students`, `teachers`, `guardians`).
+   - Chuẩn hóa quan hệ gia đình M:N qua bảng liên kết `student_guardians` (cho phép 1 phụ huynh theo dõi nhiều con hoặc 1 học sinh có nhiều người giám hộ với cờ `is_primary_contact` và `can_view_records`).
+3. **Chuẩn Hóa Điểm Số 1NF & Máy Trạng Thái Sổ Điểm (State Machine)**:
+   - Thay thế các cột điểm phẳng bằng bảng `score_entries` (mỗi đầu điểm là 1 dòng độc lập có `sequence_no` và khóa ngoại tham chiếu thành phần `assessment_components`: TX, GK, CK).
+   - Vòng đời sổ điểm được kiểm soát bằng trigger máy trạng thái: `DRAFT` $\to$ `SUBMITTED` $\to$ `APPROVED` $\to$ `LOCKED`.
+   - Cơ chế snapshot tự động: Ngay khi BGH duyệt `LOCKED` sổ điểm, trigger `trg_gradebooks_snapshot_on_lock` tự động chụp kết quả vào bảng `subject_term_results` làm dữ liệu học bạ chính thức bất biến.
+4. **Trigger Append-Only Bảo Vệ Kiểm Toán Tuyệt Đối**:
+   - Trigger `trg_audit_logs_no_update_delete` và `trg_audit_logs_no_truncate` chặn đứng mọi hành vi chỉnh sửa hoặc làm rỗng nhật ký kiểm toán từ bất kỳ tài khoản nào, bảo đảm tính toàn vẹn pháp lý cho hồ sơ giáo dục.
+5. **Hệ Thống 8 Views Nghiệp Vụ Tự Động Hóa Thông Tư 22 & BOLA**:
+   - `v_subject_semester_averages` & `v_subject_year_averages`: Tính toán điểm trung bình môn học kỳ (ĐTBmhk) và cả năm (ĐTBmcn) trực tiếp bằng biểu thức SQL View, áp dụng chính xác trọng số Thông tư 22/2021/TT-BGDĐT.
+   - `v_user_accessible_students`: Kiểm soát phân quyền BOLA (Broken Object Level Authorization) tức thì ở tầng CSDL, chỉ cho phép tài khoản phụ huynh/học sinh truy xuất đúng dữ liệu thuộc quyền giám hộ.
+   - `v_tuition_balances`: Tự động tính toán công nợ và trạng thái thanh toán (`PAID`, `PARTIAL`, `UNPAID`) từ các đợt thu thực tế.
+
 ---
 
 ## CHƯƠNG VI: THIẾT KẾ GIAO DIỆN UI/UX & TỐI ƯU HIỆU NĂNG WEB SPA FRONTEND

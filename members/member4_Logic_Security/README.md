@@ -219,3 +219,18 @@ Thêm endpoint mới: schema (zod) -> repository -> service -> controller -> rou
   - `AttendanceController` lấy `recordedBy = req.user.username` trực tiếp từ JWT đã xác thực (tuyệt đối không tin dữ liệu `recordedBy` từ request body).
 - **Bảo vệ cập nhật Hồ sơ cá nhân (`PUT /api/auth/profile`)**:
   - Validate định dạng email, họ tên, số điện thoại trước khi cập nhật `UserRepository.updateProfile()` và đồng bộ an toàn vào `AuthContext.updateUser()`.
+
+---
+
+## Đóng Góp Kiến Trúc CSDL Schema v2 Enterprise (30/11/2026)
+
+Member 4 đã hoàn thiện đề xuất nâng cấp toàn diện cơ sở dữ liệu **Schema v2** chuẩn hóa 3NF giải quyết triệt để các hạn chế của Schema v1:
+- **Tệp định nghĩa**: [`db/schema.v2.sql`](db/schema.v2.sql) (đồng bộ tại [`database/schema.v2.sql`](../../database/schema.v2.sql)).
+- **Sơ đồ kiến trúc Draw.io (26 bảng)**: [`docs/HTQLLH_ERD.drawio`](docs/HTQLLH_ERD.drawio).
+- **Tài liệu ERD chi tiết**: [`database/ERD.md`](../../database/ERD.md).
+- **Các cải tiến đột phá**:
+  1. *Khóa UUIDv7*: Sắp xếp tự nhiên theo thời gian milli-giây, chống tấn công đoán ID (`IDOR`).
+  2. *Tách hồ sơ người dùng 3NF*: `users`, `user_roles`, `students`, `teachers`, `guardians`, `student_guardians` (M:N).
+  3. *State machine Sổ điểm*: `DRAFT` $\to$ `SUBMITTED` $\to$ `APPROVED` $\to$ `LOCKED` có trigger bảo vệ.
+  4. *Append-only Audit Log*: Trigger chặn `UPDATE`, `DELETE`, `TRUNCATE` ở tầng PostgreSQL.
+  5. *Hệ thống 8 Database Views*: Tự động hóa tính ĐTBmhk/ĐTBmcn Thông tư 22, BOLA và công nợ học phí.
