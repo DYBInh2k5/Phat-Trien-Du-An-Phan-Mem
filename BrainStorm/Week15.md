@@ -237,10 +237,11 @@ Trong buổi rà soát cùng Member 3 và Leader, nhóm đã tiến hành đối
      - `KAN-182` (PBI-65: Trigger PostgreSQL bất biến `audit_logs` & Lý do sửa điểm $\ge$ 20 ký tự BR-05).
 3. **Đồng Bộ Hoàn Chỉnh 3 Nền Tảng**:
    - Dữ liệu Jira Cloud hiện tại khớp 100% với tài liệu [`docs/jira_import_product_backlog.csv`](../docs/jira_import_product_backlog.csv), ClickUp và Trello của nhóm.
-4. **Tạo Task Phản Hồi Kiến Trúc Cho Member 3 (`KAN-192` - PBI-75)**:
-   - Sau khi Member 3 rà soát lý thuyết Clean Architecture, nhóm đã tạo mới Task **`KAN-192`** (giao cho **Huỳnh Trung Tính**, thuộc Epic Module 6 `KAN-11`) trên Jira Cloud và đồng bộ sang ClickUp (`z8qgvckn1x`):
-     - Loại bỏ toàn bộ `querySafe` và câu lệnh SQL trực tiếp trong các Controller (`TuitionController.js`, `ConductRecordController.js`, `ExamController.js`, `GradeBookController.js`), chuyển về các lớp Repository sạch.
-     - Thay thế `import { withTransaction } from '../config/db.js'` trong `PasswordResetService.js` bằng `UnitOfWork` để bảo toàn tính trừu tượng của tầng Service (DIP).
-     - Giữ nguyên 100% tỷ lệ pass của 261 Unit tests và duy trì cơ chế In-Memory Fallback.
+4. **Tạo & Chuẩn Hóa Task Phản Hồi Kiến Trúc Cho Member 3 (`KAN-192` - PBI-75)**:
+   - Sau khi rà soát toàn bộ mã nguồn cùng Member 3 (01/12/2026), nhóm thống nhất phương án **giữ nguyên cấu trúc thư mục hiện tại, đảo hướng phụ thuộc đúng Dependency Rule bằng Constructor DI + Composition Root tại `server.js`**, và đã cập nhật checklist đầy đủ lên Task **`KAN-192`** (Jira) & **`z8qgvckn1x`** (ClickUp, giao cho **Huỳnh Trung Tính**):
+     - Loại bỏ toàn bộ `querySafe` / `withTransaction` và câu lệnh SQL trực tiếp trong 4 Controllers (`TuitionController.js`, `GradeBookController.js`, `ConductRecordController.js`, `ExamController.js`) và 2 Services (`LeaveRequestService.js`, `PasswordResetService.js`).
+     - Tách các Controller nhảy cóc gọi thẳng Repository/Utils (`AuthController`, `ClassController`, `SubjectController`, `ReportController`, `StudentController`, route inline `/api/audit-logs`) về tầng Service tương ứng; chuẩn hóa `Settings*` sang `class`.
+     - Chuyển `src/services/` và `src/middleware/` sang nhận dependencies qua Constructor/Factory DI từ `server.js` (chú ý bind `this` cho Express routes), kích hoạt `entities/` (`GradeBook`, `Tuition`).
+     - Cập nhật 4 unit test (`communication-rbac.test.js`, `tuition-payment.test.js`, `email-service.test.js`, `gradebook.test.js`) sang Constructor DI, đảm bảo giữ nguyên 100% pass cho Backend Unit tests và bộ QA Member 5.
 
 
