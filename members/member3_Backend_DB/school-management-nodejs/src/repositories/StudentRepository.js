@@ -43,15 +43,111 @@ export class StudentRepository {
   }
 
   /**
+   * Lấy danh sách học sinh có phân trang và tìm kiếm server-side.
+   * Tương thích ngược: nếu không truyền page/limit → trả toàn bộ dưới dạng { data, total, page:1, totalPages:1 }.
+   *
+   * @async
+   * @param {Object} opts - Tùy chọn phân trang và lọc
+   * @param {number}  [opts.page=1]      - Trang hiện tại (bắt đầu từ 1)
+   * @param {number}  [opts.limit=0]     - Số bản ghi mỗi trang (0 = không phân trang)
+   * @param {string}  [opts.search='']   - Từ khóa tìm kiếm theo tên hoặc mã học sinh
+   * @param {string}  [opts.className=''] - Lọc theo lớp ('' = tất cả)
+   * @param {string}  [opts.status='']   - Lọc theo trạng thái ACTIVE/INACTIVE ('' = tất cả)
+   * @returns {Promise<{ data: Array, total: number, page: number, totalPages: number }>}
+   */
+  static async findPaginated({ page = 1, limit = 0, search = '', className = '', status = '' } = {}) {
+    // ── Thử truy vấn PostgreSQL ──────────────────────────────────────────────
+    const params = [];
+    const conditions = [];
+
+    // Điều kiện lọc theo lớp
+    if (className) {
+      params.push(className);
+      conditions.push(`class_name = $${params.length}`);
+    }
+    // Điều kiện lọc theo trạng thái
+    if (status) {
+      params.push(status.toUpperCase());
+      conditions.push(`status = $${params.length}`);
+    }
+    // Điều kiện tìm kiếm full-text (họ tên ILIKE hoặc mã HS ILIKE)
+    if (search) {
+      params.push(`%${search}%`);
+      const p = params.length;
+      conditions.push(`(full_name ILIKE $${p} OR student_code ILIKE $${p})`);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    // Đếm tổng số bản ghi thỏa điều kiện
+    const countRes = await query(
+      `SELECT COUNT(*) AS total FROM students ${whereClause}`,
+      params
+    );
+
+    if (countRes && countRes.rows) {
+      const total = parseInt(countRes.rows[0].total, 10);
+
+      // Xây câu lệnh lấy dữ liệu với LIMIT / OFFSET
+      let dataQuery = `SELECT * FROM students ${whereClause} ORDER BY full_name ASC`;
+      const dataParams = [...params];
+      if (limit > 0) {
+        dataParams.push(limit);
+        dataQuery += ` LIMIT $${dataParams.length}`;
+        dataParams.push((page - 1) * limit);
+        dataQuery += ` OFFSET $${dataParams.length}`;
+      }
+
+      const dataRes = await query(dataQuery, dataParams);
+      if (dataRes && dataRes.rows) {
+        const totalPages = limit > 0 ? Math.ceil(total / limit) : 1;
+        return { data: dataRes.rows, total, page, totalPages };
+      }
+    }
+
+    // ── Fallback in-memory khi DB chưa sẵn sàng ─────────────────────────────
+    let filtered = [...memStudents];
+    if (className) filtered = filtered.filter(s => s.class_name === className || s.className === className);
+    if (status)    filtered = filtered.filter(s => (s.status || '').toUpperCase() === status.toUpperCase());
+    if (search) {
+      const q = search.toLowerCase();
+      filtered = filtered.filter(s =>
+        (s.full_name  || s.fullName  || '').toLowerCase().includes(q) ||
+        (s.student_code || s.studentCode || '').toLowerCase().includes(q)
+      );
+    }
+    // Sắp xếp theo họ tên
+    filtered.sort((a, b) => (a.full_name || a.fullName || '').localeCompare(b.full_name || b.fullName || '', 'vi'));
+
+    const total = filtered.length;
+    const totalPages = limit > 0 ? Math.ceil(total / limit) : 1;
+    const data = limit > 0 ? filtered.slice((page - 1) * limit, page * limit) : filtered;
+    return { data, total, page, totalPages };
+  }
+
+  /**
    * Tìm kiếm thông tin học sinh theo khóa chính ID
    * @async
    * @param {number|string} id - Khóa chính học sinh
    * @returns {Promise<Object|null>} Bản ghi học sinh hoặc null nếu không thấy
    */
+  /**
+   * Tìm học sinh theo ID số nguyên hoặc student_code (mã HS dạng "HS001").
+   * Frontend truyền student.id = student_code, nên cần hỗ trợ cả hai dạng.
+   * @param {number|string} id - Số nguyên id hoặc chuỗi student_code
+   * @returns {Promise<Object|null>}
+   */
   static async findById(id) {
-    const res = await query('SELECT * FROM students WHERE id = $1', [id]);
-    if (res && res.rows) return res.rows[0] || null;
-    return memStudents.find(s => s.id === parseInt(id, 10)) || null;
+    const isNumeric = /^\d+$/.test(String(id));
+    if (isNumeric) {
+      const res = await query('SELECT * FROM students WHERE id = $1', [id]);
+      if (res && res.rows) return res.rows[0] || null;
+      return memStudents.find(s => s.id === parseInt(id, 10)) || null;
+    } else {
+      const res = await query('SELECT * FROM students WHERE student_code = $1', [id]);
+      if (res && res.rows) return res.rows[0] || null;
+      return memStudents.find(s => s.student_code === id || s.studentCode === id) || null;
+    }
   }
 
   /**
@@ -121,6 +217,115 @@ export class StudentRepository {
   }
 
   /**
+   * Import hàng loạt học sinh từ mảng JSON (POST /api/students/import).
+   * Duyệt từng phần tử, bỏ qua dòng lỗi (mã trùng / thiếu trường), ghi nhận kết quả.
+   * Dùng INSERT ... ON CONFLICT DO NOTHING để tránh crash khi mã HS đã tồn tại trong DB.
+   * Fallback in-memory: kiểm tra trùng student_code trong mảng memStudents.
+   *
+   * @async
+   * @param {Array<{ studentCode, fullName, gender, dob, className, parentName, parentPhone, status }>} rows
+   * @returns {{ inserted: number, skipped: Array<{ row: number, studentCode: string, reason: string }> }}
+   */
+  static async bulkCreate(rows) {
+    let inserted = 0;
+    const skipped = [];
+
+    for (let i = 0; i < rows.length; i++) {
+      const s = rows[i];
+      // Kiểm tra trường bắt buộc
+      if (!s.studentCode || !s.fullName || !s.className) {
+        skipped.push({ row: i + 2, studentCode: s.studentCode || '', reason: 'Thiếu mã học sinh, họ tên hoặc lớp' });
+        continue;
+      }
+
+      try {
+        // INSERT ... ON CONFLICT (student_code) DO NOTHING → không crash khi trùng mã
+        const res = await query(
+          `INSERT INTO students (student_code, full_name, gender, dob, class_name, parent_name, parent_phone, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           ON CONFLICT (student_code) DO NOTHING
+           RETURNING id`,
+          [
+            s.studentCode,
+            s.fullName,
+            s.gender || '',
+            s.dob || null,
+            s.className,
+            s.parentName || '',
+            s.parentPhone || '',
+            s.status === 'NghiHoc' || s.status === 'inactive' ? 'INACTIVE' : 'ACTIVE',
+          ]
+        );
+
+        if (res && res.rows) {
+          // rows rỗng = ON CONFLICT bỏ qua (trùng mã)
+          if (res.rows.length === 0) {
+            skipped.push({ row: i + 2, studentCode: s.studentCode, reason: 'Mã học sinh đã tồn tại trong hệ thống' });
+          } else {
+            inserted++;
+          }
+        } else {
+          // ── Fallback in-memory ──
+          const exists = memStudents.some(m => m.student_code === s.studentCode);
+          if (exists) {
+            skipped.push({ row: i + 2, studentCode: s.studentCode, reason: 'Mã học sinh đã tồn tại trong hệ thống' });
+          } else {
+            const newId = memStudents.length > 0 ? Math.max(...memStudents.map(m => m.id)) + 1 : 1;
+            memStudents.push({
+              id: newId,
+              student_code: s.studentCode, studentCode: s.studentCode,
+              full_name: s.fullName,       fullName: s.fullName,
+              gender: s.gender || '',
+              dob: s.dob || '',
+              class_name: s.className,     className: s.className,
+              parent_name: s.parentName || '',  parentName: s.parentName || '',
+              parent_phone: s.parentPhone || '', parentPhone: s.parentPhone || '',
+              gpa: null, academic_rank: '', academicRank: '',
+              conduct_rank: 'Tốt', conductRank: 'Tốt',
+              status: s.status === 'NghiHoc' || s.status === 'inactive' ? 'INACTIVE' : 'ACTIVE',
+              avatar: null,
+            });
+            inserted++;
+          }
+        }
+      } catch (rowErr) {
+        // Lỗi FK (lớp không tồn tại), unique violation, hoặc lỗi DB khác cho dòng này
+        skipped.push({ row: i + 2, studentCode: s.studentCode, reason: rowErr.message || 'Lỗi khi thêm dòng này' });
+      }
+    }
+
+    return { inserted, skipped };
+  }
+
+  /**
+   * Xóa một học sinh khỏi cơ sở dữ liệu theo ID.
+   * Nếu bảng có ràng buộc khóa ngoại (attendance, gradebook, tuition, leave_requests),
+   * PostgreSQL sẽ ném lỗi FK violation — tầng Service bắt và chuyển thành thông báo rõ ràng.
+   * Fallback: xóa khỏi kho nhớ tạm khi không có CSDL thật.
+   *
+   * @async
+   * @param {number|string} id - Khóa chính (id) của học sinh cần xóa
+   * @returns {Promise<Object|null>} Bản ghi học sinh vừa bị xóa (RETURNING *), hoặc null nếu không tìm thấy
+   * @throws {Error} PostgreSQL FK violation khi còn dữ liệu liên quan (điểm danh, điểm số, học phí...)
+   */
+  static async deleteById(id) {
+    const isNumeric = /^\d+$/.test(String(id));
+    const sql = isNumeric
+      ? 'DELETE FROM students WHERE id = $1 RETURNING *'
+      : 'DELETE FROM students WHERE student_code = $1 RETURNING *';
+
+    const res = await query(sql, [id]);
+    if (res && res.rows) return res.rows[0] || null;
+
+    const idx = isNumeric
+      ? memStudents.findIndex(s => s.id === parseInt(id, 10))
+      : memStudents.findIndex(s => s.student_code === id || s.studentCode === id);
+    if (idx === -1) return null;
+    const [removed] = memStudents.splice(idx, 1);
+    return removed;
+  }
+
+  /**
    * Cập nhật thông tin hồ sơ học sinh theo ID
    * @async
    * @param {number|string} id - Khóa chính học sinh cần sửa
@@ -128,9 +333,12 @@ export class StudentRepository {
    * @returns {Promise<Object>} Bản ghi học sinh sau khi cập nhật
    */
   static async update(id, s) {
+    const isNumeric = /^\d+$/.test(String(id));
+    const whereCol = isNumeric ? 'id' : 'student_code';
+
     const res = await query(
       `UPDATE students SET full_name = $1, gender = $2, dob = $3, class_name = $4, parent_name = $5, parent_phone = $6, gpa = $7, academic_rank = $8, conduct_rank = $9, status = $10, avatar = $11
-       WHERE id = $12 RETURNING *`,
+       WHERE ${whereCol} = $12 RETURNING *`,
       [
         s.fullName || s.full_name,
         s.gender,
@@ -148,8 +356,9 @@ export class StudentRepository {
     );
     if (res && res.rows && res.rows.length > 0) return res.rows[0];
 
-    // Cập nhật kho nhớ tạm
-    const idx = memStudents.findIndex(item => item.id === parseInt(id, 10));
+    const idx = isNumeric
+      ? memStudents.findIndex(item => item.id === parseInt(id, 10))
+      : memStudents.findIndex(item => item.student_code === id || item.studentCode === id);
     if (idx !== -1) {
       memStudents[idx] = { ...memStudents[idx], ...s };
       return memStudents[idx];

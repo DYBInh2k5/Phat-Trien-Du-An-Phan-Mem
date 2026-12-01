@@ -435,8 +435,8 @@ function ParentList({ students: list, selectedId, onSelect, loading }) {
                   }`}
                   aria-hidden="true"
                 >
-                  {initials(s.name)}
-                </div>
+                {initials(s.name)}
+              </div>
                 {s.hasUnread && (
                   <span
                     className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-[#ef4444] rounded-full border-2 border-white shadow-xs animate-pulse ring-2 ring-red-200"
@@ -552,8 +552,8 @@ function ConversationThread({
             ) : (
               initials(contact.name)
             )}
-          </div>
-          <div>
+        </div>
+        <div>
             <div className="flex items-center gap-2">
               <p className="text-body-md font-semibold text-[#0b1c30]">{contact.name}</p>
               {contact.role === 'BGH' && (
@@ -571,7 +571,7 @@ function ConversationThread({
                   Lớp {contact.className}
                 </span>
               )}
-            </div>
+        </div>
             <p className="text-label-sm text-[#64748b]">
               {isParent
                 ? (contact.role === 'BGH' ? contact.title : `Con: ${contact.studentName} — Lớp ${contact.className}`)
@@ -681,7 +681,7 @@ function ConversationThread({
           {isSendingMsg ? (
             <span className="material-symbols-outlined text-[20px] animate-spin">progress_activity</span>
           ) : (
-            <span className="material-symbols-outlined text-[20px]">send</span>
+          <span className="material-symbols-outlined text-[20px]">send</span>
           )}
         </button>
       </div>
@@ -1063,13 +1063,13 @@ export default function ParentCommunicationPage() {
               <button
                 type="button"
                 onClick={() => { setIsFormOpen((p) => !p); setSendMessage(null); }}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-body-md font-semibold shadow-elevation-1 transition-all active:scale-[0.99] ${
-                  isFormOpen ? 'bg-[#f1f5f9] text-[#334155] border border-[#e2e8f0]' : 'bg-[#004ac6] hover:bg-[#003ea8] text-white'
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-body-md font-semibold shadow-elevation-1 transition-all active:scale-[0.99] ${
+                isFormOpen ? 'bg-[#f1f5f9] text-[#334155] border border-[#e2e8f0]' : 'bg-[#004ac6] hover:bg-[#003ea8] text-white'
                 }`}
               >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{isFormOpen ? 'expand_less' : 'add'}</span>
-                {isFormOpen ? 'Thu gọn' : 'Tạo thông báo mới'}
-              </button>
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{isFormOpen ? 'expand_less' : 'add'}</span>
+              {isFormOpen ? 'Thu gọn' : 'Tạo thông báo mới'}
+            </button>
             )}
           </div>
 
@@ -1097,16 +1097,16 @@ export default function ParentCommunicationPage() {
               <option value="general">Thông báo chung</option>
             </select>
             {classes.length > 0 && (
-              <select
-                value={notifFilterClass}
-                onChange={(e) => setNotifFilterClass(e.target.value)}
-                className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition-all"
-              >
-                <option value="all">Tất cả lớp</option>
-                {classes.map((cls) => (
-                  <option key={cls.id} value={cls.id}>{cls.name}</option>
-                ))}
-              </select>
+            <select
+              value={notifFilterClass}
+              onChange={(e) => setNotifFilterClass(e.target.value)}
+              className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition-all"
+            >
+              <option value="all">Tất cả lớp</option>
+              {classes.map((cls) => (
+                <option key={cls.id} value={cls.id}>{cls.name}</option>
+              ))}
+            </select>
             )}
           </div>
 
@@ -1189,15 +1189,15 @@ export default function ParentCommunicationPage() {
                 /* ── CASE 2: Role GVCN / BGH ── */
                 <>
                   <div className="px-4 py-3.5 border-b border-[#f1f5f9] bg-[#f8f9ff] space-y-2 flex-none">
-                    <div className="flex items-center gap-2">
-                      <span className="material-symbols-outlined text-[18px] text-[#004ac6]" aria-hidden="true">groups</span>
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[18px] text-[#004ac6]" aria-hidden="true">groups</span>
                       <span className="text-body-md font-semibold text-[#0b1c30]">
                         {isGVCN ? 'Phụ huynh lớp chủ nhiệm' : 'Phụ huynh lớp'}
                       </span>
-                      <span className="ml-auto text-label-sm bg-[#eff4ff] text-[#004ac6] px-2 py-0.5 rounded-full font-medium">
-                        {filteredStudents.length}
-                      </span>
-                    </div>
+                  <span className="ml-auto text-label-sm bg-[#eff4ff] text-[#004ac6] px-2 py-0.5 rounded-full font-medium">
+                    {filteredStudents.length}
+                  </span>
+                </div>
 
                     {/* Dropdown chọn lớp: BGH chọn tự do, GVCN chỉ có lớp của mình */}
                     {classes.length > 0 && (
@@ -1212,33 +1212,33 @@ export default function ParentCommunicationPage() {
                         {classes.map((c) => (
                           <option key={c.id} value={c.id}>{c.name}</option>
                         ))}
-                      </select>
+                </select>
                     )}
 
-                    {/* Tìm kiếm học sinh */}
-                    <div className="relative">
-                      <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[16px] text-[#94a3b8]" aria-hidden="true">search</span>
-                      <input
-                        type="text"
-                        value={studentSearch}
-                        onChange={(e) => setStudentSearch(e.target.value)}
-                        placeholder="Tìm học sinh..."
-                        className="w-full border border-[#e2e8f0] rounded-lg pl-9 pr-3 py-1.5 text-body-sm text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] transition-all"
-                      />
-                    </div>
-                    {studentSearch && (
-                      <p className="text-label-sm text-[#64748b]">{filteredStudents.length} / {classStudents.length} học sinh</p>
-                    )}
-                  </div>
+                {/* Tìm kiếm học sinh */}
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[16px] text-[#94a3b8]" aria-hidden="true">search</span>
+                  <input
+                    type="text"
+                    value={studentSearch}
+                    onChange={(e) => setStudentSearch(e.target.value)}
+                    placeholder="Tìm học sinh..."
+                    className="w-full border border-[#e2e8f0] rounded-lg pl-9 pr-3 py-1.5 text-body-sm text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] transition-all"
+                  />
+                </div>
+                {studentSearch && (
+                  <p className="text-label-sm text-[#64748b]">{filteredStudents.length} / {classStudents.length} học sinh</p>
+                )}
+              </div>
 
                   <div className="overflow-y-auto overscroll-contain flex-1 min-h-0 chat-scrollbar">
-                    <ParentList
-                      students={filteredStudents}
+                <ParentList
+                  students={filteredStudents}
                       selectedId={selectedContact?.id ?? null}
                       onSelect={handleSelectStudent}
-                      loading={loadingStudents}
-                    />
-                  </div>
+                  loading={loadingStudents}
+                />
+              </div>
                 </>
               )}
             </div>

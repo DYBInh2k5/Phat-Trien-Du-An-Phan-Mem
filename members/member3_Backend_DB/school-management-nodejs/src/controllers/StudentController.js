@@ -20,6 +20,7 @@
  */
 
 import { StudentService } from '../services/StudentService.js';
+import { AuditLogger } from '../utils/AuditLogger.js';
 
 const SENTINEL = '__NO_CLASS__';
 
@@ -27,6 +28,144 @@ const SENTINEL = '__NO_CLASS__';
  * Lớp StudentController - Xử lý các yêu cầu HTTP liên quan đến học sinh
  */
 export class StudentController {
+  /**
+   * API POST /api/students/import
+   * Import hàng loạt học sinh từ file Excel đã được parse ở frontend.
+   * Chỉ dành cho Ban Giám Hiệu (BGH) — middleware requireBGH kiểm tra trước.
+   *
+   * Request body: { students: Array<{ studentCode, fullName, gender, dob, className, parentName, parentPhone, status }> }
+   *
+   * Response codes:
+   *   200 OK        — trả về { success, data: { inserted, skipped } }
+   *   400 Bad Request — body không hợp lệ hoặc vượt giới hạn 500 dòng
+   *   500 Server Error — lỗi hệ thống
+   *
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  static async importStudents(req, res) {
+    try {
+      const rows = req.body?.students;
+      const result = await StudentService.importStudents(rows);
+
+      // Ghi nhật ký: ai import, bao nhiêu dòng thành công
+      AuditLogger.log({
+        action: 'IMPORT_STUDENTS',
+        user:     req.user?.username ?? 'unknown',
+        role:     req.user?.role     ?? 'BGH',
+        entity:   'students',
+        entityId: 'bulk',
+        newValue: { inserted: result.inserted, skippedCount: result.skipped.length },
+      });
+
+      return res.json({ success: true, data: result });
+    } catch (err) {
+      if (err.code === 'INVALID_INPUT') {
+        return res.status(400).json({ success: false, message: err.message, code: err.code });
+      }
+      console.error('[StudentController.importStudents]', err);
+      return res.status(500).json({ success: false, message: 'Lỗi hệ thống khi import học sinh.' });
+    }
+  }
+
+  /**
+   * API DELETE /api/students/:id
+   * Xóa vĩnh viễn học sinh khỏi hệ thống.
+   * Chỉ dành cho Ban Giám Hiệu (BGH) — middleware requireBGH kiểm tra trước khi vào đây.
+   * Ghi nhật ký hành động xóa vào AuditLogger để truy vết sau này.
+   *
+   * @async
+   * @param {import('express').Request} req - Yêu cầu HTTP (req.params.id: mã học sinh)
+   * @param {import('express').Response} res - Phản hồi HTTP
+   * @returns {Promise<void>}
+   *
+   * Response codes:
+   *   200 OK           — xóa thành công, trả về bản ghi vừa xóa
+   *   404 Not Found    — không tìm thấy học sinh với ID tương ứng
+   *   409 Conflict     — còn dữ liệu ràng buộc khóa ngoại (điểm danh, điểm số...)
+   *   500 Server Error — lỗi hệ thống ngoài tầm kiểm soát
+   */
+  static async deleteStudent(req, res) {
+    try {
+      const { id } = req.params;
+
+      // Gọi Service xóa học sinh (kiểm tra tồn tại + xử lý FK violation bên trong)
+      const deleted = await StudentService.deleteStudent(id);
+
+      // Ghi nhật ký hành động xóa để BGH có thể truy vết sau
+      AuditLogger.log({
+        action: 'DELETE_STUDENT',
+        user:   req.user?.username ?? 'unknown',
+        role:   req.user?.role     ?? 'BGH',
+        entity: 'students',
+        entityId: id,
+        newValue: null,
+        previousValue: { id: deleted.id, name: deleted.full_name || deleted.fullName },
+      });
+
+      return res.json({
+        success: true,
+        message: `Đã xóa học sinh thành công.`,
+        data: deleted,
+      });
+    } catch (err) {
+      // Phân loại lỗi → trả về HTTP status code phù hợp
+      if (err.code === 'NOT_FOUND') {
+        return res.status(404).json({ success: false, message: err.message, code: err.code });
+      }
+      if (err.code === 'FK_VIOLATION') {
+        // 409 Conflict: không thể xóa do ràng buộc dữ liệu
+        return res.status(409).json({ success: false, message: err.message, code: err.code });
+      }
+      // Lỗi hệ thống không xác định
+      console.error('[StudentController.deleteStudent]', err);
+      return res.status(500).json({ success: false, message: 'Lỗi hệ thống khi xóa học sinh.' });
+    }
+  }
+
+  /**
+   * API GET /api/students?page=1&limit=20&search=&className=&status=
+   * Lấy danh sách học sinh có phân trang server-side.
+   * Tương thích ngược: không truyền page/limit → trả toàn bộ (hành vi cũ).
+   *
+   * Response envelope khi có phân trang: { data, total, page, totalPages }
+   * Response khi không có phân trang (tương thích ngược): Array[]
+   *
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  static async getStudentsPaginated(req, res) {
+    try {
+      const { page, limit, search = '', className, status = '' } = req.query;
+
+      // Nếu không truyền page/limit → fallback sang hành vi cũ (trả mảng thuần)
+      if (!page && !limit) {
+        return StudentController.getStudents(req, res);
+      }
+
+      const pageNum  = Math.max(1, parseInt(page, 10)  || 1);
+      const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20)); // tối đa 100/trang
+
+      const result = await StudentService.getAllStudentsPaginated({
+        page: pageNum,
+        limit: limitNum,
+        search: search.trim(),
+        className: className || '',
+        status,
+        restrictClassName: req.gvcnClassName ?? null,
+      });
+
+      return res.json({ success: true, ...result });
+    } catch (err) {
+      if (err.code === 'GVCN_NOT_ASSIGNED') {
+        return res.status(403).json({ success: false, message: err.message, code: err.code });
+      }
+      return res.status(500).json({ success: false, message: err.message });
+    }
+  }
+
   /**
    * API GET /api/students
    * Lấy danh sách học sinh (hỗ trợ lọc theo query param ?className=10A1)

@@ -90,3 +90,25 @@ NGÀY CẬP NHẬT: 17/11/2026 (TUẦN 10 / 15 TUẦN HỌC KỲ 2631 - TUITION 
 | `docs/API_SPECIFICATION.md` | Hợp đồng kỹ thuật đặc tả Endpoints RESTful API |
 | `CHUYENDE/Chuyên đề 2 Storages.docx` | Báo cáo nghiên cứu Chuyên đề 2 CSDL PostgreSQL định dạng Word |
 | `CHUYENDE/Chuyên đề 3 Kiến trúc.docx` | Báo cáo nghiên cứu Chuyên đề 3 Clean Architecture định dạng Word |
+
+
+---
+
+## Cập Nhật Backend & Cơ Sở Dữ Liệu (28/11/2026)
+
+### 1. API Học sinh & Phân trang Server-side
+- **`StudentRepository.js` / `StudentService.js` / `StudentController.js`**:
+  - `GET /api/students?page=&limit=&search=&className=&status=`: Phân trang server-side trả `{ data, total, page, totalPages }`, tương thích ngược.
+  - `DELETE /api/students/:id` (chỉ BGH): Xóa học sinh, trả HTTP 409 nếu dính khóa ngoại.
+  - `POST /api/students/import` (chỉ BGH): Import hàng loạt với `ON CONFLICT DO NOTHING`, trả `{ inserted, skipped }`.
+  - Hỗ trợ `isNumeric` dual-key lookup (`student_code` hoặc `id` số nguyên); `ClassRepository.findAll()` đổi sang `querySafe()` + fallback 9 lớp in-memory.
+- **`GradeBookRepository.js` / `Service` / `Controller`**: Bổ sung `getGradeBookPaginated()`.
+
+### 2. Điểm danh 2 cấp theo tiết học (UAT-06)
+- **`database/schema.sql` & `src/config/db.js`**: Bổ sung các cột `period INT NOT NULL DEFAULT 0`, `subject_name VARCHAR(100)`, `recorded_by VARCHAR(100)`, `late_minutes INT DEFAULT 0` cho bảng `attendances` và đổi ràng buộc sang `UNIQUE (student_code, class_name, att_date, period)`.
+- **`AttendanceRepository.js` / `Service` / `Controller`**: Upsert theo `(student_code, class_name, att_date, period)` để GVCN (`period=0`) và GVBM (`period=1..10`) không ghi đè nhau; `getSummaryByClass()` lọc `a.period = 0`; tự đặt `lateMinutes = 0` khi status khác `LATE`.
+
+### 3. Xung đột TKB, Thông báo Broadcast & Hồ sơ cá nhân
+- **`ScheduleService.js` / `ScheduleController.js`**: Kiểm tra trùng giáo viên/phòng học ở tầng Backend, ném lỗi `CONFLICT_409` → HTTP `409`.
+- **`NotificationRepository.js` / `Service` / `Controller`**: Thêm `PATCH /api/notifications/read-all`, `POST /api/notifications/broadcast` (theo Khối/Vai trò/Lớp) và `memNotifications[]` fallback đồng bộ.
+- **`AuthController.js` & `UserRepository.js`**: Thêm `PUT /api/auth/profile` cập nhật động `full_name`, `email`, `phone` kèm fallback in-memory.

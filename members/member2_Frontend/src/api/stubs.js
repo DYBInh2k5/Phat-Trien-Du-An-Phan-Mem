@@ -19,6 +19,30 @@ const createStub = (name, endpoint) => async (payload) => {
 
 // ── GET Data Fetchers from PostgreSQL ──────────────────────────────────────────
 
+/**
+ * Lấy danh sách học sinh có phân trang server-side.
+ * Truyền page/limit/search/className/status để kích hoạt phân trang.
+ * Nếu server cũ không hỗ trợ envelope, tự wrap về dạng chuẩn.
+ *
+ * @param {{ page?, limit?, search?, className?, status? }} opts
+ * @returns {Promise<{ data: Array, total: number, page: number, totalPages: number }>}
+ */
+export const fetchStudentsPaginated = async ({ page = 1, limit = 20, search = '', className = '', status = '' } = {}) => {
+  const params = new URLSearchParams({ page, limit });
+  if (search)    params.set('search', search);
+  if (className) params.set('className', className);
+  if (status)    params.set('status', status);
+  const data = await apiClient(`/students?${params.toString()}`);
+  // Hỗ trợ cả envelope mới { success, data, total, page, totalPages }
+  // lẫn mảng thuần (tương thích ngược khi server chưa cập nhật)
+  if (data && typeof data === 'object' && !Array.isArray(data) && Array.isArray(data.data)) {
+    return { data: data.data, total: data.total, page: data.page, totalPages: data.totalPages };
+  }
+  // Fallback: server trả mảng thuần
+  const arr = Array.isArray(data) ? data : [];
+  return { data: arr, total: arr.length, page: 1, totalPages: 1 };
+};
+
 export const fetchStudents = async (className) => {
   try {
     const url = className ? `/students?className=${encodeURIComponent(className)}` : '/students';
@@ -45,12 +69,13 @@ export const fetchGradeBook = async (studentCode, className, subjectName) => {
   return null;
 };
 
-export const fetchAttendance = async (className, attDate) => {
+export const fetchAttendance = async (className, attDate, period) => {
   try {
-    let query = [];
-    if (className) query.push(`className=${encodeURIComponent(className)}`);
-    if (attDate) query.push(`attDate=${encodeURIComponent(attDate)}`);
-    const qStr = query.length > 0 ? `?${query.join('&')}` : '';
+    const qParts = [];
+    if (className) qParts.push(`className=${encodeURIComponent(className)}`);
+    if (attDate)   qParts.push(`attDate=${encodeURIComponent(attDate)}`);
+    if (period != null && period !== '') qParts.push(`period=${encodeURIComponent(period)}`);
+    const qStr = qParts.length > 0 ? `?${qParts.join('&')}` : '';
     const data = await apiClient(`/attendance${qStr}`);
     if (Array.isArray(data) && data.length > 0) return data;
   } catch {
@@ -488,6 +513,26 @@ export const markNotificationRead = async (id) => {
 };
 
 /**
+ * Đánh dấu tất cả thông báo chưa đọc của user hiện tại là đã đọc.
+ * @returns {{ updatedCount: number }}
+ */
+export const markAllNotificationsRead = async () => {
+  const data = await apiClient('/notifications/read-all', { method: 'PATCH' });
+  return data ?? { updatedCount: 0 };
+};
+
+/**
+ * BGH gửi thông báo broadcast theo nhóm đối tượng.
+ * @param {{ title, content, targetGrade?, targetRole?, specificClass?, relatedSemester? }} payload
+ * @returns {Promise<Object>} notification vừa tạo
+ */
+export const broadcastNotification = async (payload) => {
+  const data = await apiClient('/notifications/broadcast', { method: 'POST', body: payload });
+  if (!data?.success) throw new Error(data?.message || 'Gửi thông báo thất bại.');
+  return data.data;
+};
+
+/**
  * BGH duyệt mở khóa sổ điểm.
  * @param {{ notificationId, classId, className, gvcnUsername, semester, schoolYear }}
  */
@@ -719,3 +764,57 @@ export const fetchTuitionReceipt = async (paymentId) => {
   return data.data;
 };
 
+
+// ── Student CRUD API (UC-QLHS: Thêm/Sửa/Xóa học sinh) ───────────────────────
+
+/**
+ * Thêm mới học sinh vào hệ thống (POST /api/students).
+ * @param {{ studentCode, fullName, gender, dob, className, parentName, parentPhone, status }} payload
+ * @returns DTO học sinh sau khi tạo (server trả về student object đầy đủ)
+ * @throws {Error} khi backend phản hồi lỗi (mã HS trùng, thiếu trường, ...)
+ */
+export const createStudent = async (payload) => {
+  const data = await apiClient('/students', { method: 'POST', body: payload });
+  if (!data?.success) throw new Error(data?.message || 'Thêm học sinh thất bại');
+  return data.data ?? data;
+};
+
+/**
+ * Cập nhật thông tin học sinh (PUT /api/students/:studentCode).
+ * @param {string} studentCode - mã học sinh cần sửa
+ * @param {Object} payload - các trường cần cập nhật (fullName, gender, dob, className, parentName, parentPhone, status)
+ * @returns DTO học sinh sau khi cập nhật
+ * @throws {Error} khi backend phản hồi lỗi
+ */
+export const updateStudent = async (studentCode, payload) => {
+  const data = await apiClient(`/students/${encodeURIComponent(studentCode)}`, {
+    method: 'PUT',
+    body: payload,
+  });
+  if (!data?.success) throw new Error(data?.message || 'Cập nhật học sinh thất bại');
+  return data.data ?? data;
+};
+
+/**
+ * Xóa học sinh khỏi hệ thống (DELETE /api/students/:studentCode).
+ * @param {string} studentCode - mã học sinh cần xóa
+ * @returns {Promise<Object>} kết quả xóa
+ * @throws {Error} khi backend phản hồi lỗi (ràng buộc khóa ngoại do có điểm danh/điểm...)
+ */
+export const deleteStudent = async (studentCode) => {
+  const data = await apiClient(`/students/${encodeURIComponent(studentCode)}`, { method: 'DELETE' });
+  if (!data?.success) throw new Error(data?.message || 'Xóa học sinh thất bại');
+  return data;
+};
+
+/**
+ * Import hàng loạt học sinh từ file Excel (POST /api/students/import).
+ * @param {Array<{ studentCode, fullName, gender, dob, className, parentName, parentPhone, status }>} rows
+ * @returns {{ inserted: number, skipped: Array<{ row: number, reason: string }> }}
+ * @throws {Error} khi backend phản hồi lỗi
+ */
+export const importStudents = async (rows) => {
+  const data = await apiClient('/students/import', { method: 'POST', body: { students: rows } });
+  if (!data?.success) throw new Error(data?.message || 'Import học sinh thất bại');
+  return data.data ?? { inserted: 0, skipped: [] };
+};

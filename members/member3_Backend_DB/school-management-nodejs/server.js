@@ -156,15 +156,20 @@ app.post('/api/auth/login', AuthController.login);
 app.post('/api/auth/forgot-password', forgotPasswordLimiter, AuthController.forgotPassword);
 app.post('/api/auth/reset-password', resetPasswordLimiter, AuthController.resetPassword);
 // Auth - restore session (protected)
-app.get('/api/auth/me', authenticateToken, AuthController.me);
+app.get('/api/auth/me',      authenticateToken, AuthController.me);
+app.put('/api/auth/profile', authenticateToken, AuthController.updateProfile);
 
 // Students Routes
-app.get('/api/students',      authenticateToken, resolveGvcnClass, StudentController.getStudents);
-app.get('/api/students/:id',  authenticateToken, resolveGvcnClass, StudentController.getStudentById);
-app.post('/api/students',     authenticateToken, resolveGvcnClass, StudentController.createStudent);
-app.put('/api/students/:id',  authenticateToken, resolveGvcnClass, StudentController.updateStudent);
+app.get('/api/students',           authenticateToken, resolveGvcnClass, StudentController.getStudentsPaginated);
+app.get('/api/students/:id',       authenticateToken, resolveGvcnClass, StudentController.getStudentById);
+// import PHẢI đứng trước POST /api/students/:id/... để Express không nhầm 'import' là :id
+app.post('/api/students/import',   authenticateToken, requireBGH,       StudentController.importStudents);
+app.post('/api/students',          authenticateToken, resolveGvcnClass, StudentController.createStudent);
+app.put('/api/students/:id',       authenticateToken, resolveGvcnClass, StudentController.updateStudent);
 app.put('/api/students/:id/conduct', authenticateToken, resolveGvcnClass, StudentController.updateConduct);
 app.post('/api/students/:id/calculate-gpa', authenticateToken, StudentController.calculateGPA);
+// DELETE /api/students/:id — chỉ BGH (requireBGH kiểm tra role trước khi vào controller)
+app.delete('/api/students/:id',    authenticateToken, requireBGH,       StudentController.deleteStudent);
 
 // GradeBook Closure & Unlock Routes (MUST be before generic /api/gradebook routes)
 app.get('/api/gradebook/closure',                authenticateToken, ClosureController.getStatus);
@@ -176,7 +181,7 @@ app.post('/api/gradebook/review-request',  authenticateToken, GradeBookControlle
 app.get('/api/gradebook/review-requests',  authenticateToken, GradeBookController.getReviewRequests);
 
 // GradeBook Routes
-app.get('/api/gradebook',               authenticateToken, resolveGvcnClass, GradeBookController.getGradeBook);
+app.get('/api/gradebook',               authenticateToken, resolveGvcnClass, GradeBookController.getGradeBookPaginated);
 app.get('/api/gradebook/page-data',     authenticateToken, resolveGvcnClass, GradeBookController.getPageData);
 app.post('/api/gradebook/save',         authenticateToken, resolveGvcnClass, GradeBookController.saveGrades);
 app.post('/api/gradebook/save-spreadsheet', authenticateToken, resolveGvcnClass, GradeBookController.saveSpreadsheet);
@@ -196,16 +201,18 @@ app.post('/api/leave-requests', authenticateToken, LeaveRequestController.submit
 app.put('/api/leave-requests/:id/approve', authenticateToken, authorizeRoles('BGH', 'GVCN'), LeaveRequestController.approveLeaveRequest);
 
 // Tuition & VietQR Payment Routes (Phân hệ Đóng học phí trực tuyến SD-04)
-app.get('/api/tuition',                            authenticateToken, TuitionController.getTuitions);
-app.post('/api/tuition/:id/checkout',               authenticateToken, TuitionController.checkout);
-app.post('/api/tuition/payments/claim',             authenticateToken, TuitionController.claimPayment);
-app.get('/api/tuition/payments/pending',           authenticateToken, TuitionController.getPendingPayments);
-app.get('/api/tuition/payments/:orderCode/status',  authenticateToken, TuitionController.getPaymentStatus);
-app.post('/api/tuition/payments/:id/approve',       authenticateToken, TuitionController.approvePayment);
-app.post('/api/tuition/payments/:id/reject',        authenticateToken, TuitionController.rejectPayment);
-app.post('/api/tuition/payments/simulate-success',  authenticateToken, TuitionController.simulateSuccess);
-app.get('/api/tuition/receipt/:paymentId',          authenticateToken, TuitionController.getReceipt);
+// Phân quyền RBAC chặt chẽ: BGH (toàn trường/duyệt), PH (xem & quét QR đóng cho con), HS (chỉ xem/biên lai); chặn GV/GVCN
+app.get('/api/tuition',                            authenticateToken, authorizeRoles('BGH', 'PH', 'HS'), TuitionController.getTuitions);
+app.post('/api/tuition/:id/checkout',               authenticateToken, authorizeRoles('BGH', 'PH'), TuitionController.checkout);
+app.post('/api/tuition/payments/claim',             authenticateToken, authorizeRoles('BGH', 'PH'), TuitionController.claimPayment);
+app.get('/api/tuition/payments/pending',           authenticateToken, authorizeRoles('BGH'), TuitionController.getPendingPayments);
+app.get('/api/tuition/payments/:orderCode/status',  authenticateToken, authorizeRoles('BGH', 'PH', 'HS'), TuitionController.getPaymentStatus);
+app.post('/api/tuition/payments/:id/approve',       authenticateToken, authorizeRoles('BGH'), TuitionController.approvePayment);
+app.post('/api/tuition/payments/:id/reject',        authenticateToken, authorizeRoles('BGH'), TuitionController.rejectPayment);
+app.post('/api/tuition/payments/simulate-success',  authenticateToken, authorizeRoles('BGH', 'PH'), TuitionController.simulateSuccess);
+app.get('/api/tuition/receipt/:paymentId',          authenticateToken, authorizeRoles('BGH', 'PH', 'HS'), TuitionController.getReceipt);
 app.post('/api/tuition/webhook',                    TuitionController.handleWebhook);
+app.get('/api/tuition/sandbox-scan',                TuitionController.handleSandboxScan);
 
 // Phân hệ 7 & 8: Danh mục Lớp học & Môn học (Classes & Subjects)
 // PBI-31: Chỉ Ban Giám Hiệu (BGH) đã xác thực mới được phép tạo mới lớp học và môn học
@@ -234,8 +241,11 @@ app.post('/api/reports/bgh/lock-all',   authenticateToken, ReportController.lock
 app.post('/api/reports/bgh/approve-unlock', authenticateToken, requireBGH, ReportController.approveBGHUnlock);
 
 // Notification Routes (unread-count BEFORE :id to avoid route conflict)
-app.get('/api/notifications/unread-count', authenticateToken, NotificationController.getUnreadCount);
+app.get('/api/notifications/unread-count',  authenticateToken, NotificationController.getUnreadCount);
 app.get('/api/notifications',              authenticateToken, NotificationController.getNotifications);
+// read-all và broadcast PHẢI đứng trước /:id/read để Express không nhầm 'read-all'/'broadcast' là :id
+app.patch('/api/notifications/read-all',   authenticateToken, NotificationController.markAllRead);
+app.post('/api/notifications/broadcast',   authenticateToken, requireBGH, NotificationController.broadcast);
 app.patch('/api/notifications/:id/read',   authenticateToken, NotificationController.markRead);
 
 // User Management Routes (Settings)

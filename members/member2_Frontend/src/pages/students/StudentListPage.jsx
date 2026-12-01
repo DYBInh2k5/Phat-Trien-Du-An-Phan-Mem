@@ -2,20 +2,57 @@
  * StudentListPage — Danh sách học sinh toàn trường
  *
  * Features:
+ *   - Phân trang server-side (page/limit) gọi GET /api/students?page=&limit=&search=&className=&status=
+ *   - Tìm kiếm debounce 400ms — không gọi API sau mỗi ký tự gõ
  *   - Chế độ xem: Card View và Photo Frame View
- *   - Bộ lọc: tìm kiếm tên/mã HS, lọc theo lớp, lọc theo trạng thái
- *   - Real-time filter qua useMemo
+ *   - Modal Thêm/Sửa/Xóa học sinh
+ *   - Xuất Excel danh sách trang hiện tại hoặc toàn bộ
+ *   - Import học sinh từ Excel kèm file mẫu
  *
- * Dữ liệu: GET /api/students + GET /api/classes — không dùng mockData.
  * Requirements: 3.1, 3.2, 3.3, 3.4
+ * Tác giả: Nhóm Đồ Án PTDA PM — member2_Frontend
+ * Ngày cập nhật: 28/11/2026 (Tích hợp server-side pagination)
  */
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import StatusBadge from '../../components/shared/StatusBadge.jsx';
-import { fetchStudentListData } from '../../api/stubs.js';
+import Modal from '../../components/shared/Modal.jsx';
+import {
+  fetchStudentsPaginated,
+  fetchStudentListData,
+  fetchClasses,
+  createStudent,
+  updateStudent,
+  deleteStudent,
+  importStudents,
+} from '../../api/stubs.js';
+import {
+  exportStudentsToExcel,
+  downloadStudentImportTemplate,
+  parseStudentImportFile,
+} from '../../utils/exportEngine.js';
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+
+/** Số bản ghi mỗi trang mặc định */
+const DEFAULT_LIMIT = 20;
+
+/** Độ trễ debounce tìm kiếm (ms) */
+const DEBOUNCE_MS = 400;
+
+const STATUS_OPTIONS = [
+  { value: '',         label: 'Tất cả' },
+  { value: 'ACTIVE',   label: 'Đang học' },
+  { value: 'INACTIVE', label: 'Nghỉ học' },
+];
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+/**
+ * Lấy 2 chữ cái đầu từ họ tên để hiển thị avatar thay thế.
+ * @param {string} name
+ * @returns {string}
+ */
 function getInitials(name = '') {
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0][0]?.toUpperCase() ?? '?';
@@ -34,19 +71,15 @@ function avatarColor(idx) {
   return AVATAR_COLORS[idx % AVATAR_COLORS.length];
 }
 
-const STATUS_OPTIONS = [
-  { value: 'all',      label: 'Tất cả' },
-  { value: 'active',   label: 'Đang học' },
-  { value: 'inactive', label: 'Nghỉ học' },
-];
-
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function StudentCard({ student, idx }) {
+/**
+ * Card học sinh ở chế độ danh sách, hiện nút Sửa/Xóa khi hover.
+ */
+function StudentCard({ student, idx, onEdit, onDelete }) {
   const { bg, text } = avatarColor(idx);
   return (
-    <div className="bg-white rounded-lg border border-[#e2e8f0] shadow-elevation-1 p-4 flex items-start gap-3 hover:shadow-md transition-shadow">
-      {/* Avatar */}
+    <div className="bg-white rounded-lg border border-[#e2e8f0] shadow-elevation-1 p-4 flex items-start gap-3 hover:shadow-md transition-shadow group">
       <div className={`flex-none w-11 h-11 rounded-full ${bg} flex items-center justify-center overflow-hidden`} aria-hidden="true">
         {student.avatar ? (
           <img src={student.avatar} alt={student.name} className="w-full h-full object-cover" />
@@ -54,7 +87,6 @@ function StudentCard({ student, idx }) {
           <span className={`text-label-md font-semibold ${text}`}>{getInitials(student.name)}</span>
         )}
       </div>
-      {/* Info */}
       <div className="flex-1 min-w-0">
         <p className="text-body-sm font-semibold text-[#0f172a] truncate">{student.name}</p>
         <p className="text-label-sm text-[#64748b] mt-0.5">{student.id}</p>
@@ -69,34 +101,41 @@ function StudentCard({ student, idx }) {
         </div>
         {student.gpa != null && (
           <p className="text-label-sm text-[#64748b] mt-1">
-            GPA: <span className="font-semibold text-[#0f172a]">{student.gpa.toFixed(1)}</span>
-            {student.academicRank && (
-              <span className="ml-1.5 text-[#64748b]">· {student.academicRank}</span>
-            )}
-            {student.conductRank && (
-              <span className="ml-1.5 font-medium text-[#15803d]">· HK: {student.conductRank}</span>
-            )}
+            GPA: <span className="font-semibold text-[#0f172a]">{Number(student.gpa).toFixed(1)}</span>
+            {student.academicRank && <span className="ml-1.5 text-[#64748b]">· {student.academicRank}</span>}
+            {student.conductRank  && <span className="ml-1.5 font-medium text-[#15803d]">· HK: {student.conductRank}</span>}
           </p>
         )}
+      </div>
+      <div className="flex-none flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        <button type="button" onClick={() => onEdit(student)}
+          className="p-1.5 rounded-md text-[#64748b] hover:text-[#2563eb] hover:bg-[#eff4ff] transition-colors"
+          aria-label={`Sửa ${student.name}`} title="Sửa">
+          <span className="material-symbols-outlined text-[18px]">edit</span>
+        </button>
+        <button type="button" onClick={() => onDelete(student)}
+          className="p-1.5 rounded-md text-[#64748b] hover:text-[#dc2626] hover:bg-[#fef2f2] transition-colors"
+          aria-label={`Xóa ${student.name}`} title="Xóa">
+          <span className="material-symbols-outlined text-[18px]">delete</span>
+        </button>
       </div>
     </div>
   );
 }
 
-function PhotoFrameCard({ student, idx }) {
+/**
+ * Card khung ảnh thẻ, hiện overlay nút khi hover.
+ */
+function PhotoFrameCard({ student, idx, onEdit, onDelete }) {
   const { bg, text } = avatarColor(idx);
   const nameParts = student.name.trim().split(/\s+/);
   const shortName = nameParts.length > 1
     ? `${nameParts[nameParts.length - 2]} ${nameParts[nameParts.length - 1]}`
     : student.name;
-
   return (
-    <div className="flex flex-col items-center gap-1 p-2">
-      <div
-        className={`w-full aspect-[3/4] rounded border-2 border-[#cbd5e1] ${bg} flex items-center justify-center relative overflow-hidden`}
-        style={{ maxWidth: '90px' }}
-        aria-hidden="true"
-      >
+    <div className="flex flex-col items-center gap-1 p-2 relative group">
+      <div className={`w-full aspect-[3/4] rounded border-2 border-[#cbd5e1] ${bg} flex items-center justify-center relative overflow-hidden`}
+        style={{ maxWidth: '90px' }} aria-hidden="true">
         {student.avatar ? (
           <img src={student.avatar} alt={student.name} className="w-full h-full object-cover" />
         ) : (
@@ -105,19 +144,25 @@ function PhotoFrameCard({ student, idx }) {
         <span className={`absolute bottom-1 right-1 w-2.5 h-2.5 rounded-full border-2 border-white ${
           student.status === 'active' ? 'bg-[#22c55e]' : 'bg-[#ef4444]'
         }`} />
+        <div className="absolute inset-0 bg-[#0f172a]/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+          <button type="button" onClick={() => onEdit(student)}
+            className="p-1.5 bg-white/90 rounded-md text-[#2563eb] hover:bg-white" aria-label={`Sửa ${student.name}`}>
+            <span className="material-symbols-outlined text-[16px]">edit</span>
+          </button>
+          <button type="button" onClick={() => onDelete(student)}
+            className="p-1.5 bg-white/90 rounded-md text-[#dc2626] hover:bg-white" aria-label={`Xóa ${student.name}`}>
+            <span className="material-symbols-outlined text-[16px]">delete</span>
+          </button>
+        </div>
       </div>
       <p className="text-label-sm font-medium text-[#0f172a] text-center leading-tight truncate w-full"
-        title={student.name} style={{ maxWidth: '90px' }}>
-        {shortName}
-      </p>
-      {student.className && (
-        <p className="text-[10px] text-[#94a3b8] leading-none">{student.className}</p>
-      )}
+        title={student.name} style={{ maxWidth: '90px' }}>{shortName}</p>
+      {student.className && <p className="text-[10px] text-[#94a3b8] leading-none">{student.className}</p>}
     </div>
   );
 }
 
-/** Skeleton cho card view */
+/** Skeleton card khi đang tải */
 function SkeletonCard() {
   return (
     <div className="bg-white rounded-lg border border-[#e2e8f0] shadow-elevation-1 p-4 flex items-start gap-3">
@@ -131,78 +176,547 @@ function SkeletonCard() {
   );
 }
 
+/**
+ * Thanh phân trang.
+ * @param {{ page, totalPages, total, limit, onPageChange }} props
+ */
+function Pagination({ page, totalPages, total, limit, onPageChange }) {
+  if (totalPages <= 1) return null;
+
+  // Tạo mảng trang hiển thị: luôn hiện trang đầu, cuối, trang hiện tại ± 1
+  const pages = [];
+  const addPage = (p) => { if (p >= 1 && p <= totalPages && !pages.includes(p)) pages.push(p); };
+  addPage(1);
+  addPage(page - 1); addPage(page); addPage(page + 1);
+  addPage(totalPages);
+  pages.sort((a, b) => a - b);
+
+  // Chèn dấu "..." giữa các khoảng cách > 1
+  const display = [];
+  for (let i = 0; i < pages.length; i++) {
+    if (i > 0 && pages[i] - pages[i - 1] > 1) display.push('...');
+    display.push(pages[i]);
+  }
+
+  const from = (page - 1) * limit + 1;
+  const to   = Math.min(page * limit, total);
+
+  const btnBase = 'inline-flex items-center justify-center min-w-[32px] h-8 px-2 rounded-md text-label-sm font-medium transition-colors';
+  const btnActive = `${btnBase} bg-[#2563eb] text-white`;
+  const btnNormal = `${btnBase} text-[#475569] hover:bg-[#f1f5f9] border border-[#e2e8f0]`;
+  const btnDisabled = `${btnBase} text-[#cbd5e1] border border-[#e2e8f0] cursor-not-allowed`;
+
+  return (
+    <div className="flex items-center justify-between flex-wrap gap-3 pt-2">
+      <p className="text-label-sm text-[#64748b]">
+        Hiển thị <span className="font-medium text-[#0f172a]">{from}–{to}</span> trong tổng số{' '}
+        <span className="font-medium text-[#0f172a]">{total}</span> học sinh
+      </p>
+      <div className="flex items-center gap-1" role="navigation" aria-label="Phân trang">
+        {/* Nút trang trước */}
+        <button type="button" onClick={() => onPageChange(page - 1)} disabled={page <= 1}
+          className={page <= 1 ? btnDisabled : btnNormal} aria-label="Trang trước">
+          <span className="material-symbols-outlined text-[16px]">chevron_left</span>
+        </button>
+
+        {/* Các nút số trang */}
+        {display.map((item, i) =>
+          item === '...'
+            ? <span key={`ellipsis-${i}`} className="px-1 text-[#94a3b8] text-label-sm">…</span>
+            : <button key={item} type="button" onClick={() => onPageChange(item)}
+                className={item === page ? btnActive : btnNormal}
+                aria-label={`Trang ${item}`} aria-current={item === page ? 'page' : undefined}>
+                {item}
+              </button>
+        )}
+
+        {/* Nút trang sau */}
+        <button type="button" onClick={() => onPageChange(page + 1)} disabled={page >= totalPages}
+          className={page >= totalPages ? btnDisabled : btnNormal} aria-label="Trang sau">
+          <span className="material-symbols-outlined text-[16px]">chevron_right</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Modal biểu mẫu Thêm/Sửa học sinh.
+ */
+function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit }) {
+  const [form, setForm] = useState({
+    studentCode: '', fullName: '', gender: 'Nam', dob: '',
+    className: '', parentName: '', parentPhone: '', status: 'active',
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setFormError(null);
+    if (mode === 'edit' && student) {
+      setForm({
+        studentCode: student.id    || '',
+        fullName:    student.name  || '',
+        gender:      student.gender || 'Nam',
+        dob:         student.dob   || '',
+        className:   student.className || '',
+        parentName:  student.parentName  || '',
+        parentPhone: student.parentPhone || '',
+        status:      student.status || 'active',
+      });
+    } else {
+      setForm({ studentCode: '', fullName: '', gender: 'Nam', dob: '',
+        className: classes[0]?.name || '', parentName: '', parentPhone: '', status: 'active' });
+    }
+  }, [isOpen, mode, student, classes]);
+
+  function handleChange(e) { setForm(f => ({ ...f, [e.target.name]: e.target.value })); }
+
+  function validate() {
+    if (!form.studentCode.trim()) return 'Vui lòng nhập mã học sinh.';
+    if (!form.fullName.trim())    return 'Vui lòng nhập họ tên học sinh.';
+    if (!form.className)          return 'Vui lòng chọn lớp.';
+    if (form.parentPhone && !/^[0-9+\s-]{8,15}$/.test(form.parentPhone.trim()))
+      return 'Số điện thoại phụ huynh không hợp lệ.';
+    if (form.dob && !/^\d{4}-\d{2}-\d{2}$/.test(form.dob))
+      return 'Ngày sinh phải đúng định dạng YYYY-MM-DD.';
+    return null;
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const err = validate(); if (err) { setFormError(err); return; }
+    setSubmitting(true); setFormError(null);
+    try {
+      await onSubmit({
+        studentCode: form.studentCode.trim(), fullName: form.fullName.trim(),
+        gender: form.gender, dob: form.dob, className: form.className,
+        parentName: form.parentName.trim(), parentPhone: form.parentPhone.trim(), status: form.status,
+      });
+      onClose();
+    } catch (apiErr) { setFormError(apiErr.message || 'Đã có lỗi xảy ra. Vui lòng thử lại.'); }
+    finally { setSubmitting(false); }
+  }
+
+  const inputCls = 'w-full px-3 py-2 text-body-sm text-[#0f172a] border border-[#e2e8f0] rounded-lg bg-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] transition';
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose}
+      title={mode === 'edit' ? 'Sửa thông tin học sinh' : 'Thêm học sinh mới'} size="lg">
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        {formError && (
+          <div className="flex items-center gap-2 p-3 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-body-sm" role="alert">
+            <span className="material-symbols-outlined text-[18px]">error</span>{formError}
+          </div>
+        )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="studentCode" className="block text-label-sm font-medium text-[#334155] mb-1">
+              Mã học sinh <span className="text-[#dc2626]">*</span>
+            </label>
+            <input id="studentCode" name="studentCode" type="text" required value={form.studentCode}
+              onChange={handleChange} disabled={mode === 'edit'} placeholder="VD: HS0101"
+              className={`${inputCls} disabled:opacity-60 disabled:cursor-not-allowed`} />
+          </div>
+          <div>
+            <label htmlFor="fullName" className="block text-label-sm font-medium text-[#334155] mb-1">
+              Họ và tên <span className="text-[#dc2626]">*</span>
+            </label>
+            <input id="fullName" name="fullName" type="text" required value={form.fullName}
+              onChange={handleChange} placeholder="VD: Nguyễn Văn An" className={inputCls} />
+          </div>
+          <div>
+            <label htmlFor="gender" className="block text-label-sm font-medium text-[#334155] mb-1">Giới tính</label>
+            <select id="gender" name="gender" value={form.gender} onChange={handleChange} className={inputCls}>
+              <option value="Nam">Nam</option><option value="Nữ">Nữ</option><option value="Khác">Khác</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="dob" className="block text-label-sm font-medium text-[#334155] mb-1">Ngày sinh</label>
+            <input id="dob" name="dob" type="date" value={form.dob} onChange={handleChange} className={inputCls} />
+          </div>
+          <div>
+            <label htmlFor="className" className="block text-label-sm font-medium text-[#334155] mb-1">
+              Lớp <span className="text-[#dc2626]">*</span>
+            </label>
+            <select id="className" name="className" value={form.className} onChange={handleChange} required className={inputCls}>
+              <option value="">-- Chọn lớp --</option>
+              {classes.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="status" className="block text-label-sm font-medium text-[#334155] mb-1">Trạng thái</label>
+            <select id="status" name="status" value={form.status} onChange={handleChange} className={inputCls}>
+              <option value="active">Đang học</option><option value="inactive">Nghỉ học</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="parentName" className="block text-label-sm font-medium text-[#334155] mb-1">Họ tên phụ huynh</label>
+            <input id="parentName" name="parentName" type="text" value={form.parentName}
+              onChange={handleChange} placeholder="VD: Nguyễn Văn Bình" className={inputCls} />
+          </div>
+          <div>
+            <label htmlFor="parentPhone" className="block text-label-sm font-medium text-[#334155] mb-1">SĐT phụ huynh</label>
+            <input id="parentPhone" name="parentPhone" type="tel" value={form.parentPhone}
+              onChange={handleChange} placeholder="VD: 0912345678" className={inputCls} />
+          </div>
+        </div>
+        <div className="flex justify-end gap-2 pt-2 border-t border-[#e2e8f0]">
+          <button type="button" onClick={onClose}
+            className="px-4 py-2 rounded-lg text-body-sm font-medium text-[#475569] bg-[#f1f5f9] hover:bg-[#e2e8f0] transition-colors">
+            Hủy
+          </button>
+          <button type="submit" disabled={submitting}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-body-sm font-semibold text-white bg-[#2563eb] hover:bg-[#1d4ed8] transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+            {submitting && <span className="animate-spin inline-block w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full" aria-hidden="true" />}
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">{mode === 'edit' ? 'save' : 'person_add'}</span>
+            {submitting ? 'Đang lưu...' : mode === 'edit' ? 'Lưu thay đổi' : 'Thêm học sinh'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/**
+ * Modal xác nhận xóa học sinh.
+ */
+function DeleteConfirmModal({ isOpen, student, onClose, onConfirm }) {
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState(null);
+  useEffect(() => { if (isOpen) { setDeleting(false); setDeleteError(null); } }, [isOpen]);
+
+  async function handleDelete() {
+    setDeleting(true); setDeleteError(null);
+    try { await onConfirm(); onClose(); }
+    catch (err) { setDeleteError(err.message || 'Xóa thất bại.'); setDeleting(false); }
+  }
+
+  if (!student) return null;
+  return (
+    <Modal isOpen={isOpen} onClose={deleting ? () => {} : onClose} title="Xác nhận xóa học sinh" size="sm">
+      <div className="space-y-4">
+        <div className="flex items-start gap-3">
+          <span className="flex-none w-10 h-10 rounded-full bg-[#fef2f2] border border-[#fecaca] flex items-center justify-center" aria-hidden="true">
+            <span className="material-symbols-outlined text-[22px] text-[#b91c1c]">warning</span>
+          </span>
+          <div className="text-body-sm text-[#334155]">
+            <p>Xóa học sinh <span className="font-semibold text-[#0f172a]">{student.name}</span>{' '}
+              (mã <span className="font-mono font-semibold">{student.id}</span>)?</p>
+            <p className="text-label-sm text-[#64748b] mt-1">Hành động không thể hoàn tác. Dữ liệu liên quan có thể chặn xóa.</p>
+          </div>
+        </div>
+        {deleteError && (
+          <div className="p-3 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-body-sm" role="alert">
+            {deleteError}
+          </div>
+        )}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} disabled={deleting}
+            className="px-4 py-2 rounded-lg text-body-sm font-medium text-[#475569] bg-[#f1f5f9] hover:bg-[#e2e8f0] transition-colors disabled:opacity-60">Hủy</button>
+          <button type="button" onClick={handleDelete} disabled={deleting}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-body-sm font-semibold text-white bg-[#dc2626] hover:bg-[#b91c1c] transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+            {deleting && <span className="animate-spin inline-block w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full" aria-hidden="true" />}
+            {deleting ? 'Đang xóa...' : 'Xóa học sinh'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Modal Import học sinh từ Excel.
+ */
+function ImportModal({ isOpen, classes, onClose, onImported }) {
+  const fileInputRef = useRef(null);
+  const [rows, setRows] = useState([]);
+  const [fileName, setFileName] = useState('');
+  const [parsing, setParsing] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState(null);
+  const [importError, setImportError] = useState(null);
+
+  useEffect(() => {
+    if (isOpen) { setRows([]); setFileName(''); setParsing(false); setImporting(false); setImportResult(null); setImportError(null); }
+  }, [isOpen]);
+
+  async function handleFileChange(e) {
+    const file = e.target.files?.[0]; if (!file) return;
+    setParsing(true); setImportError(null); setImportResult(null); setFileName(file.name);
+    try {
+      const parsed = await parseStudentImportFile(file);
+      const seen = new Set();
+      const validClassNames = new Set(classes.map(c => c.name));
+      const checked = parsed.map(r => {
+        const errors = [];
+        if (r._error) errors.push(r._error);
+        if (r.studentCode && seen.has(r.studentCode)) errors.push('Mã học sinh bị trùng trong file');
+        if (r.studentCode) seen.add(r.studentCode);
+        if (r.className && validClassNames.size > 0 && !validClassNames.has(r.className))
+          errors.push(`Lớp "${r.className}" chưa có trong hệ thống`);
+        return { ...r, _errors: errors };
+      });
+      setRows(checked);
+    } catch (err) { setImportError(err.message || 'Không thể đọc file Excel.'); setRows([]); }
+    finally { setParsing(false); if (fileInputRef.current) fileInputRef.current.value = ''; }
+  }
+
+  const validRows = rows.filter(r => r._errors.length === 0);
+  const invalidRows = rows.filter(r => r._errors.length > 0);
+
+  async function handleImport() {
+    if (validRows.length === 0) return;
+    setImporting(true); setImportError(null);
+    try {
+      const payload = validRows.map(({ _row, _errors, ...rest }) => ({
+        ...rest, status: rest.status === 'NghiHoc' ? 'inactive' : 'active',
+      }));
+      const result = await importStudents(payload);
+      setImportResult(result); setRows([]); setFileName('');
+      if (onImported) onImported(result);
+    } catch (err) { setImportError(err.message || 'Import thất bại.'); }
+    finally { setImporting(false); }
+  }
+
+  const inputCls = 'w-full px-3 py-2 text-body-sm text-[#0f172a] border border-[#e2e8f0] rounded-lg bg-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] transition';
+
+  return (
+    <Modal isOpen={isOpen} onClose={importing ? () => {} : onClose} title="Import học sinh từ Excel" size="lg">
+      <div className="space-y-4">
+        <div className="flex items-start gap-3 p-4 rounded-lg bg-[#eff4ff] border border-[#bfdbfe]">
+          <span className="material-symbols-outlined text-[22px] text-[#2563eb] mt-0.5" aria-hidden="true">info</span>
+          <div className="flex-1">
+            <p className="text-body-sm text-[#1e40af]">Chưa có file mẫu? Tải file Excel mẫu để điền đúng định dạng.</p>
+            <button type="button" onClick={() => downloadStudentImportTemplate()}
+              className="mt-2 inline-flex items-center gap-1.5 text-label-sm font-semibold text-[#2563eb] hover:text-[#1d4ed8] underline underline-offset-2">
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+              Tải file mẫu (Mau_Import_HocSinh.xlsx)
+            </button>
+          </div>
+        </div>
+        <div>
+          <label htmlFor="importFile" className="block text-label-sm font-medium text-[#334155] mb-1">Chọn file Excel (.xlsx, .xls)</label>
+          <input id="importFile" ref={fileInputRef} type="file" accept=".xlsx,.xls"
+            onChange={handleFileChange} disabled={parsing || importing}
+            className={`${inputCls} file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-label-sm file:font-semibold file:bg-[#2563eb] file:text-white hover:file:bg-[#1d4ed8] cursor-pointer`} />
+          {fileName && <p className="text-label-sm text-[#64748b] mt-1">Đang xử lý: <span className="font-medium text-[#0f172a]">{fileName}</span></p>}
+        </div>
+        {importError && <div className="p-3 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-body-sm" role="alert">{importError}</div>}
+        {parsing && (
+          <div className="flex items-center gap-2 text-body-sm text-[#64748b]">
+            <span className="animate-spin inline-block w-4 h-4 border-2 border-[#cbd5e1] border-t-[#2563eb] rounded-full" aria-hidden="true" />
+            Đang đọc và phân tích file...
+          </div>
+        )}
+        {rows.length > 0 && (
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-body-sm font-semibold text-[#0f172a]">
+                Xem trước dữ liệu
+                <span className="ml-2 text-label-sm font-normal text-[#15803d]">{validRows.length} dòng hợp lệ</span>
+                {invalidRows.length > 0 && <span className="ml-1.5 text-label-sm font-normal text-[#b91c1c]">· {invalidRows.length} dòng lỗi</span>}
+              </p>
+            </div>
+            <div className="overflow-auto max-h-64 border border-[#e2e8f0] rounded-lg">
+              <table className="min-w-full text-label-sm">
+                <thead className="bg-[#f8fafc] sticky top-0">
+                  <tr className="text-left text-[#475569]">
+                    <th className="px-3 py-2 font-semibold">Mã HS</th><th className="px-3 py-2 font-semibold">Họ tên</th>
+                    <th className="px-3 py-2 font-semibold">Lớp</th><th className="px-3 py-2 font-semibold">Giới tính</th>
+                    <th className="px-3 py-2 font-semibold">Trạng thái</th><th className="px-3 py-2 font-semibold">Ghi chú</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#e2e8f0]">
+                  {rows.map((r, i) => (
+                    <tr key={`${r.studentCode}-${i}`} className={r._errors.length > 0 ? 'bg-[#fef2f2]' : ''}>
+                      <td className="px-3 py-1.5 font-mono">{r.studentCode || '—'}</td>
+                      <td className="px-3 py-1.5">{r.fullName || '—'}</td>
+                      <td className="px-3 py-1.5">{r.className || '—'}</td>
+                      <td className="px-3 py-1.5">{r.gender || '—'}</td>
+                      <td className="px-3 py-1.5">{r.status}</td>
+                      <td className="px-3 py-1.5 text-[#b91c1c]">{r._errors.length > 0 ? r._errors.join('; ') : '✓'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+        {importResult && (
+          <div className="p-4 rounded-lg bg-[#f0fdf4] border border-[#bbf7d0] text-[#15803d]" role="status">
+            <p className="text-body-sm font-semibold">Import thành công!</p>
+            <p className="text-label-sm mt-1">Đã thêm {importResult.inserted ?? validRows.length} học sinh.
+              {Array.isArray(importResult.skipped) && importResult.skipped.length > 0 &&
+                <> Bỏ qua {importResult.skipped.length} dòng trùng/lỗi.</>}
+            </p>
+          </div>
+        )}
+        <div className="flex justify-end gap-2 pt-2 border-t border-[#e2e8f0]">
+          <button type="button" onClick={onClose} disabled={importing}
+            className="px-4 py-2 rounded-lg text-body-sm font-medium text-[#475569] bg-[#f1f5f9] hover:bg-[#e2e8f0] transition-colors disabled:opacity-60">Đóng</button>
+          <button type="button" onClick={handleImport} disabled={importing || validRows.length === 0}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-body-sm font-semibold text-white bg-[#2563eb] hover:bg-[#1d4ed8] transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+            {importing
+              ? <><span className="animate-spin inline-block w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full" aria-hidden="true" />Đang import...</>
+              : <><span className="material-symbols-outlined text-[16px]" aria-hidden="true">upload</span>Import {validRows.length > 0 ? `${validRows.length} học sinh` : ''}</>}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function StudentListPage() {
+  // ── View & Filter state ───────────────────────────────────────────────────
   const [viewMode,       setViewMode]       = useState('card');
-  const [searchTerm,     setSearchTerm]     = useState('');
-  const [selectedClass,  setSelectedClass]  = useState('all');
-  const [selectedStatus, setSelectedStatus] = useState('all');
+  const [searchInput,    setSearchInput]    = useState('');   // giá trị ô input (tức thời)
+  const [searchDebounced, setSearchDebounced] = useState(''); // giá trị sau debounce → dùng để fetch
+  const [selectedClass,  setSelectedClass]  = useState('');
+  const [selectedStatus, setSelectedStatus] = useState('');
 
-  // Data from API
+  // ── Pagination state ──────────────────────────────────────────────────────
+  const [page,       setPage]       = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total,      setTotal]      = useState(0);
+  const limit = DEFAULT_LIMIT;
+
+  // ── Data state ────────────────────────────────────────────────────────────
   const [students,  setStudents]  = useState([]);
   const [classes,   setClasses]   = useState([]);
   const [loading,   setLoading]   = useState(true);
   const [error,     setError]     = useState(null);
-  // restrictedClassName: không null khi role GVCN → khoá dropdown lớp
   const [restrictedClassName, setRestrictedClassName] = useState(null);
 
-  // ── Fetch on mount ────────────────────────────────────────────────────────
+  // ── Modal state ───────────────────────────────────────────────────────────
+  const [formModal,    setFormModal]    = useState({ open: false, mode: 'create', student: null });
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [importOpen,   setImportOpen]   = useState(false);
+  const [toast,        setToast]        = useState(null);
+
+  // ── Debounce search ───────────────────────────────────────────────────────
+  /**
+   * Delay cập nhật searchDebounced 400ms sau khi người dùng ngừng gõ.
+   * Tránh gọi API sau mỗi ký tự → giảm tải server.
+   */
   useEffect(() => {
-    let cancelled = false;
+    const timer = setTimeout(() => {
+      setSearchDebounced(searchInput);
+      setPage(1); // Reset về trang 1 khi tìm kiếm mới
+    }, DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
-    async function load() {
-      setLoading(true);
-      setError(null);
-      try {
-        const data = await fetchStudentListData();
-        if (!cancelled) {
-          setStudents(data.students);
-          setClasses(data.classes);
-          // Nếu backend trả về học sinh của duy nhất 1 lớp (GVCN role),
-          // khóa dropdown và pre-select lớp đó
-          if (data.restrictedClassName) {
-            setSelectedClass(data.restrictedClassName);
-            setRestrictedClassName(data.restrictedClassName);
-          }
-        }
-      } catch (err) {
-        if (!cancelled) setError(err.message || 'Không thể tải danh sách học sinh.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
+  // ── Reset page khi bộ lọc thay đổi ───────────────────────────────────────
+  useEffect(() => { setPage(1); }, [selectedClass, selectedStatus]);
 
-    load();
-    return () => { cancelled = true; };
+  // ── Load danh sách lớp một lần khi mount ─────────────────────────────────
+  useEffect(() => {
+    fetchClasses()
+      .then(raw => {
+        if (!raw) return;
+        const list = Array.isArray(raw) ? raw : [];
+        setClasses(list.map(c => ({
+          id:   c.class_name || c.className || String(c.id),
+          name: c.class_name || c.className || String(c.id),
+        })));
+      })
+      .catch(() => {});
   }, []);
 
-  // ── Filtered list ─────────────────────────────────────────────────────────
-  const filtered = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    return students.filter((s) => {
-      if (q && !s.name.toLowerCase().includes(q) && !s.id.toLowerCase().includes(q)) return false;
-      if (selectedClass  !== 'all' && s.className !== selectedClass)  return false;
-      if (selectedStatus !== 'all' && s.status    !== selectedStatus) return false;
-      return true;
-    });
-  }, [students, searchTerm, selectedClass, selectedStatus]);
-
-  const totalLabel = loading
-    ? 'Đang tải...'
-    : filtered.length === students.length
-      ? `${students.length} học sinh`
-      : `${filtered.length} / ${students.length} học sinh`;
-
-  function retry() {
-    setError(null);
+  // ── Fetch học sinh khi page / filter / search thay đổi ───────────────────
+  /**
+   * Hàm fetch chính: gọi API phân trang server-side.
+   * Phụ thuộc: page, searchDebounced, selectedClass, selectedStatus.
+   */
+  const fetchPage = useCallback(async () => {
     setLoading(true);
-    fetchStudentListData()
-      .then((d) => { setStudents(d.students); setClasses(d.classes); })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+    setError(null);
+    try {
+      const result = await fetchStudentsPaginated({
+        page,
+        limit,
+        search:    searchDebounced,
+        className: selectedClass,
+        status:    selectedStatus,
+      });
+
+      // Chuẩn hóa shape từ server (snake_case → camelCase)
+      const normalized = result.data.map(s => ({
+        id:          s.student_code || s.studentCode || String(s.id),
+        name:        s.full_name    || s.fullName    || '',
+        className:   s.class_name   || s.className   || '',
+        gender:      s.gender       || '',
+        dob:         s.dob          || '',
+        parentName:  s.parent_name  || s.parentName  || '',
+        parentPhone: s.parent_phone || s.parentPhone || '',
+        gpa:         s.gpa          != null ? parseFloat(s.gpa) : null,
+        academicRank: s.academic_rank || s.academicRank || '',
+        conductRank:  s.conduct_rank  || s.conductRank  || '',
+        avatar:       s.avatar        || null,
+        status:       (s.status || 'ACTIVE').toLowerCase() === 'active' ? 'active' : 'inactive',
+      }));
+
+      setStudents(normalized);
+      setTotal(result.total);
+      setTotalPages(result.totalPages);
+
+      // Detect GVCN role: CHỈ set restrictedClassName một lần khi mount
+      // (khi chưa có filter nào và tất cả kết quả cùng 1 lớp).
+      // KHÔNG set khi đang search/filter vì kết quả lọc ra 1 lớp là bình thường.
+      if (!restrictedClassName && !searchDebounced && !selectedClass && !selectedStatus) {
+        const classNamesInResult = [...new Set(normalized.map(s => s.className).filter(Boolean))];
+        if (classNamesInResult.length === 1 && result.total <= 45) {
+          // Chỉ lock nếu tổng số học sinh ≤ 45 (1 lớp) — tránh nhầm khi DB ít data
+          setRestrictedClassName(classNamesInResult[0]);
+          setSelectedClass(classNamesInResult[0]);
+        }
+      }
+    } catch (err) {
+      setError(err.message || 'Không thể tải danh sách học sinh.');
+    } finally {
+      setLoading(false);
+    }
+  }, [page, limit, searchDebounced, selectedClass, selectedStatus]);
+
+  useEffect(() => { fetchPage(); }, [fetchPage]);
+
+  // ── Toast helper ──────────────────────────────────────────────────────────
+  function showToast(message, type = 'success') {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
   }
 
+  // ── CRUD handlers ─────────────────────────────────────────────────────────
+  async function handleFormSubmit(payload) {
+    if (formModal.mode === 'edit') {
+      await updateStudent(formModal.student.id, payload);
+      showToast(`Đã cập nhật học sinh ${payload.fullName}`);
+    } else {
+      await createStudent(payload);
+      showToast(`Đã thêm học sinh ${payload.fullName}`);
+    }
+    await fetchPage(); // Reload trang hiện tại
+  }
+
+  async function handleDeleteConfirm() {
+    await deleteStudent(deleteTarget.id);
+    const name = deleteTarget.name;
+    setDeleteTarget(null);
+    // Nếu xóa học sinh cuối trang → lùi về trang trước
+    if (students.length === 1 && page > 1) setPage(p => p - 1);
+    else await fetchPage();
+    showToast(`Đã xóa học sinh ${name}`);
+  }
+
+  function handleExportExcel() {
+    exportStudentsToExcel(students, { className: selectedClass });
+  }
+
+  // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <div className="space-y-5">
 
@@ -210,38 +724,56 @@ export default function StudentListPage() {
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-headline-md font-semibold text-[#0f172a]">Danh sách học sinh</h1>
-          <p className="text-body-sm text-[#64748b] mt-0.5">
-            Quản lý hồ sơ và thông tin học sinh toàn trường
-          </p>
+          <p className="text-body-sm text-[#64748b] mt-0.5">Quản lý hồ sơ và thông tin học sinh toàn trường</p>
         </div>
-
-        {/* View mode toggle */}
-        <div className="flex items-center bg-[#f1f5f9] rounded-lg p-0.5 gap-0.5" role="group" aria-label="Chế độ xem">
-          <button type="button" onClick={() => setViewMode('card')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-label-sm font-medium transition-colors ${
-              viewMode === 'card' ? 'bg-white text-[#0f172a] shadow-sm' : 'text-[#64748b] hover:text-[#334155]'
-            }`}
-            aria-pressed={viewMode === 'card'}>
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">view_list</span>
-            Danh sách
+        <div className="flex items-center gap-2 flex-wrap">
+          <button type="button"
+            onClick={() => setFormModal({ open: true, mode: 'create', student: null })}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-label-sm font-semibold text-white bg-[#2563eb] hover:bg-[#1d4ed8] transition-colors shadow-sm">
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>Thêm học sinh
           </button>
-          <button type="button" onClick={() => setViewMode('photo')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-label-sm font-medium transition-colors ${
-              viewMode === 'photo' ? 'bg-white text-[#0f172a] shadow-sm' : 'text-[#64748b] hover:text-[#334155]'
-            }`}
-            aria-pressed={viewMode === 'photo'}>
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">grid_view</span>
-            Ảnh thẻ
+          <button type="button" onClick={() => setImportOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-label-sm font-semibold text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] hover:bg-[#dcfce7] transition-colors">
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">upload</span>Import Excel
           </button>
+          <button type="button" onClick={handleExportExcel} disabled={loading || students.length === 0}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-label-sm font-semibold text-[#0369a1] bg-[#f0f9ff] border border-[#bae6fd] hover:bg-[#e0f2fe] transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>Xuất Excel
+          </button>
+          {/* View mode toggle */}
+          <div className="flex items-center bg-[#f1f5f9] rounded-lg p-0.5 gap-0.5" role="group" aria-label="Chế độ xem">
+            <button type="button" onClick={() => setViewMode('card')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-label-sm font-medium transition-colors ${viewMode === 'card' ? 'bg-white text-[#0f172a] shadow-sm' : 'text-[#64748b] hover:text-[#334155]'}`}
+              aria-pressed={viewMode === 'card'}>
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">view_list</span>Danh sách
+            </button>
+            <button type="button" onClick={() => setViewMode('photo')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-label-sm font-medium transition-colors ${viewMode === 'photo' ? 'bg-white text-[#0f172a] shadow-sm' : 'text-[#64748b] hover:text-[#334155]'}`}
+              aria-pressed={viewMode === 'photo'}>
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">grid_view</span>Ảnh thẻ
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* ── Error Banner ── */}
+      {/* ── Toast ── */}
+      {toast && (
+        <div className={`flex items-center gap-2 p-3 rounded-lg border text-body-sm ${
+          toast.type === 'error' ? 'bg-[#fef2f2] border-[#fecaca] text-[#b91c1c]' : 'bg-[#f0fdf4] border-[#bbf7d0] text-[#15803d]'
+        }`} role="status">
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+            {toast.type === 'error' ? 'error' : 'check_circle'}
+          </span>
+          {toast.message}
+        </div>
+      )}
+
+      {/* ── Error banner ── */}
       {error && (
         <div className="flex items-center gap-3 p-4 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c]" role="alert">
           <span className="material-symbols-outlined text-[20px]">error</span>
           <p className="text-body-sm font-medium flex-1">{error}</p>
-          <button className="text-label-sm underline hover:no-underline" onClick={retry}>Thử lại</button>
+          <button className="text-label-sm underline hover:no-underline" onClick={fetchPage}>Thử lại</button>
         </div>
       )}
 
@@ -249,21 +781,16 @@ export default function StudentListPage() {
       <div className="bg-white rounded-lg border border-[#e2e8f0] shadow-elevation-1 px-4 py-3">
         <div className="flex flex-wrap items-center gap-3">
 
-          {/* Search */}
+          {/* Search — debounce 400ms, không reload tức thì */}
           <div className="relative flex-1 min-w-[200px] max-w-sm">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-[18px] text-[#94a3b8]" aria-hidden="true">
-              search
-            </span>
-            <input
-              type="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-[18px] text-[#94a3b8]" aria-hidden="true">search</span>
+            <input type="search" value={searchInput}
+              onChange={e => setSearchInput(e.target.value)}
               placeholder="Tìm tên hoặc mã học sinh..."
               className="w-full pl-9 pr-8 py-2 text-body-sm text-[#0f172a] placeholder-[#94a3b8] border border-[#e2e8f0] rounded-lg bg-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] transition"
-              aria-label="Tìm kiếm học sinh"
-            />
-            {searchTerm && (
-              <button type="button" onClick={() => setSearchTerm('')}
+              aria-label="Tìm kiếm học sinh" />
+            {searchInput && (
+              <button type="button" onClick={() => setSearchInput('')}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-[#94a3b8] hover:text-[#475569] transition-colors"
                 aria-label="Xóa tìm kiếm">
                 <span className="material-symbols-outlined text-[18px]">close</span>
@@ -273,23 +800,16 @@ export default function StudentListPage() {
 
           {/* Class dropdown */}
           <div className="relative">
-            <select
-              value={selectedClass}
-              onChange={(e) => setSelectedClass(e.target.value)}
+            <select value={selectedClass}
+              onChange={e => { setSelectedClass(e.target.value); setPage(1); }}
               disabled={loading || !!restrictedClassName}
               className="appearance-none pl-3 pr-8 py-2 text-body-sm text-[#334155] border border-[#e2e8f0] rounded-lg bg-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              aria-label="Lọc theo lớp"
-            >
-              <option value="all">Tất cả lớp</option>
-              {classes.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
+              aria-label="Lọc theo lớp">
+              <option value="">Tất cả lớp</option>
+              {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
-            <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 material-symbols-outlined text-[16px] text-[#94a3b8]" aria-hidden="true">
-              expand_more
-            </span>
+            <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 material-symbols-outlined text-[16px] text-[#94a3b8]" aria-hidden="true">expand_more</span>
           </div>
-          {/* Nhãn khóa lớp khi GVCN */}
           {restrictedClassName && (
             <span className="inline-flex items-center gap-1 text-label-sm text-[#7c3aed] bg-[#f5f3ff] border border-[#ddd6fe] px-2.5 py-1 rounded-lg">
               <span className="material-symbols-outlined text-[14px]">lock</span>
@@ -299,66 +819,84 @@ export default function StudentListPage() {
 
           {/* Status chips */}
           <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Lọc theo trạng thái">
-            {STATUS_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setSelectedStatus(opt.value)}
+            {STATUS_OPTIONS.map(opt => (
+              <button key={opt.value} type="button"
+                onClick={() => { setSelectedStatus(opt.value); setPage(1); }}
                 className={`px-3 py-1 rounded-full text-label-sm font-medium border transition-colors ${
                   selectedStatus === opt.value
                     ? 'bg-[#2563eb] text-white border-[#2563eb]'
                     : 'bg-white text-[#475569] border-[#e2e8f0] hover:border-[#cbd5e1] hover:text-[#0f172a]'
                 }`}
-                aria-pressed={selectedStatus === opt.value}
-              >
-                {opt.label}
+                aria-pressed={selectedStatus === opt.value}>{opt.label}
               </button>
             ))}
           </div>
 
           {/* Result count */}
-          <span className="ml-auto text-label-sm text-[#94a3b8] whitespace-nowrap">{totalLabel}</span>
+          <span className="ml-auto text-label-sm text-[#94a3b8] whitespace-nowrap">
+            {loading ? 'Đang tải...' : `${total} học sinh`}
+          </span>
         </div>
       </div>
 
       {/* ── Content area ── */}
       {loading ? (
-        /* Skeleton grid */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {[...Array(8)].map((_, i) => <SkeletonCard key={i} />)}
         </div>
-      ) : filtered.length === 0 ? (
-        /* Empty state */
+      ) : students.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-[#94a3b8]">
           <span className="material-symbols-outlined text-[48px] mb-3" aria-hidden="true">person_search</span>
           <p className="text-body-md font-medium text-[#475569]">Không tìm thấy học sinh nào</p>
           <p className="text-body-sm mt-1">Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm</p>
-          <button
-            type="button"
-            onClick={() => { setSearchTerm(''); setSelectedClass('all'); setSelectedStatus('all'); }}
-            className="mt-4 inline-flex items-center gap-1.5 text-label-sm font-medium text-[#2563eb] hover:text-[#1d4ed8] transition-colors"
-          >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
-            Xóa bộ lọc
+          <button type="button"
+            onClick={() => { setSearchInput(''); setSelectedClass(''); setSelectedStatus(''); setPage(1); }}
+            className="mt-4 inline-flex items-center gap-1.5 text-label-sm font-medium text-[#2563eb] hover:text-[#1d4ed8] transition-colors">            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>Xóa bộ lọc
           </button>
         </div>
       ) : viewMode === 'card' ? (
-        /* Card View */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filtered.map((student, idx) => (
-            <StudentCard key={student.id} student={student} idx={idx} />
+          {students.map((student, idx) => (
+            <StudentCard key={student.id} student={student} idx={idx}
+              onEdit={s => setFormModal({ open: true, mode: 'edit', student: s })}
+              onDelete={s => setDeleteTarget(s)} />
           ))}
         </div>
       ) : (
-        /* Photo Frame View */
         <div className="bg-white rounded-lg border border-[#e2e8f0] shadow-elevation-1 p-4">
           <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3 justify-items-center">
-            {filtered.map((student, idx) => (
-              <PhotoFrameCard key={student.id} student={student} idx={idx} />
+            {students.map((student, idx) => (
+              <PhotoFrameCard key={student.id} student={student} idx={idx}
+                onEdit={s => setFormModal({ open: true, mode: 'edit', student: s })}
+                onDelete={s => setDeleteTarget(s)} />
             ))}
           </div>
         </div>
       )}
+
+      {/* ── Pagination ── */}
+      {!loading && students.length > 0 && (
+        <div className="bg-white rounded-lg border border-[#e2e8f0] shadow-elevation-1 px-4 py-3">
+          <Pagination page={page} totalPages={totalPages} total={total} limit={limit}
+            onPageChange={newPage => setPage(newPage)} />
+        </div>
+      )}
+
+      {/* ── Modals ── */}
+      <StudentFormModal
+        isOpen={formModal.open} mode={formModal.mode} student={formModal.student} classes={classes}
+        onClose={() => setFormModal({ open: false, mode: 'create', student: null })}
+        onSubmit={handleFormSubmit} />
+
+      <DeleteConfirmModal
+        isOpen={!!deleteTarget} student={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteConfirm} />
+
+      <ImportModal
+        isOpen={importOpen} classes={classes}
+        onClose={() => setImportOpen(false)}
+        onImported={async () => { await fetchPage(); showToast('Import học sinh thành công'); }} />
     </div>
   );
 }

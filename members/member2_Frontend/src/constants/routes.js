@@ -24,6 +24,8 @@ export const ROUTES = {
   STUDENT_EXAMS: '/student/exams',
   NOTIFICATIONS: '/notifications',
   BGH_TUITION: '/bgh/tuition',
+  BGH_AUDIT_LOGS: '/bgh/audit-logs',
+  PROFILE: '/profile',
 };
 
 export const ROLE_DASHBOARD = {

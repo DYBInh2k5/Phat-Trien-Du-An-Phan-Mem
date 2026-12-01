@@ -206,3 +206,16 @@ Thêm endpoint mới: schema (zod) -> repository -> service -> controller -> rou
 - Bảng quy đổi hệ 4.0 – `domain/gpa.js`.
 - Giá trị trạng thái điểm danh (`ABSENT`, `EXCUSED`, `LATE`...) – `domain/conduct.js` – **đối chiếu với module Điểm danh của member khác**.
 - Quick Role Switcher: `DEMO_MODE=true` cho phép ai đăng nhập rồi đổi sang bất kỳ role nào – **chỉ dùng demo**, production bị chặn khởi động
+
+
+---
+
+## Cập Nhật Bảo Mật & Kiểm Soát Quyền Hạn (28/11/2026)
+
+- **Kiểm soát RBAC cho các API mới**:
+  - Áp dụng `requireBGH` cho `DELETE /api/students/:id`, `POST /api/students/import`, `POST /api/notifications/broadcast`.
+  - Bảo vệ route `/bgh/audit-logs` bằng `ProtectedRoute roles={[ROLES.BGH]}` và API `GET /api/audit-logs` chỉ cho BGH.
+- **Chống giả mạo danh tính điểm danh (`UAT-06`)**:
+  - `AttendanceController` lấy `recordedBy = req.user.username` trực tiếp từ JWT đã xác thực (tuyệt đối không tin dữ liệu `recordedBy` từ request body).
+- **Bảo vệ cập nhật Hồ sơ cá nhân (`PUT /api/auth/profile`)**:
+  - Validate định dạng email, họ tên, số điện thoại trước khi cập nhật `UserRepository.updateProfile()` và đồng bộ an toàn vào `AuthContext.updateUser()`.
