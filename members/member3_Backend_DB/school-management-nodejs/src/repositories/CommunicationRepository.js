@@ -1,3 +1,15 @@
+/**
+ * ==============================================================================
+ * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+ * ==============================================================================
+ * Tệp: members/member3_Backend_DB/school-management-nodejs/src/repositories/CommunicationRepository.js
+ * Vai trò: Kho Dữ Liệu Sổ Liên Lạc & Trao Đổi (Communication Data Access Repository)
+ * Kiến trúc: Clean Architecture - Tầng Giao Tiếp Dữ Liệu (Interface Adapters / Data Access)
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Chuyển sang Instance Class)
+ * ==============================================================================
+ */
+
 import { querySafe as query } from '../config/db.js';
 
 /**
@@ -12,7 +24,7 @@ export class CommunicationRepository {
    * Lấy toàn bộ thông báo, lọc theo lớp nếu cần.
    * @param {string|null} className - lọc theo lớp nhận (optional)
    */
-  static async findAllNotifications(className = null) {
+  async findAllNotifications(className = null) {
     let res;
     if (className) {
       res = await query(
@@ -34,7 +46,7 @@ export class CommunicationRepository {
    * Tạo thông báo mới.
    * @param {{ title, content, type, senderId, recipients, status }} notif
    */
-  static async createNotification(notif) {
+  async createNotification(notif) {
     const res = await query(
       `INSERT INTO notifications (title, content, type, sender_id, recipients, status)
        VALUES ($1, $2, $3, $4, $5, $6)
@@ -59,7 +71,7 @@ export class CommunicationRepository {
    * @param {string} studentId - student_code
    * @param {string} [conversationType='GVCN'] - 'GVCN' | 'BGH'
    */
-  static async findMessagesByStudent(studentId, conversationType = 'GVCN') {
+  async findMessagesByStudent(studentId, conversationType = 'GVCN') {
     const res = await query(
       `SELECT * FROM parent_messages
        WHERE student_id = $1 
@@ -75,7 +87,7 @@ export class CommunicationRepository {
    * Lưu một tin nhắn mới vào thread.
    * @param {{ studentId, className, fromRole, message, conversationType, senderId }} msg
    */
-  static async createMessage(msg) {
+  async createMessage(msg) {
     const res = await query(
       `INSERT INTO parent_messages (student_id, class_name, from_role, message, conversation_type, sender_id)
        VALUES ($1, $2, $3, $4, $5, $6)
@@ -96,7 +108,7 @@ export class CommunicationRepository {
   /**
    * Đánh dấu đã đọc các tin nhắn từ đối phương gửi tới.
    */
-  static async markAsRead(studentId, conversationType = 'GVCN', readerRole = 'gv') {
+  async markAsRead(studentId, conversationType = 'GVCN', readerRole = 'gv') {
     const fromRoleExclude = readerRole === 'PH' ? 'ph' : (readerRole === 'BGH' ? 'bgh' : 'gv');
     const res = await query(
       `UPDATE parent_messages
@@ -114,7 +126,7 @@ export class CommunicationRepository {
   /**
    * Đếm số tin nhắn chưa đọc của từng học sinh trong lớp (dành cho GVCN / BGH).
    */
-  static async getUnreadCountsByClass(className, conversationType = 'GVCN') {
+  async getUnreadCountsByClass(className, conversationType = 'GVCN') {
     const res = await query(
       `SELECT student_id, COUNT(*)::int AS unread_count
        FROM parent_messages
@@ -136,7 +148,7 @@ export class CommunicationRepository {
   /**
    * Đếm số tin nhắn chưa đọc gửi đến cho Phụ huynh (từ BGH hoặc GVCN).
    */
-  static async getUnreadCountsForParent(studentCodes) {
+  async getUnreadCountsForParent(studentCodes) {
     if (!studentCodes || studentCodes.length === 0) return { bgh: 0, gvcn: {} };
     const res = await query(
       `SELECT student_id, conversation_type, COUNT(*)::int AS unread_count

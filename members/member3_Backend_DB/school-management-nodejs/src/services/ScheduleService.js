@@ -1,33 +1,52 @@
-import { ScheduleRepository } from '../repositories/ScheduleRepository.js';
-import { ClassRepository } from '../repositories/ClassRepository.js';
-import { SubjectRepository } from '../repositories/SubjectRepository.js';
+/**
+ * ==============================================================================
+ * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+ * ==============================================================================
+ * Tệp: members/member3_Backend_DB/school-management-nodejs/src/services/ScheduleService.js
+ * Vai trò: Tầng Nghiệp Vụ Lập Thời Khóa Biểu & Kiểm Tra Trùng Lịch (Schedule Use Cases)
+ * Kiến trúc: Clean Architecture - Tầng Ứng Dụng (Application Business Rules)
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Áp dụng Constructor DI, gỡ import cứng 3 Repositories)
+ * Mô tả:
+ *   - Quản lý lịch học theo tuần và lịch mẫu cố định (schedule_templates).
+ *   - Phát hiện xung đột trùng giáo viên hoặc trùng phòng học tại cùng tiết dạy (CONFLICT_409).
+ * ==============================================================================
+ */
 
 /**
- * ScheduleService — Business logic cho thời khóa biểu.
- * Không chứa SQL, chỉ gọi Repository và xử lý dữ liệu.
+ * Lớp ScheduleService - Điều phối nghiệp vụ thời khóa biểu nhà trường
  */
 export class ScheduleService {
   /**
-   * Lấy dữ liệu đầy đủ để render trang ScheduleAdmin:
-   *   - slots của lớp được chọn trong tuần
-   *   - toàn bộ slots trong tuần (để detect conflict)
-   *   - danh sách lớp, môn học, tên giáo viên
-   *
-   * @param {string} classId
-   * @param {string} weekStart - YYYY-MM-DD
-   * @returns {{ slots, allWeekSlots, classes, subjects, teacherNames }}
+   * Khởi tạo ScheduleService với các Repository tiêm qua Constructor DI
+   * @param {Object} deps - Các phụ thuộc nghiệp vụ
+   * @param {Object} deps.scheduleRepo - Kho dữ liệu thời khóa biểu
+   * @param {Object} deps.classRepo - Kho dữ liệu lớp học
+   * @param {Object} deps.subjectRepo - Kho dữ liệu môn học
    */
-  static async getSchedulePageData(classId, weekStart) {
+  constructor({ scheduleRepo, classRepo, subjectRepo }) {
+    this.scheduleRepo = scheduleRepo;
+    this.classRepo = classRepo;
+    this.subjectRepo = subjectRepo;
+  }
+
+  /**
+   * Lấy toàn bộ dữ liệu để hiển thị trang quản trị thời khóa biểu ScheduleAdmin
+   * @async
+   * @param {string} classId - Tên lớp học (ví dụ: '10A1')
+   * @param {string} weekStart - Ngày bắt đầu tuần YYYY-MM-DD
+   * @returns {Promise<Object>}
+   */
+  async getSchedulePageData(classId, weekStart) {
     const [rawSlots, rawAllWeek, rawClasses, rawSubjects, teacherNames] =
       await Promise.all([
-        ScheduleRepository.findByClassAndWeek(classId, weekStart),
-        ScheduleRepository.findByWeek(weekStart),
-        ClassRepository.findAll(),
-        SubjectRepository.findAll(),
-        ScheduleRepository.findTeacherNames(),
+        this.scheduleRepo.findByClassAndWeek(classId, weekStart),
+        this.scheduleRepo.findByWeek(weekStart),
+        this.classRepo.findAll(),
+        this.subjectRepo.findAll(),
+        this.scheduleRepo.findTeacherNames(),
       ]);
 
-    // Normalize DB row → frontend DTO
     const toDto = (row) => ({
       id:          row.id,
       classId:     row.class_id,
@@ -60,16 +79,14 @@ export class ScheduleService {
   }
 
   /**
-   * Lưu (upsert) một slot. Kiểm tra xung đột giáo viên / phòng học trước khi lưu.
-   * Ném lỗi với code 'CONFLICT_409' nếu phát hiện trùng, trả chi tiết lớp bị xung đột.
-   * Đồng thời sync vào schedule_templates (lịch cố định hàng tuần).
-   *
-   * @param {object} slot
-   * @throws {{ message, code:'CONFLICT_409', conflicts: Array }} khi xung đột
+   * Lưu một tiết học kèm kiểm tra xung đột giáo viên/phòng học và đồng bộ vào lịch cố định
+   * @async
+   * @param {Object} slot - Thông tin tiết học
+   * @returns {Promise<Object>}
+   * @throws {Error} Kèm mã 'CONFLICT_409' nếu trùng lịch giáo viên hoặc phòng học
    */
-  static async saveSlot(slot) {
-    // ── Kiểm tra xung đột giáo viên / phòng học ─────────────────────────────
-    const conflicts = await ScheduleRepository.findConflicts({
+  async saveSlot(slot) {
+    const conflicts = await this.scheduleRepo.findConflicts({
       weekStart:      slot.weekStart,
       dayOfWeek:      slot.dayOfWeek,
       period:         slot.period,
@@ -79,13 +96,14 @@ export class ScheduleService {
     });
 
     if (conflicts.length > 0) {
-      // Xây thông báo chi tiết: liệt kê từng lớp bị trùng và lý do
-      const details = conflicts.map(c => {
+      const details = conflicts.map((c) => {
         const reasons = [];
-        if (slot.teacherName && c.teacher_name === slot.teacherName)
+        if (slot.teacherName && c.teacher_name === slot.teacherName) {
           reasons.push(`giáo viên "${c.teacher_name}" đang dạy lớp ${c.class_id}`);
-        if (slot.room && slot.room.trim() && c.room === slot.room.trim())
+        }
+        if (slot.room && slot.room.trim() && c.room === slot.room.trim()) {
           reasons.push(`phòng học "${c.room}" đang được lớp ${c.class_id} sử dụng`);
+        }
         return reasons.join(' và ');
       });
 
@@ -98,12 +116,10 @@ export class ScheduleService {
       throw err;
     }
 
-    // ── Lưu slot sau khi đã qua kiểm tra ─────────────────────────────────────
-    const saved = await ScheduleRepository.upsert(slot);
+    const saved = await this.scheduleRepo.upsert(slot);
     if (!saved) throw new Error('Không thể lưu tiết học. Vui lòng kiểm tra kết nối DB.');
 
-    // Sync vào schedule_templates (lịch cố định hàng tuần)
-    await ScheduleRepository.upsertTemplate({
+    await this.scheduleRepo.upsertTemplate({
       classId:     slot.classId,
       dayOfWeek:   slot.dayOfWeek,
       period:      slot.period,
@@ -126,11 +142,13 @@ export class ScheduleService {
   }
 
   /**
-   * Lấy lịch cố định hàng tuần (schedule_templates) của một lớp.
-   * @param {string} classId
+   * Lấy thời khóa biểu mẫu cố định hàng tuần theo tên lớp
+   * @async
+   * @param {string} classId - Tên lớp
+   * @returns {Promise<Array<Object>>}
    */
-  static async getTemplatesByClass(classId) {
-    const rows = await ScheduleRepository.findTemplatesByClass(classId);
+  async getTemplatesByClass(classId) {
+    const rows = await this.scheduleRepo.findTemplatesByClass(classId);
     return rows.map((row) => ({
       id:          row.id,
       classId:     row.class_id,
@@ -143,14 +161,18 @@ export class ScheduleService {
   }
 
   /**
-   * Xóa một slot.
-   * Đồng thời xóa khỏi schedule_templates để TimetablePage đồng bộ.
+   * Xóa một tiết học khỏi tuần cụ thể và đồng bộ xóa khỏi lịch mẫu cố định
+   * @async
+   * @param {string} classId - Tên lớp
+   * @param {string} weekStart - Ngày đầu tuần
+   * @param {number} dayOfWeek - Thứ trong tuần
+   * @param {number} period - Tiết học
+   * @returns {Promise<void>}
    */
-  static async deleteSlot(classId, weekStart, dayOfWeek, period) {
-    const count = await ScheduleRepository.deleteSlot(classId, weekStart, dayOfWeek, period);
+  async deleteSlot(classId, weekStart, dayOfWeek, period) {
+    const count = await this.scheduleRepo.deleteSlot(classId, weekStart, dayOfWeek, period);
     if (count === 0) throw new Error('Không tìm thấy tiết học để xóa.');
 
-    // Xóa khỏi schedule_templates để đồng bộ với TimetablePage
-    await ScheduleRepository.deleteTemplateSlot(classId, dayOfWeek, period);
+    await this.scheduleRepo.deleteTemplateSlot(classId, dayOfWeek, period);
   }
 }

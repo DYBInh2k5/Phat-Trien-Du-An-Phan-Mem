@@ -9,6 +9,7 @@
  * Jira: KAN-166 (PBI-49) - API lịch thi thật thay mảng EXAMS hardcode
  * Tác giả: Nguyễn Minh Quốc Bảo
  * Ngày tạo: 29/11/2026
+ * Cập nhật: 03/12/2026 - PBI-75, nhóm Backend, chuyển tra cứu sang tầng ứng dụng.
  * Mô tả:
  *   - Cung cấp 5 điểm cuối RESTful: GET /api/exams, GET /api/exams/:id,
  *     POST /api/exams, PUT /api/exams/:id, DELETE /api/exams/:id.
@@ -21,69 +22,23 @@
  * ==============================================================================
  */
 
-import { ExamService } from '../services/ExamService.js';
-import { StudentRepository } from '../repositories/StudentRepository.js';
-import { ParentStudentRepository } from '../repositories/ParentStudentRepository.js';
-import { querySafe } from '../config/db.js';
 
 /** Sentinel của middleware resolveGvcnClass khi GVCN chưa được phân công lớp. */
 const SENTINEL_NO_CLASS = '__NO_CLASS__';
-
-/**
- * Chuẩn hóa một giá trị về chuỗi student_code dạng chuẩn (VD: 'hs001' → 'HS001').
- * @param {string|null|undefined} value - Giá trị thô
- * @returns {string|null} Mã học sinh đã chuẩn hóa hoặc null
- */
-function normalizeStudentCode(value) {
-  if (value === null || value === undefined) return null;
-  const code = String(value).trim().toUpperCase();
-  return code || null;
-}
 
 /**
  * Lớp ExamController - Xử lý các yêu cầu HTTP liên quan đến lịch thi (KAN-166)
  */
 export class ExamController {
   /**
-   * Resolve mã học sinh thật của người dùng đang đăng nhập (role = 'HS').
-   *
-   * JWT chỉ chứa id/username/role, KHÔNG chứa student_code, nên phải tra cứu
-   * theo thứ tự tin cậy giảm dần:
-   *   1. `users.full_name` (dữ liệu máy chủ) → `students.full_name` (khớp tên).
-   *   2. `req.user.username` ↔ `students.student_code` (VD: 'hs001' → 'HS001').
-   *
-   * TUYỆT ĐỐI không dùng bất kỳ tham số nào từ query string của client.
-   *
-   * @async
-   * @param {import('express').Request} req - Yêu cầu HTTP đã qua authenticateToken
-   * @returns {Promise<Object|null>} Bản ghi học sinh trong bảng students hoặc null
+   * Nhận dịch vụ nghiệp vụ do server.js khởi tạo.
+   * @param {object} deps Các dịch vụ của phân hệ.
+   * @param {object} deps.studentService Dịch vụ tra cứu phạm vi học sinh.
+   * @param {object} deps.examService Dịch vụ nghiệp vụ của phân hệ.
    */
-  static async resolveCurrentStudent(req) {
-    const userId = req.user?.id;
-    const username = req.user?.username;
-
-    // ── Bước 1: tra họ tên từ bảng users (dữ liệu máy chủ, không tin client) ──
-    if (userId) {
-      const userRes = await querySafe('SELECT full_name FROM users WHERE id = $1 LIMIT 1', [userId]);
-      const fullName = userRes?.rows?.[0]?.full_name ?? null;
-      if (fullName) {
-        const byNameRes = await querySafe(
-          'SELECT * FROM students WHERE LOWER(full_name) = LOWER($1) LIMIT 1',
-          [fullName]
-        );
-        const byName = byNameRes?.rows?.[0] ?? null;
-        if (byName) return byName;
-      }
-    }
-
-    // ── Bước 2: username trùng student_code (chuẩn hóa hoa/thường) ──
-    const codeFromUsername = normalizeStudentCode(username);
-    if (codeFromUsername) {
-      const student = await StudentRepository.findByStudentCode(codeFromUsername);
-      if (student) return student;
-    }
-
-    return null;
+  constructor({ studentService, examService }) {
+    this.studentService = studentService;
+    this.examService = examService;
   }
 
   /**
@@ -96,11 +51,8 @@ export class ExamController {
    * @param {import('express').Request} req - Yêu cầu HTTP đã qua authenticateToken
    * @returns {Promise<Array<string>>} Danh sách tên lớp (rỗng nếu chưa liên kết con em)
    */
-  static async resolveParentClassNames(req) {
-    const parentUserId = req.user?.id;
-    if (!parentUserId) return [];
-
-    const children = await ParentStudentRepository.findStudentsByParentUserId(parentUserId);
+  async resolveParentClassNames(req) {
+    const children = await this.studentService.getLinkedStudents(req.user?.id);
     // Loại bỏ trùng lặp + giá trị rỗng trước khi dùng làm điều kiện lọc
     const classNames = [...new Set(
       (children || []).map((child) => child.className).filter(Boolean)
@@ -127,14 +79,14 @@ export class ExamController {
    * Response 403: HS/PH không xác định được phạm vi dữ liệu
    * Response 500: lỗi hệ thống
    */
-  static async getExams(req, res) {
+  async getExams(req, res) {
     try {
       const { semester, schoolYear } = req.query;
       const role = req.user?.role;
 
       // ── Nhánh HS: chỉ xem lịch thi của lớp mình ────────────────────────────
       if (role === 'HS') {
-        const student = await ExamController.resolveCurrentStudent(req);
+        const student = await this.studentService.resolveAuthenticatedStudent(req.user);
         if (!student) {
           // Không map được tài khoản → không thể xác định phạm vi → từ chối thay vì trả tất cả
           return res.status(403).json({
@@ -153,7 +105,7 @@ export class ExamController {
         }
 
         // Query của client bị BỎ QUA hoàn toàn — chỉ giữ semester/schoolYear (không phải dữ liệu nhạy cảm)
-        const data = await ExamService.getAll({
+        const data = await this.examService.getAll({
           className,
           semester,
           schoolYear,
@@ -163,7 +115,7 @@ export class ExamController {
 
       // ── Nhánh PH: giới hạn theo các lớp của con em ─────────────────────────
       if (role === 'PH') {
-        const classNames = await ExamController.resolveParentClassNames(req);
+        const classNames = await this.resolveParentClassNames(req);
         if (classNames.length === 0) {
           // Repo không tìm thấy liên kết phụ huynh – học sinh → trả danh sách rỗng
           // thay vì toàn bộ lịch thi để không rò rỉ dữ liệu giữa các lớp.
@@ -173,7 +125,7 @@ export class ExamController {
         // Lấy lịch thi từng lớp rồi gộp lại (số lớp của một phụ huynh rất nhỏ)
         const grouped = await Promise.all(
           classNames.map((className) =>
-            ExamService.getAll({ className, semester, schoolYear })
+            this.examService.getAll({ className, semester, schoolYear })
           )
         );
         // Gộp + khử trùng theo id (một lịch thi chỉ thuộc một lớp nên chủ yếu để an toàn)
@@ -191,10 +143,10 @@ export class ExamController {
 
       // ── Nhánh BGH / GVCN / GV: lọc bình thường ─────────────────────────────
       const { className } = req.query;
-      const data = await ExamService.getAll({ className, semester, schoolYear });
+      const data = await this.examService.getAll({ className, semester, schoolYear });
       return res.json({ success: true, count: data.length, data });
     } catch (err) {
-      return ExamController.handleError(res, err, '[ExamController.getExams]');
+      return this.handleError(res, err, '[ExamController.getExams]');
     }
   }
 
@@ -217,13 +169,13 @@ export class ExamController {
    * Response 404: không tìm thấy lịch thi
    * Response 500: lỗi hệ thống
    */
-  static async getExamById(req, res) {
+  async getExamById(req, res) {
     try {
-      const exam = await ExamService.getById(req.params.id);
+      const exam = await this.examService.getById(req.params.id);
 
       // ── Kiểm tra phạm vi dữ liệu sau khi đã có bản ghi ─────────────────────
       if (req.user?.role === 'HS') {
-        const student = await ExamController.resolveCurrentStudent(req);
+        const student = await this.studentService.resolveAuthenticatedStudent(req.user);
         const ownClass = student ? (student.class_name || student.className) : null;
         if (!ownClass || exam.class_name !== ownClass) {
           return res.status(403).json({
@@ -235,7 +187,7 @@ export class ExamController {
       }
 
       if (req.user?.role === 'PH') {
-        const classNames = await ExamController.resolveParentClassNames(req);
+        const classNames = await this.resolveParentClassNames(req);
         if (!classNames.includes(exam.class_name)) {
           return res.status(403).json({
             success: false,
@@ -247,7 +199,7 @@ export class ExamController {
 
       return res.json({ success: true, data: exam });
     } catch (err) {
-      return ExamController.handleError(res, err, '[ExamController.getExamById]');
+      return this.handleError(res, err, '[ExamController.getExamById]');
     }
   }
 
@@ -268,7 +220,7 @@ export class ExamController {
    * Response 403: GVCN tạo lịch thi ngoài lớp chủ nhiệm
    * Response 500: lỗi hệ thống
    */
-  static async createExam(req, res) {
+  async createExam(req, res) {
     try {
       const body = req.body ?? {};
 
@@ -293,14 +245,14 @@ export class ExamController {
         body.className = req.gvcnClassName;
       }
 
-      const created = await ExamService.createExam(body);
+      const created = await this.examService.createExam(body);
       return res.status(201).json({
         success: true,
         message: 'Đã tạo lịch thi thành công!',
         data: created,
       });
     } catch (err) {
-      return ExamController.handleError(res, err, '[ExamController.createExam]');
+      return this.handleError(res, err, '[ExamController.createExam]');
     }
   }
 
@@ -322,7 +274,7 @@ export class ExamController {
    * Response 404: không tìm thấy lịch thi
    * Response 500: lỗi hệ thống
    */
-  static async updateExam(req, res) {
+  async updateExam(req, res) {
     try {
       const body = { ...(req.body ?? {}) };
 
@@ -337,7 +289,7 @@ export class ExamController {
         }
 
         // Đọc bản ghi hiện tại để so sánh lớp (404 nếu không tồn tại)
-        const existing = await ExamService.getById(req.params.id);
+        const existing = await this.examService.getById(req.params.id);
         if (existing.class_name !== req.gvcnClassName) {
           return res.status(403).json({
             success: false,
@@ -358,14 +310,14 @@ export class ExamController {
         delete body.class_name;
       }
 
-      const updated = await ExamService.updateExam(req.params.id, body);
+      const updated = await this.examService.updateExam(req.params.id, body);
       return res.json({
         success: true,
         message: 'Đã cập nhật lịch thi thành công!',
         data: updated,
       });
     } catch (err) {
-      return ExamController.handleError(res, err, '[ExamController.updateExam]');
+      return this.handleError(res, err, '[ExamController.updateExam]');
     }
   }
 
@@ -383,15 +335,15 @@ export class ExamController {
    * Response 404: không tìm thấy lịch thi
    * Response 500: lỗi hệ thống
    */
-  static async deleteExam(req, res) {
+  async deleteExam(req, res) {
     try {
-      await ExamService.deleteExam(req.params.id);
+      await this.examService.deleteExam(req.params.id);
       return res.json({
         success: true,
         message: 'Đã xóa lịch thi thành công!',
       });
     } catch (err) {
-      return ExamController.handleError(res, err, '[ExamController.deleteExam]');
+      return this.handleError(res, err, '[ExamController.deleteExam]');
     }
   }
 
@@ -403,7 +355,7 @@ export class ExamController {
    * @param {string} context - Nhãn log (tên method) để truy vết
    * @returns {import('express').Response} Phản hồi JSON đã gửi
    */
-  static handleError(res, err, context = '[ExamController]') {
+  handleError(res, err, context = '[ExamController]') {
     // Lỗi có mã do ExamService ném ra → 400 / 404
     if (err?.code === 'NOT_FOUND') {
       return res.status(404).json({ success: false, message: err.message, code: err.code });

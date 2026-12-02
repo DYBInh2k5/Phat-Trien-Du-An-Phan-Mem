@@ -1,28 +1,52 @@
-import { ClosureRepository } from '../repositories/ClosureRepository.js';
-import { NotificationService } from './NotificationService.js';
+/**
+ * ==============================================================================
+ * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+ * ==============================================================================
+ * Tệp: members/member3_Backend_DB/school-management-nodejs/src/services/ClosureService.js
+ * Vai trò: Tầng Nghiệp Vụ Chốt Sổ Điểm & Yêu Cầu Mở Khóa Sổ (Closure Use Cases)
+ * Kiến trúc: Clean Architecture - Tầng Ứng Dụng (Application Business Rules)
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Áp dụng Constructor DI, gỡ import cứng ClosureRepository)
+ * Mô tả:
+ *   - Điều phối quy trình GVCN nộp/chốt sổ điểm học kỳ và xin mở khóa sổ điểm gửi tới BGH.
+ * ==============================================================================
+ */
 
 /**
- * ClosureService — Business logic cho chốt sổ điểm.
- * Không chứa SQL.
+ * Lớp ClosureService - Điều phối nghiệp vụ chốt sổ điểm lớp chủ nhiệm
  */
 export class ClosureService {
   /**
-   * GVCN nộp/chốt sổ điểm:
-   * 1. Upsert bản ghi submitted trong grade_book_closures.
-   * 2. Gửi notification cho BGH.
+   * Khởi tạo ClosureService với các phụ thuộc tiêm qua Constructor DI
+   * @param {Object} deps - Các phụ thuộc nghiệp vụ
+   * @param {Object} deps.closureRepo - Kho dữ liệu chốt sổ điểm
+   * @param {Object} deps.notificationService - Dịch vụ gửi thông báo tới Ban Giám Hiệu
    */
-  static async submitClosure({ classId, className, gvcnName, gvcnUsername, semester, schoolYear }) {
-    const closure = await ClosureRepository.upsert({ classId, className, gvcnName, semester, schoolYear });
+  constructor({ closureRepo, notificationService }) {
+    this.closureRepo = closureRepo;
+    this.notificationService = notificationService;
+  }
 
-    await NotificationService.notify({
-      title:           `GVCN ${gvcnName} đã nộp sổ điểm lớp ${className}`,
-      type:            'closure_submitted',
-      senderId:        gvcnUsername,
-      senderRole:      'GVCN',
-      recipients:      ['BGH'],
-      relatedClass:    classId,
-      relatedSemester: semester,
-    });
+  /**
+   * Giáo viên chủ nhiệm nộp chốt sổ điểm lớp học kỳ và thông báo tới Ban Giám Hiệu
+   * @async
+   * @param {{ classId: string, className: string, gvcnName: string, gvcnUsername: string, semester: string, schoolYear: string }} params
+   * @returns {Promise<Object>}
+   */
+  async submitClosure({ classId, className, gvcnName, gvcnUsername, semester, schoolYear }) {
+    const closure = await this.closureRepo.upsert({ classId, className, gvcnName, semester, schoolYear });
+
+    if (this.notificationService) {
+      await this.notificationService.notify({
+        title:           `GVCN ${gvcnName} đã nộp sổ điểm lớp ${className}`,
+        type:            'closure_submitted',
+        senderId:        gvcnUsername,
+        senderRole:      'GVCN',
+        recipients:      ['BGH'],
+        relatedClass:    classId,
+        relatedSemester: semester,
+      });
+    }
 
     return {
       id:          closure.id,
@@ -37,29 +61,36 @@ export class ClosureService {
   }
 
   /**
-   * GVCN gửi đơn xin mở khóa sổ điểm kèm lý do.
-   * Gửi notification type 'unlock_request' cho BGH.
+   * Giáo viên chủ nhiệm gửi yêu cầu xin mở khóa sổ điểm kèm lý do tới Ban Giám Hiệu
+   * @async
+   * @param {{ classId: string, className: string, gvcnName?: string, gvcnUsername: string, semester: string, schoolYear?: string, reason: string }} params
+   * @returns {Promise<{ success: boolean }>}
    */
-  static async requestUnlock({ classId, className, gvcnName, gvcnUsername, semester, schoolYear, reason }) {
-    await NotificationService.notify({
-      title:           `Xin mở khóa sổ điểm lớp ${className}`,
-      content:         reason,
-      type:            'unlock_request',
-      senderId:        gvcnUsername,
-      senderRole:      'GVCN',
-      recipients:      ['BGH'],
-      relatedClass:    classId,
-      relatedSemester: semester,
-    });
+  async requestUnlock({ classId, className, gvcnUsername, semester, reason }) {
+    if (this.notificationService) {
+      await this.notificationService.notify({
+        title:           `Xin mở khóa sổ điểm lớp ${className}`,
+        content:         reason,
+        type:            'unlock_request',
+        senderId:        gvcnUsername,
+        senderRole:      'GVCN',
+        recipients:      ['BGH'],
+        relatedClass:    classId,
+        relatedSemester: semester,
+      });
+    }
 
     return { success: true };
   }
 
   /**
-   * Lấy trạng thái chốt sổ hiện tại của một lớp.
+   * Tra cứu trạng thái chốt sổ hiện tại của một lớp theo học kỳ và năm học
+   * @async
+   * @param {{ classId: string, semester: string, schoolYear: string }} params
+   * @returns {Promise<Object|null>}
    */
-  static async getStatus({ classId, semester, schoolYear }) {
-    const closure = await ClosureRepository.findByKey(classId, semester, schoolYear);
+  async getStatus({ classId, semester, schoolYear }) {
+    const closure = await this.closureRepo.findByKey(classId, semester, schoolYear);
     if (!closure) return null;
     return {
       id:          closure.id,

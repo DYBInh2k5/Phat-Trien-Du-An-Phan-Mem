@@ -8,6 +8,7 @@
  * Jira: KAN-177 (PBI-60) - Khen thưởng / vi phạm làm căn cứ xếp loại hạnh kiểm TT22/2021
  * Tác giả: Nguyễn Minh Quốc Bảo
  * Ngày tạo: 29/11/2026
+ * Cập nhật: 03/12/2026 - PBI-75, nhóm Backend, nhận kho dữ liệu qua DI.
  * Mô tả:
  *   - Kiểm tra dữ liệu bắt buộc: mã học sinh, loại bản ghi (REWARD/VIOLATION),
  *     nhóm nội dung, ngày ghi nhận; chuẩn hóa dấu điểm cộng/trừ theo loại bản ghi.
@@ -17,8 +18,6 @@
  * ==============================================================================
  */
 
-import { ConductRecordRepository } from '../repositories/ConductRecordRepository.js';
-import { StudentRepository } from '../repositories/StudentRepository.js';
 
 /** Hai loại bản ghi rèn luyện hợp lệ — khớp ràng buộc CHECK của bảng conduct_records. */
 const VALID_RECORD_TYPES = ['REWARD', 'VIOLATION'];
@@ -62,6 +61,18 @@ function isRealDate(value) {
  * Lớp ConductRecordService - Nghiệp vụ nhật ký rèn luyện (KAN-177)
  */
 export class ConductRecordService {
+  /**
+   * Nhận kho dữ liệu do điểm khởi tạo ứng dụng cung cấp.
+   * @param {object} deps Các phụ thuộc của dịch vụ.
+   * @param {object} deps.conductRecordRepo Kho dữ liệu của phân hệ.
+   * @param {object} deps.studentRepo Kho dữ liệu học sinh.
+   */
+  constructor({ conductRecordRepo, studentRepo }) {
+    this.conductRecordRepo = conductRecordRepo;
+    this.studentRepo = studentRepo;
+  }
+
+
   /** Danh mục loại bản ghi hợp lệ (công bố cho Controller/tài liệu API). */
   static VALID_RECORD_TYPES = VALID_RECORD_TYPES;
 
@@ -78,7 +89,7 @@ export class ConductRecordService {
    * @returns {Promise<Array<Object>>} Danh sách bản ghi
    * @throws {Error} 'VALIDATION_ERROR' khi recordType/fromDate/toDate không hợp lệ
    */
-  static async getAll(filters = {}) {
+  async getAll(filters = {}) {
     const { studentCode, className, fromDate, toDate } = filters;
 
     const recordType = ConductRecordService.normalizeRecordType(
@@ -93,7 +104,7 @@ export class ConductRecordService {
       throw businessError('Khoảng ngày không hợp lệ: "Từ ngày" phải trước hoặc bằng "Đến ngày".');
     }
 
-    return ConductRecordRepository.findAll({
+    return this.conductRecordRepo.findAll({
       studentCode: studentCode ? String(studentCode).trim().toUpperCase() : undefined,
       className: className ? String(className).trim() : undefined,
       recordType,
@@ -115,7 +126,7 @@ export class ConductRecordService {
    *          Danh sách bản ghi + thống kê { reward_count, violation_count, total_points }
    * @throws {Error} 'VALIDATION_ERROR' khi mã học sinh rỗng hoặc bộ lọc sai
    */
-  static async getByStudent(studentCode, filters = {}) {
+  async getByStudent(studentCode, filters = {}) {
     const code = ConductRecordService.normalizeStudentCode(studentCode, { required: true });
 
     const recordType = ConductRecordService.normalizeRecordType(
@@ -124,12 +135,12 @@ export class ConductRecordService {
     );
 
     const [records, summary] = await Promise.all([
-      ConductRecordRepository.findByStudentCode(code, {
+      this.conductRecordRepo.findByStudentCode(code, {
         recordType,
         fromDate: ConductRecordService.normalizeDate(filters.fromDate, 'Từ ngày', { required: false }),
         toDate: ConductRecordService.normalizeDate(filters.toDate, 'Đến ngày', { required: false }),
       }),
-      ConductRecordRepository.getSummaryByStudent(code),
+      this.conductRecordRepo.getSummaryByStudent(code),
     ]);
 
     return { records, summary };
@@ -147,7 +158,7 @@ export class ConductRecordService {
    * @returns {Promise<Array<Object>>} Danh sách bản ghi của lớp
    * @throws {Error} 'VALIDATION_ERROR' khi tên lớp rỗng hoặc bộ lọc sai
    */
-  static async getByClass(className, filters = {}) {
+  async getByClass(className, filters = {}) {
     if (!className || !String(className).trim()) {
       throw businessError('Vui lòng nhập tên lớp cần xem nhật ký rèn luyện.');
     }
@@ -160,7 +171,7 @@ export class ConductRecordService {
     const toDate = ConductRecordService.normalizeDate(filters.toDate, 'Đến ngày', { required: false });
 
     // Repo chỉ hỗ trợ lọc recordType ở findByClassName → lọc thêm khoảng ngày tại Service
-    const rows = await ConductRecordRepository.findByClassName(String(className).trim(), { recordType });
+    const rows = await this.conductRecordRepo.findByClassName(String(className).trim(), { recordType });
     return rows.filter(
       (r) => (!fromDate || r.record_date >= fromDate) && (!toDate || r.record_date <= toDate)
     );
@@ -185,7 +196,7 @@ export class ConductRecordService {
    * @throws {Error} 'VALIDATION_ERROR' khi dữ liệu không hợp lệ
    * @throws {Error} 'NOT_FOUND' khi học sinh không tồn tại
    */
-  static async createRecord(payload = {}, recordedBy = null) {
+  async createRecord(payload = {}, recordedBy = null) {
     const body = payload ?? {};
 
     // ── 1. Mã học sinh (bắt buộc) ────────────────────────────────────────────
@@ -226,7 +237,7 @@ export class ConductRecordService {
     );
 
     // ── 6. Xác thực học sinh tồn tại (StudentRepository - method có thật) ────
-    const student = await StudentRepository.findByStudentCode(studentCode);
+    const student = await this.studentRepo.findByStudentCode(studentCode);
     if (!student) {
       throw businessError(`Không tìm thấy học sinh có mã ${studentCode}.`, 'NOT_FOUND');
     }
@@ -250,7 +261,7 @@ export class ConductRecordService {
       ? String(rawDescription).trim()
       : null;
 
-    return ConductRecordRepository.create({
+    return this.conductRecordRepo.create({
       studentCode,
       className,
       recordType,
@@ -275,13 +286,13 @@ export class ConductRecordService {
    * @throws {Error} 'VALIDATION_ERROR' khi id không phải số nguyên dương
    * @throws {Error} 'NOT_FOUND' khi không tồn tại bản ghi tương ứng
    */
-  static async deleteRecord(id) {
+  async deleteRecord(id) {
     const numericId = Number(id);
     if (!Number.isInteger(numericId) || numericId <= 0) {
       throw businessError('Mã bản ghi không hợp lệ.');
     }
 
-    const removed = await ConductRecordRepository.remove(numericId);
+    const removed = await this.conductRecordRepo.remove(numericId);
     if (!removed) {
       throw businessError(`Không tìm thấy bản ghi rèn luyện có mã ${numericId}.`, 'NOT_FOUND');
     }
@@ -296,9 +307,9 @@ export class ConductRecordService {
    * @returns {Promise<{reward_count: number, violation_count: number, total_points: number}>}
    * @throws {Error} 'VALIDATION_ERROR' khi mã học sinh rỗng
    */
-  static async getSummary(studentCode) {
+  async getSummary(studentCode) {
     const code = ConductRecordService.normalizeStudentCode(studentCode, { required: true });
-    return ConductRecordRepository.getSummaryByStudent(code);
+    return this.conductRecordRepo.getSummaryByStudent(code);
   }
 
   /**
@@ -308,10 +319,10 @@ export class ConductRecordService {
    * @param {number|string} id - Khóa chính bản ghi
    * @returns {Promise<Object|null>} Bản ghi hoặc null nếu không tồn tại
    */
-  static async findRecordById(id) {
+  async findRecordById(id) {
     const numericId = Number(id);
     if (!Number.isInteger(numericId) || numericId <= 0) return null;
-    return ConductRecordRepository.findById(numericId);
+    return this.conductRecordRepo.findById(numericId);
   }
 
   /**

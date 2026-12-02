@@ -1,10 +1,26 @@
-import { CommunicationRepository } from '../repositories/CommunicationRepository.js';
-import { StudentRepository } from '../repositories/StudentRepository.js';
-import { ClassRepository } from '../repositories/ClassRepository.js';
-import { ParentStudentRepository } from '../repositories/ParentStudentRepository.js';
-import { UserRepository } from '../repositories/UserRepository.js';
+/**
+ * ==============================================================================
+ * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+ * ==============================================================================
+ * Tệp: members/member3_Backend_DB/school-management-nodejs/src/services/CommunicationService.js
+ * Vai trò: Tầng Nghiệp Vụ Sổ Liên Lạc Phụ Huynh & Phân Quyền Trò Chuyện (Communication Use Cases)
+ * Kiến trúc: Clean Architecture - Tầng Ứng Dụng (Application Business Rules)
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Áp dụng Constructor DI, gỡ import cứng 5 Repositories)
+ * Mô tả:
+ *   - Quản lý danh bạ liên hệ, tin nhắn hai chiều và thông báo lớp học.
+ *   - Thực thi kiểm soát truy cập RBAC đa vai trò (PH chỉ xem con mình, GVCN chỉ xem lớp chủ nhiệm, BGH xem toàn trường).
+ * ==============================================================================
+ */
 
+/**
+ * Ngoại lệ từ chối quyền truy cập (HTTP 403 Forbidden) trong phạm vi sổ liên lạc
+ */
 export class ForbiddenError extends Error {
+  /**
+   * Khởi tạo ngoại lệ ForbiddenError
+   * @param {string} [message='Bạn không có quyền thực hiện thao tác này.']
+   */
   constructor(message = 'Bạn không có quyền thực hiện thao tác này.') {
     super(message);
     this.name = 'ForbiddenError';
@@ -13,12 +29,31 @@ export class ForbiddenError extends Error {
 }
 
 /**
- * CommunicationService — Business logic cho Sổ liên lạc phụ huynh.
- * Kiểm tra phân quyền RBAC đa vai trò (PH, GVCN, BGH) và ngăn chặn truy cập trái phép.
+ * Lớp CommunicationService - Điều phối nghiệp vụ sổ liên lạc điện tử
  */
 export class CommunicationService {
+  /**
+   * Khởi tạo CommunicationService với các Repository được tiêm qua Constructor DI
+   * @param {Object} deps - Tập các phụ thuộc nghiệp vụ
+   * @param {Object} deps.communicationRepo - Kho dữ liệu tin nhắn & thông báo sổ liên lạc
+   * @param {Object} deps.studentRepo - Kho dữ liệu học sinh
+   * @param {Object} deps.classRepo - Kho dữ liệu lớp học
+   * @param {Object} deps.parentStudentRepo - Kho dữ liệu quan hệ Phụ huynh - Học sinh
+   * @param {Object} deps.userRepo - Kho dữ liệu người dùng
+   */
+  constructor({ communicationRepo, studentRepo, classRepo, parentStudentRepo, userRepo }) {
+    this.communicationRepo = communicationRepo;
+    this.studentRepo = studentRepo;
+    this.classRepo = classRepo;
+    this.parentStudentRepo = parentStudentRepo;
+    this.userRepo = userRepo;
+  }
 
-  /** Normalize notification DB row → DTO */
+  /**
+   * Chuẩn hóa dòng dữ liệu thông báo CSDL sang DTO
+   * @param {Object} row - Bản ghi thông báo
+   * @returns {Object}
+   */
   static notifToDto(row) {
     return {
       id:         row.id,
@@ -32,13 +67,17 @@ export class CommunicationService {
     };
   }
 
-  /** Normalize message DB row → DTO */
+  /**
+   * Chuẩn hóa dòng dữ liệu tin nhắn CSDL sang DTO
+   * @param {Object} row - Bản ghi tin nhắn
+   * @returns {Object}
+   */
   static msgToDto(row) {
     return {
       id:               row.id,
       studentId:        row.student_id,
       className:        row.class_name,
-      from:             row.from_role,      // 'gv' | 'ph' | 'bgh'
+      from:             row.from_role,
       text:             row.message,
       conversationType: row.conversation_type || 'GVCN',
       senderId:         row.sender_id,
@@ -47,22 +86,22 @@ export class CommunicationService {
   }
 
   /**
-   * Lấy danh sách liên hệ theo vai trò (Role):
-   * - PH: Chỉ lấy Ban Giám Hiệu + GVCN các lớp của con mình.
-   * - GVCN: Lớp chủ nhiệm của mình kèm danh sách phụ huynh.
-   * - BGH: Tất cả các lớp.
+   * Lấy danh bạ liên hệ tương ứng với vai trò của người dùng (PH / GVCN / BGH)
+   * @async
+   * @param {Object} user - Người dùng hiện tại ({ id, username, role })
+   * @returns {Promise<Object>}
+   * @throws {ForbiddenError} Khi chưa đăng nhập
    */
-  static async getContacts(user) {
+  async getContacts(user) {
     if (!user) throw new ForbiddenError('Yêu cầu đăng nhập.');
 
     if (user.role === 'PH') {
-      const children = await ParentStudentRepository.findStudentsByParentUserId(user.id);
+      const children = await this.parentStudentRepo.findStudentsByParentUserId(user.id);
 
-      // Tìm thông tin Ban Giám Hiệu (users role='BGH')
-      const allUsers = await UserRepository.findAll();
+      const allUsers = await this.userRepo.findAll();
       const bghUser = allUsers.find((u) => u.role === 'BGH');
       const studentCodes = children.map((c) => c.studentCode).filter(Boolean);
-      const unreadData = await CommunicationRepository.getUnreadCountsForParent(studentCodes);
+      const unreadData = await this.communicationRepo.getUnreadCountsForParent(studentCodes);
 
       const bghContact = {
         id:               'bgh',
@@ -102,7 +141,7 @@ export class CommunicationService {
     }
 
     if (user.role === 'GVCN') {
-      const homeroomClass = await ClassRepository.findByHomeroomTeacherId(user.id);
+      const homeroomClass = await this.classRepo.findByHomeroomTeacherId(user.id);
       if (!homeroomClass) {
         return { role: 'GVCN', className: null, students: [] };
       }
@@ -114,8 +153,7 @@ export class CommunicationService {
       };
     }
 
-    // Mặc định cho BGH
-    const classes = await ClassRepository.findAll();
+    const classes = await this.classRepo.findAll();
     return {
       role: 'BGH',
       classes: classes.map((c) => ({ id: c.class_name, name: c.class_name })),
@@ -123,28 +161,29 @@ export class CommunicationService {
   }
 
   /**
-   * Lấy dữ liệu khởi tạo trang: classes + notifications.
-   * - GVCN: chỉ trả về lớp chủ nhiệm của mình.
-   * - PH: chỉ trả về thông báo các lớp con mình đang học.
+   * Lấy dữ liệu khởi tạo trang sổ liên lạc (danh sách lớp và thông báo được phép xem)
+   * @async
+   * @param {string|null} [className=null] - Tên lớp lọc tùy chọn
+   * @param {Object|null} [user=null] - Người dùng hiện tại
+   * @returns {Promise<{ classes: Array, notifications: Array }>}
    */
-  static async getPageData(className = null, user = null) {
+  async getPageData(className = null, user = null) {
     if (user?.role === 'GVCN') {
-      const homeroomClass = await ClassRepository.findByHomeroomTeacherId(user.id);
+      const homeroomClass = await this.classRepo.findByHomeroomTeacherId(user.id);
       const targetClass = homeroomClass?.class_name ?? null;
 
-      const rawNotifs = await CommunicationRepository.findAllNotifications(targetClass);
+      const rawNotifs = await this.communicationRepo.findAllNotifications(targetClass);
       return {
         classes: targetClass ? [{ id: targetClass, name: targetClass }] : [],
-        notifications: rawNotifs.map(this.notifToDto),
+        notifications: rawNotifs.map(CommunicationService.notifToDto),
       };
     }
 
     if (user?.role === 'PH') {
-      const children = await ParentStudentRepository.findStudentsByParentUserId(user.id);
+      const children = await this.parentStudentRepo.findStudentsByParentUserId(user.id);
       const childClasses = [...new Set(children.map((c) => c.className).filter(Boolean))];
 
-      const rawNotifs = await CommunicationRepository.findAllNotifications(null);
-      // Lọc thông báo gửi chung hoặc gửi tới lớp của các con
+      const rawNotifs = await this.communicationRepo.findAllNotifications(null);
       const filtered = rawNotifs.filter((n) => {
         if (!n.recipients || n.recipients.length === 0) return true;
         return n.recipients.some((r) => childClasses.includes(r) || r === 'all');
@@ -152,14 +191,13 @@ export class CommunicationService {
 
       return {
         classes: childClasses.map((c) => ({ id: c, name: c })),
-        notifications: filtered.map(this.notifToDto),
+        notifications: filtered.map(CommunicationService.notifToDto),
       };
     }
 
-    // Role BGH hoặc fallback
     const [rawClasses, rawNotifs] = await Promise.all([
-      ClassRepository.findAll(),
-      CommunicationRepository.findAllNotifications(className),
+      this.classRepo.findAll(),
+      this.communicationRepo.findAllNotifications(className),
     ]);
 
     const classes = rawClasses.map((c) => ({
@@ -167,22 +205,25 @@ export class CommunicationService {
       name: c.class_name,
     }));
 
-    const notifications = rawNotifs.map(this.notifToDto);
+    const notifications = rawNotifs.map(CommunicationService.notifToDto);
     return { classes, notifications };
   }
 
   /**
-   * Lấy danh sách học sinh theo lớp kèm kiểm tra quyền:
-   * - Phụ huynh: Cấm truy cập (403).
-   * - GVCN: Chỉ được xem lớp mình chủ nhiệm (403 nếu lớp khác).
+   * Lấy danh sách học sinh kèm thông tin phụ huynh theo lớp học (chặn PH và chặn GVCN lớp khác)
+   * @async
+   * @param {string} className - Tên lớp học
+   * @param {Object|null} [user=null] - Người dùng hiện tại
+   * @returns {Promise<Array<Object>>}
+   * @throws {ForbiddenError} Khi PH gọi hoặc GVCN xem lớp không chủ nhiệm
    */
-  static async getStudentsByClass(className, user = null) {
+  async getStudentsByClass(className, user = null) {
     if (user?.role === 'PH') {
       throw new ForbiddenError('Phụ huynh không có quyền truy cập danh sách phụ huynh của lớp.');
     }
 
     if (user?.role === 'GVCN') {
-      const homeroomClass = await ClassRepository.findByHomeroomTeacherId(user.id);
+      const homeroomClass = await this.classRepo.findByHomeroomTeacherId(user.id);
       if (!homeroomClass || homeroomClass.class_name !== className) {
         throw new ForbiddenError('Bạn chỉ có quyền xem danh sách phụ huynh của lớp bạn chủ nhiệm.');
       }
@@ -190,8 +231,8 @@ export class CommunicationService {
 
     const channel = user?.role === 'BGH' ? 'BGH' : 'GVCN';
     const [rows, unreadMap] = await Promise.all([
-      StudentRepository.findByClassName(className),
-      CommunicationRepository.getUnreadCountsByClass(className, channel),
+      this.studentRepo.findByClassName(className),
+      this.communicationRepo.getUnreadCountsByClass(className, channel),
     ]);
 
     return rows.map((s) => {
@@ -210,18 +251,21 @@ export class CommunicationService {
   }
 
   /**
-   * Gửi thông báo mới (Chỉ BGH và GVCN có quyền).
+   * Tạo và gửi thông báo lớp học mới (cấm vai trò Phụ huynh)
+   * @async
+   * @param {{ title: string, content: string, type?: string, senderId?: string, recipients: Array<string>, user?: Object }} params
+   * @returns {Promise<Object>}
    */
-  static async sendNotification({ title, content, type, senderId, recipients, user = null }) {
+  async sendNotification({ title, content, type, senderId, recipients, user = null }) {
     if (user?.role === 'PH') {
       throw new ForbiddenError('Phụ huynh không có quyền tạo hoặc gửi thông báo.');
     }
 
-    if (!title?.trim())           throw new Error('Thiếu tiêu đề thông báo');
-    if (!content?.trim())         throw new Error('Thiếu nội dung thông báo');
-    if (!recipients?.length)      throw new Error('Chưa chọn lớp nhận thông báo');
+    if (!title?.trim())      throw new Error('Thiếu tiêu đề thông báo');
+    if (!content?.trim())    throw new Error('Thiếu nội dung thông báo');
+    if (!recipients?.length) throw new Error('Chưa chọn lớp nhận thông báo');
 
-    const created = await CommunicationRepository.createNotification({
+    const created = await this.communicationRepo.createNotification({
       title:      title.trim(),
       content:    content.trim(),
       type:       type || 'general',
@@ -230,20 +274,22 @@ export class CommunicationService {
       status:     'sent',
     });
     if (!created) throw new Error('Không thể lưu thông báo');
-    return this.notifToDto(created);
+    return CommunicationService.notifToDto(created);
   }
 
   /**
-   * Lấy thread tin nhắn của một học sinh theo kênh (GVCN hoặc BGH).
-   * Kiểm tra quyền:
-   * - Phụ huynh: Chỉ xem được hội thoại của chính con mình (403 nếu cố tình xem học sinh khác).
-   * - GVCN: Chỉ xem được hội thoại của học sinh lớp mình chủ nhiệm (403 nếu xem lớp khác hoặc xem kênh BGH).
+   * Lấy luồng tin nhắn trao đổi của một học sinh theo kênh ('GVCN' hoặc 'BGH') kèm kiểm tra RBAC
+   * @async
+   * @param {string} studentId - Mã học sinh (student_code)
+   * @param {string} [conversationType='GVCN'] - Kênh hội thoại
+   * @param {Object|null} [user=null] - Người dùng hiện tại
+   * @returns {Promise<Array<Object>>}
    */
-  static async getThread(studentId, conversationType = 'GVCN', user = null) {
+  async getThread(studentId, conversationType = 'GVCN', user = null) {
     if (!studentId) throw new Error('Thiếu tham số studentId');
 
     if (user?.role === 'PH') {
-      const isParent = await ParentStudentRepository.isParentOfStudent(user.id, studentId);
+      const isParent = await this.parentStudentRepo.isParentOfStudent(user.id, studentId);
       if (!isParent) {
         throw new ForbiddenError('Bạn không có quyền truy cập cuộc trò chuyện của học sinh này.');
       }
@@ -252,63 +298,63 @@ export class CommunicationService {
         throw new ForbiddenError('Giáo viên chủ nhiệm không có quyền xem kênh trao đổi riêng của Ban Giám Hiệu.');
       }
 
-      const student = await StudentRepository.findByStudentCode(studentId);
-      const homeroomClass = await ClassRepository.findByHomeroomTeacherId(user.id);
+      const student = await this.studentRepo.findByStudentCode(studentId);
+      const homeroomClass = await this.classRepo.findByHomeroomTeacherId(user.id);
       if (!student || !homeroomClass || student.class_name !== homeroomClass.class_name) {
         throw new ForbiddenError('Bạn chỉ có quyền xem cuộc trò chuyện của học sinh thuộc lớp bạn chủ nhiệm.');
       }
     }
 
-    // Tự động đánh dấu đã đọc các tin nhắn gửi tới cho user khi mở thread
-    await CommunicationRepository.markAsRead(studentId, conversationType, user?.role);
+    await this.communicationRepo.markAsRead(studentId, conversationType, user?.role);
 
-    const rows = await CommunicationRepository.findMessagesByStudent(studentId, conversationType);
-    return rows.map(this.msgToDto);
+    const rows = await this.communicationRepo.findMessagesByStudent(studentId, conversationType);
+    return rows.map(CommunicationService.msgToDto);
   }
 
   /**
-   * Gửi tin nhắn mới vào thread:
-   * - Phụ huynh: Chỉ gửi tin cho con mình (from_role = 'ph').
-   * - GVCN: Chỉ gửi tin cho học sinh lớp chủ nhiệm (from_role = 'gv').
-   * - BGH: Gửi tin nhắn với tư cách Ban Giám Hiệu (from_role = 'bgh').
+   * Gửi tin nhắn mới vào luồng trao đổi kèm kiểm tra quyền sở hữu con em / lớp chủ nhiệm
+   * @async
+   * @param {{ studentId: string, className?: string, fromRole?: string, message: string, conversationType?: string, user?: Object }} params
+   * @returns {Promise<Object>}
    */
-  static async sendMessage({ studentId, className, fromRole, message, conversationType = 'GVCN', user = null }) {
+  async sendMessage({ studentId, className, fromRole, message, conversationType = 'GVCN', user = null }) {
     if (!studentId) throw new Error('Thiếu studentId');
     if (!message?.trim()) throw new Error('Tin nhắn không được để trống');
 
     let actualFromRole = fromRole || 'gv';
+    let targetConversationType = conversationType;
 
     if (user?.role === 'PH') {
-      const isParent = await ParentStudentRepository.isParentOfStudent(user.id, studentId);
+      const isParent = await this.parentStudentRepo.isParentOfStudent(user.id, studentId);
       if (!isParent) {
         throw new ForbiddenError('Bạn không có quyền gửi tin nhắn cho học sinh này.');
       }
       actualFromRole = 'ph';
     } else if (user?.role === 'GVCN') {
-      const student = await StudentRepository.findByStudentCode(studentId);
-      const homeroomClass = await ClassRepository.findByHomeroomTeacherId(user.id);
+      const student = await this.studentRepo.findByStudentCode(studentId);
+      const homeroomClass = await this.classRepo.findByHomeroomTeacherId(user.id);
       if (!student || !homeroomClass || student.class_name !== homeroomClass.class_name) {
         throw new ForbiddenError('Bạn chỉ có quyền gửi tin nhắn cho học sinh thuộc lớp bạn chủ nhiệm.');
       }
       actualFromRole = 'gv';
-      conversationType = 'GVCN';
+      targetConversationType = 'GVCN';
     } else if (user?.role === 'BGH') {
       actualFromRole = 'bgh';
-      if (!conversationType) {
-        conversationType = 'BGH';
+      if (!targetConversationType) {
+        targetConversationType = 'BGH';
       }
     }
 
-    const created = await CommunicationRepository.createMessage({
+    const created = await this.communicationRepo.createMessage({
       studentId,
-      className: className || null,
-      fromRole:  actualFromRole,
-      message:   message.trim(),
-      conversationType: conversationType || 'GVCN',
-      senderId:  user?.id || null,
+      className:        className || null,
+      fromRole:         actualFromRole,
+      message:          message.trim(),
+      conversationType: targetConversationType || 'GVCN',
+      senderId:         user?.id || null,
     });
 
     if (!created) throw new Error('Không thể lưu tin nhắn');
-    return this.msgToDto(created);
+    return CommunicationService.msgToDto(created);
   }
 }

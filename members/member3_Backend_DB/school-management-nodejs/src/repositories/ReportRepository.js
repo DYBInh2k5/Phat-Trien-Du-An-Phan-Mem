@@ -1,3 +1,15 @@
+/**
+ * ==============================================================================
+ * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+ * ==============================================================================
+ * Tệp: members/member3_Backend_DB/school-management-nodejs/src/repositories/ReportRepository.js
+ * Vai trò: Kho Dữ Liệu Báo Cáo & Thống Kê BGH (Report Data Access Repository)
+ * Kiến trúc: Clean Architecture - Tầng Giao Tiếp Dữ Liệu (Interface Adapters / Data Access)
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Chuyển sang Instance Class)
+ * ==============================================================================
+ */
+
 import { querySafe as query } from '../config/db.js';
 
 /**
@@ -12,7 +24,7 @@ export class ReportRepository {
    * Lấy danh sách tiến độ chốt sổ điểm theo học kỳ & năm học.
    * Tự khởi tạo bản ghi cho các lớp chưa có nếu truyền classNames.
    */
-  static async findClosures(semester, schoolYear) {
+  async findClosures(semester, schoolYear) {
     const res = await query(
       `SELECT c.*, sc.gvcn_name
        FROM grade_book_closures c
@@ -28,7 +40,7 @@ export class ReportRepository {
   /**
    * Tự động tạo bản ghi closure cho mọi lớp trong school_classes nếu chưa có.
    */
-  static async ensureClosuresForAllClasses(semester, schoolYear) {
+  async ensureClosuresForAllClasses(semester, schoolYear) {
     await query(
       `INSERT INTO grade_book_closures (class_id, class_name, gvcn_name, semester, school_year, status)
        SELECT sc.class_name, sc.class_name, sc.gvcn_name, $1, $2, 'pending'
@@ -42,7 +54,7 @@ export class ReportRepository {
   }
 
   /** Cập nhật trạng thái duyệt một lớp. */
-  static async approveClass(classId, semester, schoolYear) {
+  async approveClass(classId, semester, schoolYear) {
     const res = await query(
       `UPDATE grade_book_closures
        SET status = 'approved', approved_at = NOW()
@@ -55,7 +67,7 @@ export class ReportRepository {
   }
 
   /** Khóa sổ toàn bộ các lớp đã approved. */
-  static async lockAll(semester, schoolYear) {
+  async lockAll(semester, schoolYear) {
     const res = await query(
       `UPDATE grade_book_closures
        SET status = 'locked'
@@ -73,7 +85,7 @@ export class ReportRepository {
    * Tỉ lệ học lực theo từng khối (grade_level).
    * Tính trực tiếp từ grade_books theo semester/schoolYear.
    */
-  static async getAcademicRankByGrade(semester, schoolYear) {
+  async getAcademicRankByGrade(semester, schoolYear) {
     const res = await query(
       `WITH student_avg AS (
         SELECT
@@ -118,7 +130,7 @@ export class ReportRepository {
    * Điểm trung bình theo môn và lớp.
    * @returns {Array<{ subject_name, class_name, avg_score }>}
    */
-  static async getAvgScoreBySubjectAndClass(semester, schoolYear) {
+  async getAvgScoreBySubjectAndClass(semester, schoolYear) {
     const params = [];
     const conditions = [];
     if (semester) { params.push(semester); conditions.push(`gb.semester = $${params.length}`); }
@@ -147,7 +159,7 @@ export class ReportRepository {
    * Dựa trên grade_books.status = 'APPROVED' là đã nộp đúng hạn.
    * @returns {Array<{ teacher_name, subject_name, on_time, total }>}
    */
-  static async getSubmissionRateByTeacher(semester, schoolYear) {
+  async getSubmissionRateByTeacher(semester, schoolYear) {
     const params = [];
     const conditions = [];
     if (semester) { params.push(semester); conditions.push(`semester = $${params.length}`); }
@@ -180,7 +192,7 @@ export class ReportRepository {
    * Phân phối điểm trung bình toàn trường theo dải.
    * @returns {Array<{ range_label, cnt }>}
    */
-  static async getScoreDistribution(semester, schoolYear) {
+  async getScoreDistribution(semester, schoolYear) {
     const params = [];
     const conditions = [];
     if (semester) { params.push(semester); conditions.push(`semester = $${params.length}`); }

@@ -124,6 +124,7 @@ THỜI ĐIỂM TIẾN ĐỘ HIỆN TẠI: 30/11/2026 (TUẦN 15 / TỔNG KẾT &
 - [BrainStorm/Week13.md](BrainStorm/Week13.md): Tuần 13 - Báo cáo Thẩm định Kỹ thuật & Nghiệm thu Người dùng UAT Toàn diện (43 Use Cases).
 - [BrainStorm/Week14.md](BrainStorm/Week14.md): Tuần 14 - Đóng gói Bản phát hành Release v1.0.0 & Cẩm nang Hướng dẫn Sử dụng.
 - [BrainStorm/Week15.md](BrainStorm/Week15.md): Tuần 15 - Tổng kết Toàn diện Dự án, Kịch bản Thuyết trình Đồ án & Đánh giá KPI 5 Thành viên.
+  - PBI-75 (KAN-192) đã hoàn tất refactor Clean Architecture ở backend, bao gồm lịch thi, nhật ký rèn luyện và kiểm thử hồi quy qua Dependency Injection.
 
 ### 5.4 Báo Cáo Chuyên Đề Định Dạng Word (.docx) (CHUYENDE/)
 - [CHUYENDE/Chuyên Đề 1 UXUI.docx](CHUYENDE/Chuy%C3%AAn%20%C4%90%E1%BB%81%201%20UXUI.docx): Chuyên đề 1 - Nghiên cứu UI/UX và công nghệ thiết kế giao diện Web.

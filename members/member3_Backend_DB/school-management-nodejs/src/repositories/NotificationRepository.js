@@ -50,7 +50,7 @@ export class NotificationRepository {
    * @param {{ title, content, type, senderId, senderRole, recipients, relatedClass, relatedSemester }} opts
    * @returns {Promise<Object>}
    */
-  static async insert({ title, content, type, senderId, senderRole, recipients, relatedClass, relatedSemester }) {
+  async insert({ title, content, type, senderId, senderRole, recipients, relatedClass, relatedSemester }) {
     // Thử PostgreSQL
     try {
       const res = await queryStrict(
@@ -90,7 +90,7 @@ export class NotificationRepository {
    * @param {{ title, content, type, senderId, senderRole, recipients, relatedClass, relatedSemester }} opts
    * @returns {Promise<Object>}
    */
-  static async insertBroadcast({ title, content, type, senderId, senderRole, recipients, relatedClass, relatedSemester }) {
+  async insertBroadcast({ title, content, type, senderId, senderRole, recipients, relatedClass, relatedSemester }) {
     // Thử PostgreSQL
     try {
       const res = await queryStrict(
@@ -132,7 +132,7 @@ export class NotificationRepository {
    * @param {string} role
    * @returns {Promise<Array>}
    */
-  static async findByRecipient(username, role) {
+  async findByRecipient(username, role) {
     const params = role ? [username, role] : [username, username];
     const res = await query(
       `SELECT * FROM notifications
@@ -156,7 +156,7 @@ export class NotificationRepository {
    * @param {number|string} id
    * @returns {Promise<Object|null>}
    */
-  static async markRead(id) {
+  async markRead(id) {
     // Thử PostgreSQL
     try {
       const res = await queryStrict(
@@ -183,7 +183,7 @@ export class NotificationRepository {
    * @param {string} role
    * @returns {Promise<number>} số bản ghi được cập nhật
    */
-  static async markAllRead(username, role) {
+  async markAllRead(username, role) {
     // Thử PostgreSQL
     try {
       const params = role ? [username, role] : [username, username];
@@ -218,7 +218,7 @@ export class NotificationRepository {
    * @param {string} role
    * @returns {Promise<string|number>}
    */
-  static async findUnreadCount(username, role) {
+  async findUnreadCount(username, role) {
     const params = role ? [username, role] : [username, username];
     const res = await query(
       `SELECT COUNT(*) FROM notifications

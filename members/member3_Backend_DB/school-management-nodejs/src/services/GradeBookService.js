@@ -6,62 +6,118 @@
  * Vai trò: Tầng Nghiệp Vụ Sổ Điểm Điện Tử & Tính Điểm Trung Bình Môn (GradeBook Use Cases)
  * Kiến trúc: Clean Architecture - Tầng Nghiệp Vụ Cốt Lõi (Application Business Rules)
  * Tiêu chuẩn học vụ: Quy chế đánh giá học sinh THPT theo Thông tư 22/2021/TT-BGDĐT
- * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Võ Duy Bình - Lead BA & Dev Team)
- * Ngày cập nhật: 13/11/2026 (Đồng bộ hóa 100% sơ đồ SD-02 với UnitOfWork và AuditLogger)
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Áp dụng Constructor DI, tích hợp GradeBook Entity & gỡ phụ thuộc cứng)
  * Công thức tính điểm trung bình môn học kỳ (ĐTBmhk):
- *   ĐTBmhk = (Điểm Miệng + Điểm 15p + Điểm 1 Tiết*2 + Điểm Giữa Kỳ*2 + Điểm Cuối Kỳ*3) / 9
+ *   ĐTBmhk = (Miệng_1 + Miệng_2 + 15p_1 + 15p_2 + 1 Tiết*2 + Giữa Kỳ*2 + Cuối Kỳ*3) / 9
  * Quy tắc an toàn:
- *   - Quản lý giao dịch nguyên tử (Atomic Transaction): Sử dụng UnitOfWork bảo đảm ACID khi lưu điểm cả lớp.
- *   - Ghi nhật ký kiểm toán (Audit Logging): Tự động ghi vết mọi hành vi cập nhật điểm và khóa/mở khóa sổ điểm.
- *   - Kiểm tra trạng thái khóa sổ điểm (status === 'LOCKED'): Tuyệt đối ngăn chặn sửa điểm nếu BGH đã chốt sổ.
- *   - Hỗ trợ lưu điểm hàng loạt (Batch Save) cho cả lớp 45 học sinh.
+ *   - Quản lý giao dịch nguyên tử (Atomic Transaction) qua unitOfWorkFactory.
+ *   - Ghi nhật ký kiểm toán qua auditLogger được tiêm vào.
+ *   - Kiểm tra trạng thái khóa sổ điểm (isLocked()): ngăn chặn sửa điểm khi đã chốt sổ.
  * ==============================================================================
  */
 
-import { GradeBookRepository } from '../repositories/GradeBookRepository.js';
-import { StudentRepository } from '../repositories/StudentRepository.js';
-import { SubjectRepository } from '../repositories/SubjectRepository.js';
-import { ClassRepository } from '../repositories/ClassRepository.js';
-import { UnitOfWork } from '../utils/UnitOfWork.js';
-import { AuditLogger } from '../utils/AuditLogger.js';
+import { GradeBook } from '../entities/GradeBook.js';
 
 /**
- * Lớp GradeBookService - Điều phối nghiệp vụ chấm điểm môn học
+ * Lớp GradeBookService - Điều phối toàn bộ nghiệp vụ sổ điểm môn học, phúc khảo và gửi phiếu điểm
  */
 export class GradeBookService {
   /**
-   * Lấy sổ điểm có phân trang server-side.
-   * Tương thích ngược: caller không truyền page/limit → trả toàn bộ.
-   *
-   * @async
-   * @param {Object} opts
-   * @param {number}  [opts.page=1]
-   * @param {number}  [opts.limit=0]
-   * @param {string}  [opts.search='']
-   * @param {string}  [opts.className='']
-   * @param {string}  [opts.subjectName='']
-   * @param {string}  [opts.semester='']
-   * @param {string}  [opts.schoolYear='']
-   * @param {string}  [opts.studentCode='']
-   * @returns {Promise<{ data, total, page, totalPages }>}
+   * Khởi tạo GradeBookService với các phụ thuộc được tiêm qua Constructor DI
+   * @param {Object} deps - Các phụ thuộc nghiệp vụ
+   * @param {Object} deps.gradeBookRepo - Kho dữ liệu sổ điểm
+   * @param {Object} [deps.studentRepo] - Kho dữ liệu học sinh
+   * @param {Object} [deps.subjectRepo] - Kho dữ liệu môn học
+   * @param {Object} [deps.classRepo] - Kho dữ liệu lớp học
+   * @param {Object} [deps.userRepo] - Kho dữ liệu người dùng
+   * @param {Object} [deps.parentStudentRepo] - Kho dữ liệu liên kết Phụ huynh - Học sinh
+   * @param {Function} [deps.unitOfWorkFactory] - Hàm khởi tạo UnitOfWork cho giao dịch hàng loạt
+   * @param {Object} [deps.auditLogger] - Bộ ghi nhật ký kiểm toán
+   * @param {Object} [deps.emailGateway] - Cổng gửi email phiếu điểm
+   * @param {Object} [deps.notificationService] - Dịch vụ gửi thông báo nội bộ (cho đơn phúc khảo)
    */
-  static async getGradeBookPaginated(opts = {}) {
-    return GradeBookRepository.findPaginated(opts);
+  constructor({
+    gradeBookRepo,
+    studentRepo = null,
+    subjectRepo = null,
+    classRepo = null,
+    userRepo = null,
+    parentStudentRepo = null,
+    unitOfWorkFactory = null,
+    auditLogger = null,
+    emailGateway = null,
+    notificationService = null,
+  } = {}) {
+    this.gradeBookRepo = gradeBookRepo;
+    this.studentRepo = studentRepo;
+    this.subjectRepo = subjectRepo;
+    this.classRepo = classRepo;
+    this.userRepo = userRepo;
+    this.parentStudentRepo = parentStudentRepo;
+    this.unitOfWorkFactory = unitOfWorkFactory;
+    this.auditLogger = auditLogger;
+    this.emailGateway = emailGateway;
+    this.notificationService = notificationService;
   }
 
   /**
-   * Lấy toàn bộ dữ liệu cần thiết cho trang GradebookPage:
-   *   - classes, subjects, students trong lớp, gradeRows
-   * @param {string} className
-   * @param {string} semester  - 'HK1' | 'HK2'
-   * @param {string} schoolYear
+   * Tra cứu mã học sinh thực sự từ thông tin người dùng JWT (phục vụ scope HS và PH)
+   * @async
+   * @param {Object|null} currentUser - Thông tin người dùng ({ id, username, role })
+   * @returns {Promise<string|null>} Mã học sinh đã xác thực hoặc null
    */
-  static async getGradebookPageData(className, semester, schoolYear) {
+  async resolveStudentCodeForUser(currentUser) {
+    if (!currentUser) return null;
+
+    if (currentUser.role === 'HS') {
+      let resolvedCode = null;
+      if (this.userRepo && this.studentRepo) {
+        const userRow = await this.userRepo.findById(currentUser.id);
+        const fullName = userRow?.full_name ?? null;
+        if (fullName) {
+          const studentRow = await this.studentRepo.findByFullNameInsensitive(fullName);
+          resolvedCode = studentRow?.student_code ?? null;
+        }
+        if (!resolvedCode && currentUser.username) {
+          const byCode = await this.studentRepo.findByStudentCode(currentUser.username);
+          resolvedCode = byCode?.student_code ?? null;
+        }
+      }
+      return resolvedCode;
+    }
+
+    if (currentUser.role === 'PH' && this.parentStudentRepo) {
+      return await this.parentStudentRepo.findPrimaryStudentCodeByParentUserId(currentUser.id);
+    }
+
+    return null;
+  }
+
+  /**
+   * Lấy sổ điểm có phân trang server-side
+   * @async
+   * @param {Object} [opts={}] - Tham số lọc và phân trang
+   * @returns {Promise<{ data: Array, total: number, page: number, totalPages: number }>}
+   */
+  async getGradeBookPaginated(opts = {}) {
+    return this.gradeBookRepo.findPaginated(opts);
+  }
+
+  /**
+   * Lấy toàn bộ dữ liệu khởi tạo cho trang bảng tính điểm GradebookPage
+   * @async
+   * @param {string} className - Tên lớp học
+   * @param {string} semester - Học kỳ ('HK1' | 'HK2')
+   * @param {string} schoolYear - Năm học
+   * @returns {Promise<{ classes: Array, subjects: Array, students: Array, gradeRows: Array }>}
+   */
+  async getGradebookPageData(className, semester, schoolYear) {
     const [rawClasses, rawSubjects, rawStudents, rawGrades] = await Promise.all([
-      ClassRepository.findAll(),
-      SubjectRepository.findAll(),
-      StudentRepository.findByClassName(className),
-      GradeBookRepository.findByClassNameAndSemester(className, semester, schoolYear),
+      this.classRepo.findAll(),
+      this.subjectRepo.findAll(),
+      this.studentRepo.findByClassName(className),
+      this.gradeBookRepo.findByClassNameAndSemester(className, semester, schoolYear),
     ]);
 
     const classes = rawClasses.map((c) => ({
@@ -75,50 +131,45 @@ export class GradeBookService {
     }));
 
     const students = rawStudents.map((s) => ({
-      id:        s.student_code || s.studentCode,
-      name:      s.full_name    || s.fullName,
-      classId:   s.class_name   || s.className,
-      code:      s.student_code || s.studentCode,
+      id:      s.student_code || s.studentCode,
+      name:    s.full_name    || s.fullName,
+      classId: s.class_name   || s.className,
+      code:    s.student_code || s.studentCode,
     }));
 
-    // Build gradeRows: flat array dễ dùng ở frontend
     const gradeRows = rawGrades.map((g) => ({
-      id:            g.id,
-      studentCode:   g.student_code || g.studentCode,
-      studentName:   g.student_name || g.studentName,
-      className:     g.class_name   || g.className,
-      subjectName:   g.subject_name || g.subjectName,
-      subjectId:     g.subject_name || g.subjectName, // dùng name làm id cho đồng nhất
-      semester:      g.semester,
-      schoolYear:    g.school_year  || g.schoolYear,
-      scoreOral:     g.score_oral   != null ? parseFloat(g.score_oral)   : null,
-      scoreOral2:    g.score_oral_2 != null ? parseFloat(g.score_oral_2) : null,
-      score15m:      g.score_15m    != null ? parseFloat(g.score_15m)    : null,
-      score15m2:     g.score_15m_2  != null ? parseFloat(g.score_15m_2)  : null,
-      score1Hour:    g.score_1hour  != null ? parseFloat(g.score_1hour)  : null,
-      scoreMidTerm:  g.score_mid_term  != null ? parseFloat(g.score_mid_term)  : null,
-      scoreFinalTerm:g.score_final_term!= null ? parseFloat(g.score_final_term): null,
-      averageScore:  g.average_score   != null ? parseFloat(g.average_score)   : null,
-      status:        g.status,
+      id:             g.id,
+      studentCode:    g.student_code || g.studentCode,
+      studentName:    g.student_name || g.studentName,
+      className:      g.class_name   || g.className,
+      subjectName:    g.subject_name || g.subjectName,
+      subjectId:      g.subject_name || g.subjectName,
+      semester:       g.semester,
+      schoolYear:     g.school_year  || g.schoolYear,
+      scoreOral:      g.score_oral   != null ? parseFloat(g.score_oral)   : null,
+      scoreOral2:     g.score_oral_2 != null ? parseFloat(g.score_oral_2) : null,
+      score15m:       g.score_15m    != null ? parseFloat(g.score_15m)    : null,
+      score15m2:      g.score_15m_2  != null ? parseFloat(g.score_15m_2)  : null,
+      score1Hour:     g.score_1hour  != null ? parseFloat(g.score_1hour)  : null,
+      scoreMidTerm:   g.score_mid_term   != null ? parseFloat(g.score_mid_term)   : null,
+      scoreFinalTerm: g.score_final_term != null ? parseFloat(g.score_final_term) : null,
+      averageScore:   g.average_score    != null ? parseFloat(g.average_score)    : null,
+      status:         g.status,
     }));
 
     return { classes, subjects, students, gradeRows };
   }
 
   /**
-   * Lưu hàng loạt grades từ spreadsheet bên trong một giao dịch UnitOfWork nguyên tử.
-   * Mỗi item: { studentCode, studentName, className, subjectId (=subjectName),
-   *             semester, schoolYear, scoreOral, score15m, score1Hour,
-   *             scoreMidTerm, scoreFinalTerm }
+   * Lưu hàng loạt bảng tính điểm (Spreadsheet) bên trong một giao dịch UnitOfWork nguyên tử
    * @async
-   * @param {Array<Object>} items - Danh sách điểm từ bảng tính spreadsheet
-   * @param {Object} [userContext=null] - Ngữ cảnh người dùng (username, role, ipAddress)
-   * @returns {Promise<Array<Object>>} Kết quả các bản ghi đã lưu
-   * @throws {Error} Nếu có bất kỳ lỗi nào trong quá trình thực thi giao dịch
+   * @param {Array<Object>} items - Danh sách dòng điểm
+   * @param {Object|null} [userContext=null] - Ngữ cảnh người dùng ghi nhật ký kiểm toán
+   * @returns {Promise<Array<Object>>}
    */
-  static async saveGradesFromSpreadsheet(items, userContext = null) {
-    const uow = new UnitOfWork();
-    await uow.beginTransaction();
+  async saveGradesFromSpreadsheet(items, userContext = null) {
+    const uow = this.unitOfWorkFactory ? this.unitOfWorkFactory() : null;
+    if (uow) await uow.beginTransaction();
 
     try {
       const results = [];
@@ -140,200 +191,298 @@ export class GradeBookService {
           status:         'APPROVED',
         };
         const calculated = this.calculateTBM(gb);
-        // Lưu từng dòng điểm qua kết nối giao dịch UnitOfWork
-        const saved = await GradeBookRepository.save(calculated, uow);
+        const saved = await this.gradeBookRepo.save(calculated, uow);
         results.push(saved);
       }
 
-      // Xác nhận commit giao dịch vào cơ sở dữ liệu
-      await uow.commit();
+      if (uow) await uow.commit();
 
-      // Kích hoạt ghi nhật ký kiểm toán (Audit Log) theo đặc tả SD-02
-      AuditLogger.log({
-        action: 'GRADE_BATCH_UPDATE',
-        user: userContext?.username || 'system',
-        role: userContext?.role || 'GV',
-        entity: 'grade_books',
-        entityId: 'SPREADSHEET_BATCH',
-        newValue: { count: results.length, className: items[0]?.className },
-        ipAddress: userContext?.ipAddress || '127.0.0.1',
-      });
+      if (this.auditLogger) {
+        this.auditLogger.log({
+          action: 'GRADE_BATCH_UPDATE',
+          user: userContext?.username || 'system',
+          role: userContext?.role || 'GV',
+          entity: 'grade_books',
+          entityId: 'SPREADSHEET_BATCH',
+          newValue: { count: results.length, className: items[0]?.className },
+          ipAddress: userContext?.ipAddress || '127.0.0.1',
+        });
+      }
 
       return results;
     } catch (err) {
-      // Hoàn tác toàn bộ nếu có lỗi trong giao dịch
-      await uow.rollback();
+      if (uow) await uow.rollback();
       throw err;
     }
   }
 
   /**
-   * Lấy danh sách điểm theo các tiêu chí linh hoạt: Mã học sinh, Tên lớp, hoặc Tên lớp + Tên môn
+   * Lấy danh sách điểm theo Mã học sinh, Tên lớp hoặc Tên lớp + Tên môn
    * @async
-   * @param {Object} filter
-   * @param {string} [filter.studentCode] - Mã học sinh (HS001)
-   * @param {string} [filter.className] - Tên lớp (10A1)
-   * @param {string} [filter.subjectName] - Tên môn (Toán)
+   * @param {{ studentCode?: string, className?: string, subjectName?: string }} filter
    * @returns {Promise<Array<Object>>}
    */
-  static async getGrades({ studentCode, className, subjectName }) {
+  async getGrades({ studentCode, className, subjectName }) {
     if (studentCode) {
-      return await GradeBookRepository.findByStudentCode(studentCode);
+      return await this.gradeBookRepo.findByStudentCode(studentCode);
     }
     if (className && subjectName) {
-      return await GradeBookRepository.findByClassNameAndSubjectName(className, subjectName);
+      return await this.gradeBookRepo.findByClassNameAndSubjectName(className, subjectName);
     }
     if (className) {
-      return await GradeBookRepository.findByClassName(className);
+      return await this.gradeBookRepo.findByClassName(className);
     }
-    return await GradeBookRepository.findAll();
+    return await this.gradeBookRepo.findAll();
   }
 
   /**
-   * Lưu điểm cho một học sinh đơn lẻ (kèm kiểm tra khóa sổ và tính ĐTB môn)
-   * Kích hoạt AuditLogger để ghi nhận vết kiểm toán hành vi sửa điểm.
+   * Lưu điểm cho một học sinh đơn lẻ kèm kiểm tra trạng thái khóa sổ qua thực thể GradeBook
    * @async
    * @param {Object} gradeBook - Dữ liệu điểm học sinh
-   * @param {Object} [userContext=null] - Thông tin tài khoản người thực hiện (username, role, ipAddress)
-   * @returns {Promise<Object>} Bản ghi điểm sau khi lưu
-   * @throws {Error} Nếu sổ điểm đã bị khóa bởi Ban Giám Hiệu
+   * @param {Object|null} [userContext=null] - Ngữ cảnh người thực hiện
+   * @returns {Promise<Object>}
    */
-  static async saveGrade(gradeBook, userContext = null) {
+  async saveGrade(gradeBook, userContext = null) {
     if (gradeBook.id) {
-      const existing = await GradeBookRepository.findById(gradeBook.id);
-      // Quy tắc nghiệp vụ: Nếu trạng thái là LOCKED -> Chặn không cho sửa
-      if (existing && existing.status === 'LOCKED') {
+      const existing = await this.gradeBookRepo.findById(gradeBook.id);
+      if (existing && new GradeBook(existing).isLocked()) {
         throw new Error('Sổ điểm môn học này đã bị Ban Giám Hiệu khóa và không thể chỉnh sửa.');
       }
     }
 
-    // Tự động tính điểm trung bình môn và xếp loại theo Thông tư 22
     const calculated = this.calculateTBM(gradeBook);
-    const saved = await GradeBookRepository.save(calculated);
+    const saved = await this.gradeBookRepo.save(calculated);
 
-    // Kích hoạt ghi vết kiểm toán (Audit Logger) theo sơ đồ SD-02
-    AuditLogger.log({
-      action: 'UPDATE_GRADE',
-      user: userContext?.username || 'system',
-      role: userContext?.role || 'GV',
-      entity: 'grade_books',
-      entityId: saved?.id || gradeBook?.id || gradeBook?.studentCode,
-      newValue: {
-        averageScore: calculated.averageScore,
-        gradeLetter: calculated.gradeLetter,
-        studentCode: gradeBook.studentCode || gradeBook.student_code,
-      },
-      ipAddress: userContext?.ipAddress || '127.0.0.1',
-    });
+    if (this.auditLogger) {
+      this.auditLogger.log({
+        action: 'UPDATE_GRADE',
+        user: userContext?.username || 'system',
+        role: userContext?.role || 'GV',
+        entity: 'grade_books',
+        entityId: saved?.id || gradeBook?.id || gradeBook?.studentCode,
+        newValue: {
+          averageScore: calculated.averageScore,
+          gradeLetter: calculated.gradeLetter,
+          studentCode: gradeBook.studentCode || gradeBook.student_code,
+        },
+        ipAddress: userContext?.ipAddress || '127.0.0.1',
+      });
+    }
 
     return saved;
   }
 
   /**
-   * Lưu điểm hàng loạt cho danh sách nhiều học sinh (phục vụ chức năng Lưu Toàn Bộ Sổ Điểm)
-   * Quản lý giao dịch nguyên tử (ACID Transaction) thông qua UnitOfWork theo đúng thiết kế SD-02.
+   * Lưu điểm hàng loạt cho cả lớp bên trong giao dịch UnitOfWork nguyên tử
    * @async
-   * @param {Array<Object>} gradeBooks - Mảng các bản ghi điểm
-   * @param {Object} [userContext=null] - Ngữ cảnh người dùng (username, role, ipAddress)
-   * @returns {Promise<Array<Object>>} Mảng các bản ghi đã lưu
-   * @throws {Error} Nếu phát hiện bất kỳ bản ghi nào đã bị khóa hoặc lỗi giao dịch
+   * @param {Array<Object>} gradeBooks - Danh sách bản ghi điểm
+   * @param {Object|null} [userContext=null] - Ngữ cảnh người thực hiện
+   * @returns {Promise<Array<Object>>}
    */
-  static async saveAllGrades(gradeBooks, userContext = null) {
-    // 1. Khởi tạo đối tượng UnitOfWork và bắt đầu Transaction
-    const uow = new UnitOfWork();
-    await uow.beginTransaction();
+  async saveAllGrades(gradeBooks, userContext = null) {
+    const uow = this.unitOfWorkFactory ? this.unitOfWorkFactory() : null;
+    if (uow) await uow.beginTransaction();
 
     try {
       const savedList = [];
       for (const gb of gradeBooks) {
         if (gb.id) {
-          const existing = await GradeBookRepository.findById(gb.id);
-          if (existing && existing.status === 'LOCKED') {
+          const existing = await this.gradeBookRepo.findById(gb.id);
+          if (existing && new GradeBook(existing).isLocked()) {
             throw new Error(`Điểm của học sinh ${gb.studentCode || gb.student_code} đã bị khóa sổ.`);
           }
         }
-        // 2. Tính TBM chuẩn Thông tư 22
         const calculated = this.calculateTBM(gb);
-        // 3. Thực thi lưu từng dòng điểm bên trong transaction UnitOfWork
-        const saved = await GradeBookRepository.save(calculated, uow);
+        const saved = await this.gradeBookRepo.save(calculated, uow);
         savedList.push(saved);
       }
 
-      // 4. Xác nhận commit vĩnh viễn toàn bộ thay đổi vào PostgreSQL
-      await uow.commit();
+      if (uow) await uow.commit();
 
-      // 5. Kích hoạt ghi vết kiểm toán (Audit Logger) sau khi commit thành công
-      AuditLogger.log({
-        action: 'GRADE_BATCH_UPDATE',
-        user: userContext?.username || 'system',
-        role: userContext?.role || 'GV',
-        entity: 'grade_books',
-        entityId: savedList[0]?.id || 'BATCH',
-        newValue: { count: savedList.length },
-        ipAddress: userContext?.ipAddress || '127.0.0.1',
-      });
+      if (this.auditLogger) {
+        this.auditLogger.log({
+          action: 'GRADE_BATCH_UPDATE',
+          user: userContext?.username || 'system',
+          role: userContext?.role || 'GV',
+          entity: 'grade_books',
+          entityId: savedList[0]?.id || 'BATCH',
+          newValue: { count: savedList.length },
+          ipAddress: userContext?.ipAddress || '127.0.0.1',
+        });
+      }
 
       return savedList;
     } catch (err) {
-      // 6. Hoàn tác toàn bộ 100% nếu có bất kỳ lỗi nào phát sinh
-      await uow.rollback();
+      if (uow) await uow.rollback();
       throw err;
     }
   }
 
   /**
-   * Khóa sổ điểm môn học của một lớp (Chỉ dành cho Ban Giám Hiệu hoặc GV chốt sổ)
-   * Kèm theo ghi vết kiểm toán để theo dõi lịch sử chốt sổ.
+   * Khóa sổ điểm môn học của một lớp kèm ghi nhận nhật ký kiểm toán
    * @async
    * @param {string} className - Tên lớp
    * @param {string} subjectName - Tên môn học
-   * @param {Object} [userContext=null] - Thông tin tài khoản người thực hiện
+   * @param {Object|null} [userContext=null] - Ngữ cảnh người khóa sổ
+   * @returns {Promise<void>}
    */
-  static async lockGradeSheet(className, subjectName, userContext = null) {
-    await GradeBookRepository.updateStatusByClassAndSubject(className, subjectName, 'LOCKED');
+  async lockGradeSheet(className, subjectName, userContext = null) {
+    await this.gradeBookRepo.updateStatusByClassAndSubject(className, subjectName, 'LOCKED');
 
-    // Ghi vết kiểm toán khóa sổ
-    AuditLogger.log({
-      action: 'LOCK_GRADEBOOK',
-      user: userContext?.username || 'system',
-      role: userContext?.role || 'GV',
-      entity: 'grade_books',
-      entityId: `${className}_${subjectName}`,
-      newValue: { status: 'LOCKED' },
-      ipAddress: userContext?.ipAddress || '127.0.0.1',
-    });
+    if (this.auditLogger) {
+      this.auditLogger.log({
+        action: 'LOCK_GRADEBOOK',
+        user: userContext?.username || 'system',
+        role: userContext?.role || 'GV',
+        entity: 'grade_books',
+        entityId: `${className}_${subjectName}`,
+        newValue: { status: 'LOCKED' },
+        ipAddress: userContext?.ipAddress || '127.0.0.1',
+      });
+    }
   }
 
   /**
-   * Mở khóa sổ điểm môn học cho phép giáo viên chỉnh sửa lại theo phê duyệt của BGH
-   * Kèm theo ghi vết kiểm toán để đảm bảo tính giải trình.
+   * Mở khóa sổ điểm môn học theo phê duyệt của Ban Giám Hiệu kèm ghi nhận nhật ký kiểm toán
    * @async
    * @param {string} className - Tên lớp
    * @param {string} subjectName - Tên môn học
-   * @param {Object} [userContext=null] - Thông tin tài khoản người duyệt mở khóa
+   * @param {Object|null} [userContext=null] - Ngữ cảnh người mở khóa
+   * @returns {Promise<void>}
    */
-  static async unlockGradeSheet(className, subjectName, userContext = null) {
-    await GradeBookRepository.updateStatusByClassAndSubject(className, subjectName, 'APPROVED');
+  async unlockGradeSheet(className, subjectName, userContext = null) {
+    await this.gradeBookRepo.updateStatusByClassAndSubject(className, subjectName, 'APPROVED');
 
-    // Ghi vết kiểm toán mở khóa sổ
-    AuditLogger.log({
-      action: 'UNLOCK_GRADEBOOK',
-      user: userContext?.username || 'system',
-      role: userContext?.role || 'BGH',
-      entity: 'grade_books',
-      entityId: `${className}_${subjectName}`,
-      newValue: { status: 'APPROVED' },
-      ipAddress: userContext?.ipAddress || '127.0.0.1',
-    });
+    if (this.auditLogger) {
+      this.auditLogger.log({
+        action: 'UNLOCK_GRADEBOOK',
+        user: userContext?.username || 'system',
+        role: userContext?.role || 'BGH',
+        entity: 'grade_books',
+        entityId: `${className}_${subjectName}`,
+        newValue: { status: 'APPROVED' },
+        ipAddress: userContext?.ipAddress || '127.0.0.1',
+      });
+    }
   }
 
   /**
-   * Kiểm tra tính hợp lệ của một cột điểm thành phần (PBI-32).
-   * Cho phép giá trị rỗng (null/undefined/'') nếu giáo viên chưa nhập,
-   * nhưng nếu có giá trị thì bắt buộc phải là số thực nằm trong đoạn [0.0, 10.0].
-   * @param {number|string|null|undefined} score - Giá trị điểm cần kiểm tra
-   * @param {string} fieldName - Tên hiển thị của cột điểm để báo lỗi rõ ràng
-   * @throws {Error} Nếu điểm không phải số hợp lệ hoặc nằm ngoài phạm vi 0.0 - 10.0
+   * Học sinh nộp đơn phúc khảo điểm môn học và gửi thông báo cho giáo viên bộ môn
+   * @async
+   * @param {{ studentCode: string, subjectName: string, semester: string, schoolYear?: string, reason?: string, currentScore?: number|null }} payload
+   * @returns {Promise<{ id: string, status: string }>}
+   */
+  async submitReviewRequest({ studentCode, subjectName, semester, schoolYear, reason, currentScore }) {
+    const id = `REVIEW-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const record = {
+      id,
+      studentCode,
+      subjectName,
+      semester: semester ?? 'HK1',
+      schoolYear: schoolYear ?? '2024-2025',
+      reason: reason ?? '',
+      currentScore: currentScore ?? null,
+      status: 'PENDING',
+      createdAt: new Date().toISOString(),
+      requestType: 'GRADE_REVIEW',
+    };
+
+    if (!global._gradeReviewRequests) global._gradeReviewRequests = [];
+    global._gradeReviewRequests.push(record);
+
+    if (this.notificationService) {
+      try {
+        await this.notificationService.notify({
+          title:           `Phúc khảo điểm: ${subjectName}`,
+          content:         `Học sinh ${studentCode} yêu cầu phúc khảo môn ${subjectName} ${semester}. Lý do: ${reason ?? '(không có)'}`,
+          type:            'GRADE_REVIEW_REQUEST',
+          senderId:        studentCode,
+          senderRole:      'STUDENT',
+          recipients:      ['GV', 'GVBM'],
+          relatedClass:    null,
+          relatedSemester: semester,
+        });
+      } catch (_notifyErr) {
+        console.warn('[GradeBookService] submitReviewRequest: notification không gửi được:', _notifyErr?.message);
+      }
+    }
+
+    return { id, status: 'PENDING' };
+  }
+
+  /**
+   * Lấy danh sách đơn phúc khảo điểm đang chờ xử lý (PENDING)
+   * @param {{ subjectName?: string }} [filter={}]
+   * @returns {Array<Object>}
+   */
+  getReviewRequests({ subjectName } = {}) {
+    let list = global._gradeReviewRequests ?? [];
+    if (subjectName) {
+      list = list.filter((r) => r.subjectName === subjectName);
+    }
+    return list.filter((r) => r.status === 'PENDING');
+  }
+
+  /**
+   * Gửi Phiếu báo điểm học kỳ chuẩn Thông tư 22 qua email cho Phụ huynh
+   * @async
+   * @param {{ studentCode: string, to?: string, semester?: string, schoolYear?: string, userContext?: Object }} params
+   * @returns {Promise<{ targetEmail: string }>}
+   * @throws {Error} Khi thiếu địa chỉ email phụ huynh hoặc chưa cấu hình emailGateway
+   */
+  async sendReportEmail({ studentCode, to, semester = 'HK1', schoolYear = '2025-2026', userContext = null }) {
+    const allGrades = await this.getGrades({ studentCode });
+    const filteredGrades = semester
+      ? allGrades.filter((g) => !g.semester || g.semester === semester)
+      : allGrades;
+
+    const parentInfo = this.userRepo
+      ? await this.userRepo.findParentEmailByStudentCode(studentCode)
+      : null;
+    const targetEmail = typeof to === 'string' && to.trim() ? to.trim() : parentInfo?.email;
+
+    if (!targetEmail) {
+      const err = new Error('Không tìm thấy email phụ huynh cho học sinh này. Vui lòng nhập địa chỉ email người nhận.');
+      err.status = 400;
+      throw err;
+    }
+
+    if (!this.emailGateway) {
+      throw new Error('Dịch vụ gửi email chưa được khởi tạo.');
+    }
+
+    const firstRow = filteredGrades[0] || allGrades[0] || {};
+    await this.emailGateway.sendGradeReportEmail({
+      to: targetEmail,
+      parentName: parentInfo?.full_name,
+      studentCode,
+      studentName: firstRow.studentName || firstRow.student_name || studentCode,
+      className: firstRow.className || firstRow.class_name || '—',
+      semester,
+      schoolYear,
+      grades: filteredGrades,
+    });
+
+    if (this.auditLogger) {
+      this.auditLogger.log({
+        action: 'SEND_GRADE_REPORT_EMAIL',
+        user: userContext?.username || 'system',
+        role: userContext?.role || 'GVCN',
+        entity: 'grade_books',
+        entityId: studentCode,
+        newValue: { to: targetEmail, semester, count: filteredGrades.length },
+        ipAddress: userContext?.ipAddress || '127.0.0.1',
+      });
+    }
+
+    return { targetEmail };
+  }
+
+  /**
+   * Kiểm tra tính hợp lệ của một cột điểm thành phần trong biên [0.0, 10.0] (PBI-32)
+   * @param {number|string|null|undefined} score - Giá trị điểm
+   * @param {string} fieldName - Nhãn cột điểm
+   * @throws {Error} Nếu điểm không phải số hoặc nằm ngoài [0.0, 10.0]
    */
   static validateScoreRange(score, fieldName) {
     if (score === null || score === undefined || score === '') {
@@ -346,30 +495,19 @@ export class GradeBookService {
   }
 
   /**
-   * Thuật toán tính Điểm trung bình môn học kỳ (ĐTBmhk) theo Quy chế Thông tư 22/2021/TT-BGDĐT:
-   *   - Kiểm tra biên điểm [0.0, 10.0] cho toàn bộ cột điểm trước khi tính toán.
-   *   - Đánh giá thường xuyên (ĐĐGtx): Miệng (hệ số 1), 15 phút (hệ số 1).
-   *   - Đánh giá giữa kỳ (ĐĐGgk): 1 tiết (hệ số 2), Giữa kỳ (hệ số 2).
-   *   - Đánh giá cuối kỳ (ĐĐGck): Cuối kỳ (hệ số 3).
-   *   - Tổng trọng số: 1 + 1 + 2 + 2 + 3 = 9.
-   *   - Kết quả làm tròn đến 1 chữ số thập phân.
+   * Thuật toán tính Điểm trung bình môn học kỳ (ĐTBmhk) theo Quy chế Thông tư 22/2021/TT-BGDĐT
    * @param {Object} gb - Bản ghi điểm học sinh
    * @returns {Object} Bản ghi đã bổ sung averageScore và gradeLetter
-   * @throws {Error} Nếu có cột điểm nào vượt ngoài phạm vi [0.0, 10.0]
    */
   static calculateTBM(gb) {
-    // Kiểm tra biên điểm 0.0 - 10.0 cho toàn bộ các cột điểm thành phần (PBI-32)
-    this.validateScoreRange(gb.scoreOral ?? gb.score_oral, 'Miệng (lần 1)');
-    this.validateScoreRange(gb.scoreOral2 ?? gb.score_oral_2, 'Miệng (lần 2)');
-    this.validateScoreRange(gb.score15m ?? gb.score_15m, '15 phút (lần 1)');
-    this.validateScoreRange(gb.score15m2 ?? gb.score_15m_2, '15 phút (lần 2)');
-    this.validateScoreRange(gb.score1Hour ?? gb.score_1hour, '1 tiết');
-    this.validateScoreRange(gb.scoreMidTerm ?? gb.score_mid_term, 'Giữa kỳ');
-    this.validateScoreRange(gb.scoreFinalTerm ?? gb.score_final_term, 'Cuối kỳ');
+    GradeBookService.validateScoreRange(gb.scoreOral ?? gb.score_oral, 'Miệng (lần 1)');
+    GradeBookService.validateScoreRange(gb.scoreOral2 ?? gb.score_oral_2, 'Miệng (lần 2)');
+    GradeBookService.validateScoreRange(gb.score15m ?? gb.score_15m, '15 phút (lần 1)');
+    GradeBookService.validateScoreRange(gb.score15m2 ?? gb.score_15m_2, '15 phút (lần 2)');
+    GradeBookService.validateScoreRange(gb.score1Hour ?? gb.score_1hour, '1 tiết');
+    GradeBookService.validateScoreRange(gb.scoreMidTerm ?? gb.score_mid_term, 'Giữa kỳ');
+    GradeBookService.validateScoreRange(gb.scoreFinalTerm ?? gb.score_final_term, 'Cuối kỳ');
 
-    // Hướng A: NULL = 0, mẫu số cố định = 9 (theo BR-01)
-    // TBM = (oral×1 + oral2×1 + 15'×1 + 15'_2×1 + 1tiết×2 + giữaHK×2 + cuốiHK×3) / 9
-    // Ô nào chưa nhập (null/undefined) được coi là 0.
     const toNum = (v) => (v != null && !isNaN(parseFloat(v))) ? parseFloat(v) : 0;
 
     const oral  = toNum(gb.scoreOral ?? gb.score_oral);
@@ -395,5 +533,14 @@ export class GradeBookService {
     gb.grade_letter = gb.gradeLetter;
 
     return gb;
+  }
+
+  /**
+   * Phương thức cá thể ủy quyền sang thuật toán tính ĐTBmhk tĩnh
+   * @param {Object} gb - Bản ghi điểm học sinh
+   * @returns {Object}
+   */
+  calculateTBM(gb) {
+    return GradeBookService.calculateTBM(gb);
   }
 }

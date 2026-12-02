@@ -25,7 +25,7 @@ export class PaymentRepository {
    * @param {string} orderCode - Mã giao dịch duy nhất (VD: HP1731510000001)
    * @returns {Promise<Object|null>}
    */
-  static async findByOrderCode(orderCode) {
+  async findByOrderCode(orderCode) {
     const res = await query('SELECT * FROM payments WHERE order_code = $1 LIMIT 1', [orderCode]);
     if (res && res.rows) return res.rows[0] || null;
 
@@ -38,7 +38,7 @@ export class PaymentRepository {
    * @param {number|string} id
    * @returns {Promise<Object|null>}
    */
-  static async findById(id) {
+  async findById(id) {
     const res = await query('SELECT * FROM payments WHERE id = $1 LIMIT 1', [id]);
     if (res && res.rows) return res.rows[0] || null;
 
@@ -51,7 +51,7 @@ export class PaymentRepository {
    * @param {number} tuitionId
    * @returns {Promise<Object|null>}
    */
-  static async findActiveSessionByTuitionId(tuitionId) {
+  async findActiveSessionByTuitionId(tuitionId) {
     const res = await query(
       `SELECT * FROM payments 
        WHERE tuition_id = $1 AND status IN ('OPEN', 'PENDING') AND expires_at > NOW() 
@@ -72,7 +72,7 @@ export class PaymentRepository {
    * @param {string} studentCode
    * @returns {Promise<Array>}
    */
-  static async findByStudentCode(studentCode) {
+  async findByStudentCode(studentCode) {
     const res = await query(
       'SELECT * FROM payments WHERE student_code = $1 ORDER BY created_at DESC',
       [studentCode]
@@ -89,7 +89,7 @@ export class PaymentRepository {
    * @param {Object} paymentData
    * @returns {Promise<Object>}
    */
-  static async create(paymentData) {
+  async create(paymentData) {
     const {
       orderCode,
       tuitionId,
@@ -140,7 +140,7 @@ export class PaymentRepository {
    * @param {Object} updates - Các trường cần cập nhật
    * @returns {Promise<Object>}
    */
-  static async updateStatus(id, { status, receiptNo = null, bankTransactionId = null, paidAt = null, note = null, client = null }) {
+  async updateStatus(id, { status, receiptNo = null, bankTransactionId = null, paidAt = null, note = null, client = null }) {
     const sql = `
       UPDATE payments
       SET status = $1,
@@ -181,7 +181,7 @@ export class PaymentRepository {
    * Lấy danh sách các khoản thanh toán chờ duyệt dành cho Thủ quỹ / Kế toán
    * @returns {Promise<Array>}
    */
-  static async findPendingPayments() {
+  async findPendingPayments() {
     const res = await query(
       `SELECT p.*, t.student_name, t.class_name, t.semester, t.school_year
        FROM payments p

@@ -1,19 +1,39 @@
-import { DashboardRepository } from '../repositories/DashboardRepository.js';
+/**
+ * ==============================================================================
+ * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+ * ==============================================================================
+ * Tệp: members/member3_Backend_DB/school-management-nodejs/src/services/DashboardService.js
+ * Vai trò: Tầng Nghiệp Vụ Tổng Hợp Thống Kê Dashboard BGH & GVCN (Dashboard Use Cases)
+ * Kiến trúc: Clean Architecture - Tầng Ứng Dụng (Application Business Rules)
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Áp dụng Constructor DI, gỡ import cứng DashboardRepository)
+ * Mô tả:
+ *   - Tổng hợp các chỉ số KPI toàn trường cho Ban Giám Hiệu và lớp chủ nhiệm cho GVCN.
+ * ==============================================================================
+ */
 
 /**
- * DashboardService — Tầng business logic cho Dashboard BGH.
- * Tổng hợp dữ liệu từ Repository, tính toán và trả về DTO sạch cho Controller.
+ * Lớp DashboardService - Tính toán và tổng hợp số liệu thống kê tổng quan
  */
 export class DashboardService {
   static ATTENDANCE_THRESHOLD = 80; // % chuyên cần tối thiểu
   static GPA_THRESHOLD = 5.0;       // GPA tối thiểu đạt học lực
 
   /**
-   * Lấy toàn bộ dữ liệu cho Dashboard BGH.
-   * @returns {Promise<DashboardBGHDto>}
+   * Khởi tạo DashboardService với DashboardRepository tiêm qua Constructor DI
+   * @param {Object} deps - Phụ thuộc nghiệp vụ
+   * @param {Object} deps.dashboardRepo - Kho dữ liệu thống kê Dashboard
    */
-  static async getBGHSummary() {
-    // Chạy song song các truy vấn độc lập để tối ưu thời gian phản hồi
+  constructor({ dashboardRepo }) {
+    this.dashboardRepo = dashboardRepo;
+  }
+
+  /**
+   * Tổng hợp dữ liệu KPI toàn trường dành cho Dashboard Ban Giám Hiệu
+   * @async
+   * @returns {Promise<Object>}
+   */
+  async getBGHSummary() {
     const [
       totalStudents,
       totalTeachers,
@@ -23,28 +43,25 @@ export class DashboardService {
       rawLowGpaStudents,
       rawTrend,
     ] = await Promise.all([
-      DashboardRepository.countActiveStudents(),
-      DashboardRepository.countTeachers(),
-      DashboardRepository.getOverallAttendanceSummary(),
-      DashboardRepository.getOverallPassingSummary(),
-      DashboardRepository.getAttendanceSummaryByClass(),
-      DashboardRepository.findStudentsBelowGpa(this.GPA_THRESHOLD),
-      DashboardRepository.getAttendanceTrendByWeek(5),
+      this.dashboardRepo.countActiveStudents(),
+      this.dashboardRepo.countTeachers(),
+      this.dashboardRepo.getOverallAttendanceSummary(),
+      this.dashboardRepo.getOverallPassingSummary(),
+      this.dashboardRepo.getAttendanceSummaryByClass(),
+      this.dashboardRepo.findStudentsBelowGpa(DashboardService.GPA_THRESHOLD),
+      this.dashboardRepo.getAttendanceTrendByWeek(5),
     ]);
 
-    // ── Tỉ lệ chuyên cần toàn trường ──────────────────────────────────────
     const attendanceRate =
       attendanceSummary && attendanceSummary.total > 0
         ? Math.round((attendanceSummary.present / attendanceSummary.total) * 100)
         : null;
 
-    // ── Tỉ lệ đạt học lực toàn trường ─────────────────────────────────────
     const passingRate =
       passingSummary && passingSummary.total > 0
         ? Math.round((passingSummary.passing / passingSummary.total) * 100)
         : null;
 
-    // ── Lớp có tỉ lệ chuyên cần dưới ngưỡng ──────────────────────────────
     const lowAttendanceClasses = classSummaries
       .map((cls) => ({
         classId: cls.className,
@@ -53,10 +70,9 @@ export class DashboardService {
         tileChuyenCan: Math.round((cls.present / cls.total) * 100),
         soHSduoiNguong: cls.total - cls.present,
       }))
-      .filter((cls) => cls.tileChuyenCan < this.ATTENDANCE_THRESHOLD)
+      .filter((cls) => cls.tileChuyenCan < DashboardService.ATTENDANCE_THRESHOLD)
       .sort((a, b) => a.tileChuyenCan - b.tileChuyenCan);
 
-    // ── Học sinh học lực yếu ───────────────────────────────────────────────
     const lowGpaStudents = rawLowGpaStudents.map((s) => ({
       id: s.id,
       studentCode: s.student_code,
@@ -66,8 +82,7 @@ export class DashboardService {
       academicRank: s.academic_rank,
     }));
 
-    // ── Xu hướng chuyên cần (từ mới → cũ, đảo lại thành cũ → mới) ────────
-    const attendanceTrend = rawTrend
+    const attendanceTrend = [...rawTrend]
       .reverse()
       .map((row) => ({
         week: `T.${row.weekStart}`,
@@ -89,45 +104,42 @@ export class DashboardService {
   }
 
   /**
-   * Lấy toàn bộ dữ liệu cho Dashboard GVCN.
-   * @param {number} gvcnUserId - user.id từ JWT (trusted) của GVCN đang đăng nhập
+   * Tổng hợp dữ liệu lớp chủ nhiệm dành cho Dashboard Giáo Viên Chủ Nhiệm
+   * @async
+   * @param {number} gvcnUserId - ID người dùng GVCN từ JWT
+   * @returns {Promise<Object>}
    */
-  static async getGVCNSummary(gvcnUserId) {
-    // Bước 1: lấy thông tin lớp + học sinh qua homeroom_teacher_id FK
-    const { classInfo, students } = await DashboardRepository.getHomeroomClassByGvcnId(gvcnUserId);
+  async getGVCNSummary(gvcnUserId) {
+    const { classInfo, students } = await this.dashboardRepo.getHomeroomClassByGvcnId(gvcnUserId);
 
     if (!classInfo) {
       return {
-        classInfo:        null,
-        students:         [],
-        todayAttendance:  null,
-        pendingLeaves:    [],
-        conductSummary:   [],
+        classInfo:       null,
+        students:        [],
+        todayAttendance: null,
+        pendingLeaves:   [],
+        conductSummary:  [],
       };
     }
 
-    const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+    const today = new Date().toISOString().slice(0, 10);
 
-    // Bước 2: fetch song song điểm danh hôm nay, đơn nghỉ, hạnh kiểm
     const [todayAttendance, pendingLeaves, rawConduct] = await Promise.all([
-      DashboardRepository.getTodayAttendance(classInfo.id, today),
-      DashboardRepository.getPendingLeaveRequests(classInfo.id),
-      DashboardRepository.getConductSummary(classInfo.id),
+      this.dashboardRepo.getTodayAttendance(classInfo.id, today),
+      this.dashboardRepo.getPendingLeaveRequests(classInfo.id),
+      this.dashboardRepo.getConductSummary(classInfo.id),
     ]);
 
-    // Tính tỉ lệ chuyên cần hôm nay
     const totalStudents = students.length;
     let attendanceRate  = null;
     if (todayAttendance && todayAttendance.total > 0) {
       attendanceRate = Math.round((todayAttendance.present / todayAttendance.total) * 100);
     }
 
-    // Phân bố hạnh kiểm dưới dạng map { Tốt: n, Khá: n, ... }
     const conductMap = {};
     for (const item of rawConduct) {
       conductMap[item.rank] = item.count;
     }
-    const goodCount = conductMap['Giỏi'] ?? 0 + (conductMap['Khá'] ?? 0);
     const conductPct = totalStudents > 0
       ? Math.round(((conductMap['Giỏi'] ?? 0) / totalStudents) * 100)
       : 0;

@@ -1,30 +1,62 @@
-import { AttendanceService } from '../services/AttendanceService.js';
+/**
+ * ==============================================================================
+ * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+ * ==============================================================================
+ * Tệp: members/member3_Backend_DB/school-management-nodejs/src/controllers/AttendanceController.js
+ * Vai trò: Bộ Điều Khiển HTTP Điểm Danh Chuyên Cần (Attendance Controller)
+ * Kiến trúc: Clean Architecture - Tầng Giao Tiếp Ngoại Vi (Interface Adapters)
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Chuyển sang Instance Class + Constructor DI)
+ * ==============================================================================
+ */
 
+/**
+ * Lớp AttendanceController - Xử lý các điểm cuối HTTP chuyên cần 2 cấp
+ */
 export class AttendanceController {
-  static async getAttendance(req, res) {
+  /**
+   * Khởi tạo AttendanceController với AttendanceService tiêm qua Constructor DI
+   * @param {Object} deps - Phụ thuộc được tiêm vào
+   * @param {Object} deps.attendanceService - Dịch vụ nghiệp vụ chuyên cần
+   */
+  constructor({ attendanceService }) {
+    this.attendanceService = attendanceService;
+  }
+
+  /**
+   * GET /api/attendance - Lấy danh sách điểm danh (cưỡng chế lớp chủ nhiệm đối với GVCN)
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async getAttendance(req, res) {
     try {
-      // GVCN scope: force className to their assigned class
       if (req.user?.role === 'GVCN') {
         if (req.gvcnClassName === '__NO_CLASS__') {
           return res.status(403).json({ success: false, message: 'GVCN chưa được phân công lớp chủ nhiệm.', code: 'GVCN_NOT_ASSIGNED' });
         }
         const forcedQuery = { ...req.query, className: req.gvcnClassName };
         delete forcedQuery.studentCode;
-        const records = await AttendanceService.getAttendance(forcedQuery);
+        const records = await this.attendanceService.getAttendance(forcedQuery);
         return res.json(records);
       }
-      // Truyền thêm period (nếu có) cho filter theo tiết
-      const records = await AttendanceService.getAttendance(req.query);
+      const records = await this.attendanceService.getAttendance(req.query);
       return res.json(records);
     } catch (err) {
       return res.status(500).json({ success: false, message: err.message });
     }
   }
 
-  static async getAttendanceSummary(req, res) {
+  /**
+   * GET /api/attendance/summary - Thống kê tỉ lệ chuyên cần theo lớp cho BGH
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async getAttendanceSummary(req, res) {
     try {
       const { dateFrom, dateTo, className } = req.query;
-      const result = await AttendanceService.getAttendanceSummaryForBGH({ dateFrom, dateTo, className });
+      const result = await this.attendanceService.getAttendanceSummaryForBGH({ dateFrom, dateTo, className });
       return res.json({ success: true, ...result });
     } catch (err) {
       console.error('[AttendanceController] getAttendanceSummary error:', err);
@@ -32,28 +64,31 @@ export class AttendanceController {
     }
   }
 
-  static async saveAttendance(req, res) {
+  /**
+   * POST /api/attendance/save - Lưu điểm danh đơn lẻ hoặc hàng loạt cả lớp
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async saveAttendance(req, res) {
     try {
-      const payload = req.body;
-      // username người điểm danh lấy từ JWT (trusted) — không lấy từ body
+      const payload = req.body ?? {};
       const recordedBy = req.user?.username ?? null;
 
-      // ── Chuẩn hóa thành mảng flat records ──
       let records = [];
       if (Array.isArray(payload)) {
         records = payload;
       } else if (Array.isArray(payload.entries)) {
         records = payload.entries.map((entry) => ({
-          studentCode:  entry.studentCode  || entry.student_code,
-          studentName:  entry.studentName  || entry.student_name  || '',
-          status:       entry.status,
-          lateMinutes:  entry.lateMinutes  != null ? Number(entry.lateMinutes)  : 0,
-          className:    entry.className    || entry.class_name    || payload.className || payload.class_name,
-          attDate:      entry.attDate      || entry.att_date      || payload.attDate   || payload.att_date,
-          // period từ wrapper (áp dụng cho tất cả entries) hoặc từng entry (nếu mixed)
-          period:       entry.period       != null ? Number(entry.period)       : (payload.period != null ? Number(payload.period) : 0),
-          subjectName:  entry.subjectName  || entry.subject_name  || payload.subjectName || null,
-          recordedBy,   // luôn lấy từ JWT
+          studentCode: entry.studentCode || entry.student_code,
+          studentName: entry.studentName || entry.student_name || '',
+          status:      entry.status,
+          lateMinutes: entry.lateMinutes != null ? Number(entry.lateMinutes) : 0,
+          className:   entry.className   || entry.class_name   || payload.className || payload.class_name,
+          attDate:     entry.attDate     || entry.att_date     || payload.attDate   || payload.att_date,
+          period:      entry.period      != null ? Number(entry.period)      : (payload.period != null ? Number(payload.period) : 0),
+          subjectName: entry.subjectName || entry.subject_name || payload.subjectName || null,
+          recordedBy,
         }));
       } else {
         records = [{ ...payload, recordedBy }];
@@ -63,7 +98,6 @@ export class AttendanceController {
         return res.status(400).json({ success: false, message: 'Không có dữ liệu điểm danh để lưu.' });
       }
 
-      // ── GVCN scope check ──
       if (req.user?.role === 'GVCN') {
         if (req.gvcnClassName === '__NO_CLASS__') {
           return res.status(403).json({ success: false, message: 'GVCN chưa được phân công lớp chủ nhiệm.', code: 'GVCN_NOT_ASSIGNED' });
@@ -76,7 +110,7 @@ export class AttendanceController {
         }
       }
 
-      const saved = await AttendanceService.saveAllAttendance(records);
+      const saved = await this.attendanceService.saveAllAttendance(records);
       return res.json({
         success: true,
         message: `Đã lưu ${saved.length} bản ghi điểm danh thành công!`,

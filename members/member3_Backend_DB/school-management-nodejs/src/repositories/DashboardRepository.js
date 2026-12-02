@@ -1,3 +1,15 @@
+/**
+ * ==============================================================================
+ * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+ * ==============================================================================
+ * Tệp: members/member3_Backend_DB/school-management-nodejs/src/repositories/DashboardRepository.js
+ * Vai trò: Kho Dữ Liệu Thống Kê Dashboard BGH & GVCN (Dashboard Data Access Repository)
+ * Kiến trúc: Clean Architecture - Tầng Giao Tiếp Dữ Liệu (Interface Adapters / Data Access)
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Chuyển sang Instance Class)
+ * ==============================================================================
+ */
+
 import { querySafe as query } from '../config/db.js';
 
 /**
@@ -6,7 +18,7 @@ import { querySafe as query } from '../config/db.js';
  */
 export class DashboardRepository {
   /** Đếm tổng học sinh đang học. */
-  static async countActiveStudents() {
+  async countActiveStudents() {
     const res = await query(
       `SELECT COUNT(*) AS total FROM students WHERE status = 'ACTIVE'`
     );
@@ -14,7 +26,7 @@ export class DashboardRepository {
   }
 
   /** Đếm tổng giáo viên (GV + GVCN). */
-  static async countTeachers() {
+  async countTeachers() {
     const res = await query(
       `SELECT COUNT(*) AS total FROM users WHERE role IN ('GV', 'GVCN')`
     );
@@ -25,7 +37,7 @@ export class DashboardRepository {
    * Tổng hợp điểm danh toàn trường.
    * @returns {{ total: number, present: number } | null}
    */
-  static async getOverallAttendanceSummary() {
+  async getOverallAttendanceSummary() {
     const res = await query(
       `SELECT
          COUNT(*) AS total,
@@ -43,7 +55,7 @@ export class DashboardRepository {
    * Tổng hợp học lực toàn trường (chỉ HS có GPA).
    * @returns {{ total: number, passing: number } | null}
    */
-  static async getOverallPassingSummary() {
+  async getOverallPassingSummary() {
     const res = await query(
       `SELECT
          COUNT(*) AS total,
@@ -62,7 +74,7 @@ export class DashboardRepository {
    * Tổng hợp tỉ lệ chuyên cần theo từng lớp.
    * @returns {Array<{ className, gvcnName, total, present }>}
    */
-  static async getAttendanceSummaryByClass() {
+  async getAttendanceSummaryByClass() {
     const res = await query(
       `SELECT
          a.class_name,
@@ -89,7 +101,7 @@ export class DashboardRepository {
    * @param {number} limit - Số lượng tối đa trả về
    * @returns {Array}
    */
-  static async findStudentsBelowGpa(threshold = 5.0, limit = 20) {
+  async findStudentsBelowGpa(threshold = 5.0, limit = 20) {
     const res = await query(
       `SELECT id, student_code, full_name, class_name, gpa, academic_rank
        FROM students
@@ -105,7 +117,7 @@ export class DashboardRepository {
   /**
    * Xu hướng chuyên cần theo tuần, lấy N tuần gần nhất.
    */
-  static async getAttendanceTrendByWeek(weeks = 5) {
+  async getAttendanceTrendByWeek(weeks = 5) {
     const res = await query(
       `SELECT
          TO_CHAR(DATE_TRUNC('week', att_date::date), 'DD/MM') AS week_start,
@@ -133,7 +145,7 @@ export class DashboardRepository {
    * Đây là cách tra cứu an toàn — dùng user.id từ JWT, không dùng chuỗi tên.
    * @param {number} gvcnUserId - req.user.id từ JWT đã xác thực
    */
-  static async getHomeroomClassByGvcnId(gvcnUserId) {
+  async getHomeroomClassByGvcnId(gvcnUserId) {
     // Tìm lớp qua homeroom_teacher_id FK
     const classRes = await query(
       `SELECT * FROM school_classes WHERE homeroom_teacher_id = $1 LIMIT 1`,
@@ -174,7 +186,7 @@ export class DashboardRepository {
    * @deprecated Dùng getHomeroomClassByGvcnId thay thế — method này dùng full_name string
    * matching không đáng tin cậy. Giữ lại để backward compat trong trường hợp cần.
    */
-  static async getHomeroomClassByGvcn(gvcnUsername) {
+  async getHomeroomClassByGvcn(gvcnUsername) {
     const userRes = await query(
       `SELECT full_name FROM users WHERE username = $1`,
       [gvcnUsername]
@@ -217,7 +229,7 @@ export class DashboardRepository {
    * @param {string} className
    * @param {string} todayStr  — YYYY-MM-DD
    */
-  static async getTodayAttendance(className, todayStr) {
+  async getTodayAttendance(className, todayStr) {
     const res = await query(
       `SELECT
          COUNT(*) AS total,
@@ -241,7 +253,7 @@ export class DashboardRepository {
   /**
    * Đơn xin nghỉ chờ duyệt của một lớp.
    */
-  static async getPendingLeaveRequests(className) {
+  async getPendingLeaveRequests(className) {
     const res = await query(
       `SELECT id, student_code, student_name, from_date, to_date, reason, status, created_at
        FROM leave_requests
@@ -265,7 +277,7 @@ export class DashboardRepository {
   /**
    * Phân bố hạnh kiểm của một lớp học theo chuẩn Thông tư 22 (Tốt, Khá, Đạt, Chưa đạt).
    */
-  static async getConductSummary(className) {
+  async getConductSummary(className) {
     const res = await query(
       `SELECT COALESCE(conduct_rank, 'Tốt') AS rank, COUNT(*) AS cnt
        FROM students

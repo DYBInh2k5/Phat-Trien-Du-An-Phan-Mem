@@ -55,7 +55,44 @@ export class GradeBook {
     this.average_score = this.averageScore;
     this.gradeLetter = data.gradeLetter || data.grade_letter || 'Chưa xếp loại'; // Đánh giá xếp loại môn học
     this.grade_letter = this.gradeLetter;
+    this.teacherName = data.teacherName ?? data.teacher_name ?? null; // Giáo viên phụ trách môn
+    this.teacher_name = this.teacherName;
     this.status = data.status || 'APPROVED';                                      // Trạng thái: DRAFT / APPROVED / LOCKED
+  }
+
+  /**
+   * Kiểm tra sổ điểm hiện tại có đang bị khóa chốt sổ bởi Ban Giám Hiệu hay không
+   * @returns {boolean} true nếu trạng thái là LOCKED
+   */
+  isLocked() {
+    return String(this.status).toUpperCase() === 'LOCKED';
+  }
+
+  /**
+   * Ràng buộc biên điểm hợp lệ trong đoạn [0.0, 10.0] theo Thông tư 22/2021/TT-BGDĐT.
+   * Bỏ qua null / undefined / chuỗi rỗng (chưa nhập điểm).
+   * @param {Object} scores - Đối tượng chứa các cột điểm thành phần
+   * @throws {Error} Nếu có cột điểm không phải số hoặc nằm ngoài [0.0, 10.0]
+   */
+  static validateScoreBounds(scores = {}) {
+    const fields = [
+      ['scoreOral', scores.scoreOral ?? scores.score_oral, 'Điểm miệng'],
+      ['score15m', scores.score15m ?? scores.score_15m, 'Điểm 15 phút'],
+      ['score1Hour', scores.score1Hour ?? scores.score_1hour, 'Điểm 1 tiết'],
+      ['scoreMidTerm', scores.scoreMidTerm ?? scores.score_mid_term, 'Điểm giữa kỳ'],
+      ['scoreFinalTerm', scores.scoreFinalTerm ?? scores.score_final_term, 'Điểm cuối kỳ'],
+    ];
+
+    for (const [, rawVal, label] of fields) {
+      if (rawVal === null || rawVal === undefined || rawVal === '') continue;
+      const num = Number(rawVal);
+      if (Number.isNaN(num)) {
+        throw new Error(`${label} không hợp lệ (phải là số trong khoảng 0.0 đến 10.0).`);
+      }
+      if (num < 0.0 || num > 10.0) {
+        throw new Error(`${label} vượt ngoài biên cho phép [0.0, 10.0]: nhận giá trị ${num}.`);
+      }
+    }
   }
 
   /**

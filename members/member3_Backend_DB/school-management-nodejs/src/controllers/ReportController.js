@@ -1,20 +1,38 @@
-import { ReportService } from '../services/ReportService.js';
-import { NotificationService } from '../services/NotificationService.js';
-import { ClosureRepository } from '../repositories/ClosureRepository.js';
+/**
+ * ==============================================================================
+ * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+ * ==============================================================================
+ * Tệp: members/member3_Backend_DB/school-management-nodejs/src/controllers/ReportController.js
+ * Vai trò: Bộ Điều Khiển HTTP Báo Cáo & Phê Duyệt Sổ Điểm BGH (Report Controller)
+ * Kiến trúc: Clean Architecture - Tầng Giao Tiếp Ngoại Vi (Interface Adapters)
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Xóa ClosureRepository khỏi Controller, chuyển sang Constructor DI)
+ * ==============================================================================
+ */
 
 /**
- * ReportController — Tầng HTTP cho trang Báo cáo BGH.
- * Chỉ nhận request, gọi Service, trả response — không chứa SQL hay business logic.
+ * Lớp ReportController - Xử lý các điểm cuối HTTP báo cáo thống kê của Ban Giám Hiệu
  */
 export class ReportController {
   /**
-   * GET /api/reports/bgh?semester=HK1&schoolYear=2024-2025
-   * Trả về toàn bộ dữ liệu cần thiết cho trang báo cáo BGH.
+   * Khởi tạo ReportController với ReportService tiêm qua Constructor DI
+   * @param {Object} deps - Phụ thuộc được tiêm vào
+   * @param {Object} deps.reportService - Dịch vụ báo cáo và phê duyệt sổ điểm
    */
-  static async getReportData(req, res) {
+  constructor({ reportService }) {
+    this.reportService = reportService;
+  }
+
+  /**
+   * GET /api/reports/bgh - Lấy toàn bộ dữ liệu thống kê báo cáo BGH
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async getReportData(req, res) {
     try {
       const { semester = 'HK1', schoolYear = '2024-2025' } = req.query;
-      const data = await ReportService.getReportData(semester, schoolYear);
+      const data = await this.reportService.getReportData(semester, schoolYear);
       return res.json({ success: true, ...data });
     } catch (err) {
       console.error('[ReportController] getReportData error:', err);
@@ -23,20 +41,21 @@ export class ReportController {
   }
 
   /**
-   * POST /api/reports/bgh/approve
-   * Body: { classId, semester, schoolYear }
-   * Ký duyệt sổ điểm một lớp.
+   * POST /api/reports/bgh/approve - Ký duyệt sổ điểm cho một lớp
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
    */
-  static async approveClass(req, res) {
+  async approveClass(req, res) {
     try {
-      const { classId, semester, schoolYear } = req.body;
+      const { classId, semester, schoolYear } = req.body ?? {};
       if (!classId || !semester || !schoolYear) {
         return res.status(400).json({
           success: false,
           message: 'Thiếu tham số: classId, semester, schoolYear',
         });
       }
-      const result = await ReportService.approveClass(classId, semester, schoolYear);
+      const result = await this.reportService.approveClass(classId, semester, schoolYear);
       return res.json({ success: true, data: result });
     } catch (err) {
       console.error('[ReportController] approveClass error:', err);
@@ -45,20 +64,21 @@ export class ReportController {
   }
 
   /**
-   * POST /api/reports/bgh/lock-all
-   * Body: { semester, schoolYear }
-   * Khóa sổ toàn trường.
+   * POST /api/reports/bgh/lock-all - Khóa sổ điểm toàn trường
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
    */
-  static async lockAll(req, res) {
+  async lockAll(req, res) {
     try {
-      const { semester, schoolYear } = req.body;
+      const { semester, schoolYear } = req.body ?? {};
       if (!semester || !schoolYear) {
         return res.status(400).json({
           success: false,
           message: 'Thiếu tham số: semester, schoolYear',
         });
       }
-      const result = await ReportService.lockAll(semester, schoolYear);
+      const result = await this.reportService.lockAll(semester, schoolYear);
       return res.json({
         success: true,
         message: `Đã khóa sổ ${result.lockedCount} lớp.`,
@@ -71,13 +91,14 @@ export class ReportController {
   }
 
   /**
-   * POST /api/reports/bgh/approve-unlock
-   * Body: { notificationId, classId, className, gvcnUsername, semester, schoolYear }
-   * BGH duyệt yêu cầu mở khóa sổ điểm.
+   * POST /api/reports/bgh/approve-unlock - Ban Giám Hiệu duyệt yêu cầu mở khóa sổ của GVCN
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
    */
-  static async approveBGHUnlock(req, res) {
+  async approveBGHUnlock(req, res) {
     try {
-      const { notificationId, classId, className, gvcnUsername, semester, schoolYear } = req.body;
+      const { notificationId, classId, className, gvcnUsername, semester, schoolYear } = req.body ?? {};
       if (!classId || !semester || !schoolYear || !gvcnUsername) {
         return res.status(400).json({
           success: false,
@@ -85,24 +106,14 @@ export class ReportController {
         });
       }
 
-      // Reset closure về 'approved' để GVCN có thể chỉnh sửa lại
-      // (không reset về 'submitted' vì submitted cũng là read-only với GVCN)
-      await ClosureRepository.updateStatus(classId, semester, schoolYear, 'approved');
-
-      // Đánh dấu notification đã xử lý nếu có
-      if (notificationId) {
-        await NotificationService.markRead(notificationId);
-      }
-
-      // Gửi notification cho GVCN biết đã được duyệt
-      await NotificationService.notify({
-        title:           `BGH đã duyệt mở khóa sổ điểm lớp ${className ?? classId}`,
-        type:            'unlock_approved',
-        senderId:        req.user?.username,
-        senderRole:      'BGH',
-        recipients:      [gvcnUsername],
-        relatedClass:    classId,
-        relatedSemester: semester,
+      await this.reportService.approveBGHUnlock({
+        notificationId,
+        classId,
+        className,
+        gvcnUsername,
+        semester,
+        schoolYear,
+        senderUsername: req.user?.username,
       });
 
       return res.json({ success: true, message: 'Đã duyệt mở khóa sổ điểm thành công.' });

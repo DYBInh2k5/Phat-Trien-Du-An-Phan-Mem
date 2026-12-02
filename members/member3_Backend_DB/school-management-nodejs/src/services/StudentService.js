@@ -3,37 +3,84 @@
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
  * ==============================================================================
  * Tệp: members/member3_Backend_DB/school-management-nodejs/src/services/StudentService.js
- * Vai trò: Tầng Nghiệp Vụ Hồ Sơ & Học Lực Học Sinh (Business Logic / Use Cases)
+ * Vai trò: Tầng Nghiệp Vụ Hồ Sơ & Học Lực Học Sinh (Student Use Cases)
  * Kiến trúc: Clean Architecture - Tầng Ứng Dụng (Application Business Rules)
  * Quy chuẩn giáo dục: Quy chế đánh giá xếp loại học sinh theo Thông tư 22/2021/TT-BGDĐT
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Chuyển sang Constructor DI & tiếp nhận ghi vết AuditLogger từ Controller)
  * Mô tả:
- *   - Tiếp nhận dữ liệu sạch từ StudentController và thực hiện kiểm tra logic nghiệp vụ.
- *   - Tự động quy đổi điểm trung bình (GPA) sang Danh hiệu học lực: Xuất sắc, Giỏi, Khá, Trung bình, Yếu.
- *   - Tính toán tổng hợp điểm GPA toàn diện dựa trên điểm trung bình các môn từ GradeBookRepository.
- *   - Độc lập hoàn toàn với framework HTTP (Express) và thư viện truy vấn SQL (pg).
+ *   - Quản lý hồ sơ học sinh, import hàng loạt, xóa an toàn có bắt lỗi ràng buộc khóa ngoại (FK).
+ *   - Tự động tính điểm GPA tổng hợp và xếp loại học lực theo Thông tư 22.
+ *   - Không import trực tiếp Repository hay AuditLogger; toàn bộ nhận qua Constructor DI.
  * ==============================================================================
  */
 
-import { StudentRepository } from '../repositories/StudentRepository.js';
-import { GradeBookRepository } from '../repositories/GradeBookRepository.js';
-
 /**
- * Lớp StudentService - Điều phối logic nghiệp vụ học sinh
+ * Lớp StudentService - Điều phối logic nghiệp vụ hồ sơ học sinh
  */
 export class StudentService {
   /**
-   * Import hàng loạt học sinh từ mảng JSON (chỉ BGH mới được gọi).
-   * Nghiệp vụ:
-   *   1. Validate array không rỗng và tối đa 500 dòng/lần (giới hạn an toàn).
-   *   2. Ủy quyền cho StudentRepository.bulkCreate → xử lý từng dòng, bỏ qua dòng lỗi.
-   *   3. Trả về { inserted, skipped } để frontend hiển thị kết quả chi tiết.
-   *
-   * @async
-   * @param {Array} rows - Mảng học sinh từ req.body.students
-   * @returns {{ inserted: number, skipped: Array<{ row, studentCode, reason }> }}
-   * @throws {Error} 'INVALID_INPUT' khi body không hợp lệ hoặc vượt giới hạn
+   * Khởi tạo StudentService qua Constructor DI
+   * @param {Object} deps - Các phụ thuộc nghiệp vụ
+   * @param {Object} deps.studentRepo - Kho dữ liệu học sinh
+   * @param {Object} [deps.parentStudentRepo] - Kho liên kết phụ huynh và học sinh
+   * @param {Object} [deps.gradeBookRepo] - Kho dữ liệu sổ điểm (phục vụ tính GPA tổng hợp)
+   * @param {Object} [deps.auditLogger] - Bộ ghi nhật ký kiểm toán hệ thống
    */
-  static async importStudents(rows) {
+  constructor({ studentRepo, parentStudentRepo = null, gradeBookRepo = null, auditLogger = null } = {}) {
+    this.studentRepo = studentRepo;
+    this.parentStudentRepo = parentStudentRepo;
+    this.gradeBookRepo = gradeBookRepo;
+    this.auditLogger = auditLogger;
+  }
+
+  /**
+   * Suy ra hồ sơ học sinh từ tài khoản đã xác thực.
+   * @param {object} [user] Ngữ cảnh người dùng do middleware xác thực cung cấp.
+   * @returns {Promise<object|null>} Hồ sơ học sinh hoặc null.
+   * @throws {Error} Khi thao tác tra cứu trong repository thất bại.
+   */
+  async resolveAuthenticatedStudent(user) {
+    if (user?.id) {
+      const student = await this.studentRepo.findByAccountFullName(user.id);
+      if (student) return student;
+    }
+
+    // Giữ đường tra theo mã học sinh, kể cả khi CSDL dùng kho nhớ dự phòng.
+    const studentCode = String(user?.username ?? '').trim().toUpperCase();
+    return studentCode ? this.studentRepo.findByStudentCode(studentCode) : null;
+  }
+
+  /**
+   * Lấy danh sách học sinh đã liên kết với tài khoản phụ huynh.
+   * @param {number|undefined} userId ID tài khoản phụ huynh đã xác thực.
+   * @returns {Promise<object[]>} Danh sách học sinh có thể xem.
+   * @throws {Error} Khi kho liên kết không thể tra cứu.
+   */
+  async getLinkedStudents(userId) {
+    return userId ? this.parentStudentRepo.findStudentsByParentUserId(userId) : [];
+  }
+
+  /**
+   * So khớp lớp của học sinh với lớp chủ nhiệm lấy từ middleware.
+   * @param {string} studentCode Mã học sinh cần kiểm tra.
+   * @param {string} className Lớp chủ nhiệm đã xác định.
+   * @returns {Promise<boolean>} Học sinh có thuộc lớp hay không.
+   * @throws {Error} Khi kho học sinh không thể tra cứu.
+   */
+  async isStudentInClass(studentCode, className) {
+    const student = await this.studentRepo.findByStudentCode(studentCode);
+    return Boolean(student) && (student.class_name || student.className || null) === className;
+  }
+
+  /**
+   * Import hàng loạt học sinh từ mảng JSON kèm ghi nhật ký kiểm toán
+   * @async
+   * @param {Array<Object>} rows - Danh sách học sinh cần import
+   * @param {Object|null} [userContext=null] - Ngữ cảnh người dùng thực hiện ({ username, role })
+   * @returns {Promise<{ inserted: number, skipped: Array }>}
+   */
+  async importStudents(rows, userContext = null) {
     if (!Array.isArray(rows) || rows.length === 0) {
       const err = new Error('Dữ liệu import không hợp lệ: cần mảng học sinh không rỗng.');
       err.code = 'INVALID_INPUT';
@@ -44,26 +91,32 @@ export class StudentService {
       err.code = 'INVALID_INPUT';
       throw err;
     }
-    return await StudentRepository.bulkCreate(rows);
+
+    const result = await this.studentRepo.bulkCreate(rows);
+
+    if (this.auditLogger) {
+      this.auditLogger.log({
+        action:   'IMPORT_STUDENTS',
+        user:     userContext?.username ?? 'unknown',
+        role:     userContext?.role     ?? 'BGH',
+        entity:   'students',
+        entityId: 'bulk',
+        newValue: { inserted: result.inserted, skippedCount: result.skipped.length },
+      });
+    }
+
+    return result;
   }
 
   /**
-   * Xóa học sinh khỏi hệ thống theo ID (chỉ BGH mới được gọi).
-   * Nghiệp vụ:
-   *   1. Kiểm tra học sinh tồn tại (ném 404 nếu không thấy).
-   *   2. Gọi StudentRepository.deleteById → PostgreSQL xóa và trả lại bản ghi vừa xóa.
-   *   3. Nếu DB ném lỗi FK violation (còn điểm danh / điểm số / học phí liên quan),
-   *      bọc lại thành thông báo tiếng Việt rõ ràng để frontend hiển thị.
-   *
+   * Xóa học sinh khỏi hệ thống theo ID kèm xử lý lỗi ràng buộc khóa ngoại 23503 và ghi AuditLog
    * @async
-   * @param {number|string} id - Khóa chính học sinh cần xóa
-   * @returns {Promise<Object>} Bản ghi học sinh vừa bị xóa
-   * @throws {Error} 'NOT_FOUND' khi ID không tồn tại
-   * @throws {Error} 'FK_VIOLATION' khi còn dữ liệu ràng buộc
+   * @param {number|string} id - ID hoặc mã học sinh
+   * @param {Object|null} [userContext=null] - Ngữ cảnh người thực hiện xóa
+   * @returns {Promise<Object>} Bản ghi học sinh đã xóa
    */
-  static async deleteStudent(id) {
-    // Bước 1: Kiểm tra học sinh tồn tại trước khi xóa
-    const existing = await StudentRepository.findById(id);
+  async deleteStudent(id, userContext = null) {
+    const existing = await this.studentRepo.findById(id);
     if (!existing) {
       const err = new Error(`Không tìm thấy học sinh với ID: ${id}`);
       err.code = 'NOT_FOUND';
@@ -71,12 +124,23 @@ export class StudentService {
     }
 
     try {
-      // Bước 2: Thực hiện xóa qua Repository
-      const deleted = await StudentRepository.deleteById(id);
-      return deleted ?? existing; // trả về bản ghi cũ nếu DB không RETURNING (mem fallback)
+      const deleted = await this.studentRepo.deleteById(id);
+      const finalRecord = deleted ?? existing;
+
+      if (this.auditLogger) {
+        this.auditLogger.log({
+          action:        'DELETE_STUDENT',
+          user:          userContext?.username ?? 'unknown',
+          role:          userContext?.role     ?? 'BGH',
+          entity:        'students',
+          entityId:      id,
+          newValue:      null,
+          previousValue: { id: finalRecord.id, name: finalRecord.full_name || finalRecord.fullName },
+        });
+      }
+
+      return finalRecord;
     } catch (dbErr) {
-      // Bước 3: Phân loại lỗi DB — FK violation xảy ra khi còn bản ghi liên quan
-      // PostgreSQL error code 23503 = foreign_key_violation
       if (dbErr.code === '23503') {
         const fkErr = new Error(
           `Không thể xóa học sinh "${existing.full_name || existing.fullName}" vì còn dữ liệu liên quan ` +
@@ -85,26 +149,17 @@ export class StudentService {
         fkErr.code = 'FK_VIOLATION';
         throw fkErr;
       }
-      throw dbErr; // Các lỗi DB khác: ném lại để Controller xử lý 500
+      throw dbErr;
     }
   }
 
   /**
-   * Lấy danh sách học sinh có phân trang server-side.
-   * Tương thích ngược: caller cũ không truyền page/limit → trả toàn bộ.
-   * GVCN chỉ thấy dữ liệu lớp mình (restrictClassName override className).
-   *
+   * Lấy danh sách học sinh có phân trang server-side kèm bảo vệ phạm vi GVCN
    * @async
-   * @param {Object} opts
-   * @param {number}  [opts.page=1]
-   * @param {number}  [opts.limit=0]        0 = không phân trang
-   * @param {string}  [opts.search='']
-   * @param {string}  [opts.className='']
-   * @param {string}  [opts.status='']
-   * @param {string|null} [opts.restrictClassName=null]  lớp bắt buộc theo GVCN
-   * @returns {Promise<{ data, total, page, totalPages }>}
+   * @param {Object} [opts={}] - Tham số phân trang, lọc và giới hạn lớp GVCN
+   * @returns {Promise<{ data: Array, total: number, page: number, totalPages: number }>}
    */
-  static async getAllStudentsPaginated({
+  async getAllStudentsPaginated({
     page = 1, limit = 0, search = '', className = '', status = '',
     restrictClassName = null,
   } = {}) {
@@ -113,93 +168,87 @@ export class StudentService {
       err.code = 'GVCN_NOT_ASSIGNED';
       throw err;
     }
-    // GVCN: ghi đè className bằng lớp được phân công
     const effectiveClass = restrictClassName ?? className;
-    return StudentRepository.findPaginated({ page, limit, search, className: effectiveClass, status });
+    return this.studentRepo.findPaginated({ page, limit, search, className: effectiveClass, status });
   }
 
   /**
-   * Lấy danh sách học sinh (có thể lọc theo lớp học)
+   * Lấy danh sách học sinh (lọc theo lớp và ưu tiên lớp bắt buộc của GVCN)
    * @async
-   * @param {string} [className] - Tên lớp cần lọc (ví dụ: '10A1'). Nếu bỏ trống sẽ lấy toàn bộ trường.
-   * @param {string} [restrictClassName] - Lớp bắt buộc lọc theo (dùng cho GVCN). Nếu '__NO_CLASS__' thì từ chối.
-   * @returns {Promise<Array<Object>>} Danh sách học sinh
+   * @param {string} [className] - Tên lớp từ query string
+   * @param {string|null} [restrictClassName=null] - Tên lớp bắt buộc của GVCN
+   * @returns {Promise<Array<Object>>}
    */
-  static async getAllStudents(className, restrictClassName = null) {
-    // GVCN chưa được phân công lớp — từ chối truy cập
+  async getAllStudents(className, restrictClassName = null) {
     if (restrictClassName === '__NO_CLASS__') {
       const err = new Error('GVCN chưa được phân công lớp chủ nhiệm.');
       err.code = 'GVCN_NOT_ASSIGNED';
       throw err;
     }
-    // restrictClassName: lớp bắt buộc phải lọc theo (dùng cho GVCN)
-    // Nếu có restrict thì ưu tiên restrict, bỏ qua className từ query param
     const effectiveClass = restrictClassName ?? className ?? null;
     if (effectiveClass) {
-      return await StudentRepository.findByClassName(effectiveClass);
+      return await this.studentRepo.findByClassName(effectiveClass);
     }
-    return await StudentRepository.findAll();
+    return await this.studentRepo.findAll();
   }
 
   /**
-   * Lấy thông tin chi tiết một học sinh theo ID
+   * Lấy thông tin chi tiết một học sinh theo ID hoặc mã học sinh
    * @async
-   * @param {number|string} id - Khóa chính học sinh
-   * @returns {Promise<Object>} Bản ghi học sinh
-   * @throws {Error} Nếu không tìm thấy học sinh với ID tương ứng
+   * @param {number|string} id - ID hoặc student_code
+   * @returns {Promise<Object>}
    */
-  static async getStudentById(id) {
-    const s = await StudentRepository.findById(id);
+  async getStudentById(id) {
+    const s = await this.studentRepo.findById(id);
     if (!s) throw new Error(`Không tìm thấy hồ sơ học sinh với mã định danh ID: ${id}`);
     return s;
   }
 
   /**
-   * Tạo mới một học sinh kèm tự động xếp loại học lực
+   * Tạo mới một học sinh kèm tự động xếp loại học lực theo GPA
    * @async
-   * @param {Object} data - Dữ liệu học sinh gửi lên
-   * @returns {Promise<Object>} Học sinh vừa tạo
+   * @param {Object} data - Thông tin học sinh mới
+   * @returns {Promise<Object>}
    */
-  static async createStudent(data) {
-    // Nếu có điểm GPA ban đầu -> Tự động tính học lực theo Thông tư 22
-    if (data.gpa != null) {
-      data.academicRank = this.evaluateAcademicRank(data.gpa);
+  async createStudent(data) {
+    const payload = { ...data };
+    if (payload.gpa != null) {
+      payload.academicRank = this.evaluateAcademicRank(payload.gpa);
     }
-    return await StudentRepository.create(data);
+    return await this.studentRepo.create(payload);
   }
 
   /**
    * Cập nhật thông tin học sinh và tự động tính lại học lực nếu GPA thay đổi
    * @async
-   * @param {number|string} id - Khóa chính học sinh
-   * @param {Object} data - Dữ liệu cập nhật
-   * @returns {Promise<Object>} Học sinh sau khi sửa
+   * @param {number|string} id - ID hoặc student_code
+   * @param {Object} data - Trường cập nhật
+   * @returns {Promise<Object>}
    */
-  static async updateStudent(id, data) {
+  async updateStudent(id, data) {
     const existing = await this.getStudentById(id);
     const updatedData = { ...existing, ...data };
     if (updatedData.gpa != null) {
       updatedData.academicRank = this.evaluateAcademicRank(updatedData.gpa);
     }
-    return await StudentRepository.update(id, updatedData);
+    return await this.studentRepo.update(id, updatedData);
   }
 
   /**
-   * Tính toán điểm trung bình học kỳ (GPA) và danh hiệu học lực dựa trên bảng điểm các môn
+   * Tính toán điểm GPA tổng hợp từ bảng điểm các môn học và cập nhật danh hiệu học lực
    * @async
-   * @param {number|string} studentId - Khóa chính học sinh
-   * @returns {Promise<Object>} Bản ghi học sinh với GPA và học lực mới nhất
+   * @param {number|string} studentId - ID hoặc mã học sinh
+   * @returns {Promise<Object>}
    */
-  static async calculateAcademicPerformance(studentId) {
+  async calculateAcademicPerformance(studentId) {
     const student = await this.getStudentById(studentId);
-    // Lấy bảng điểm tất cả các môn của học sinh này
-    const grades = await GradeBookRepository.findByStudentCode(student.student_code || student.studentCode);
+    if (!this.gradeBookRepo) return student;
 
+    const grades = await this.gradeBookRepo.findByStudentCode(student.student_code || student.studentCode);
     if (!grades || grades.length === 0) return student;
 
     let sum = 0;
     let count = 0;
-    // Cộng dồn điểm trung bình từng môn học
     for (const gb of grades) {
       if (gb.average_score != null) {
         sum += parseFloat(gb.average_score);
@@ -208,11 +257,9 @@ export class StudentService {
     }
 
     if (count > 0) {
-      // Làm tròn 1 chữ số thập phân theo chuẩn học bạ THPT
       const gpa = Math.round((sum / count) * 10) / 10;
       const academicRank = this.evaluateAcademicRank(gpa);
-      // Lưu điểm GPA và Danh hiệu mới vào hồ sơ học sinh
-      return await StudentRepository.update(studentId, { ...student, gpa, academicRank });
+      return await this.studentRepo.update(studentId, { ...student, gpa, academicRank });
     }
 
     return student;
@@ -221,14 +268,23 @@ export class StudentService {
   /**
    * Quy tắc xếp loại học lực theo Quy chế Đánh giá học sinh THPT (Thông tư 22/2021/TT-BGDĐT)
    * @param {number} gpa - Điểm trung bình các môn
-   * @returns {'Xuất sắc'|'Giỏi'|'Khá'|'Trung bình'|'Yếu'} Danh hiệu xếp loại
+   * @returns {'Xuất sắc'|'Giỏi'|'Khá'|'Trung bình'|'Yếu'|'Kém'}
    */
   static evaluateAcademicRank(gpa) {
-    if (gpa >= 9.0) return 'Xuất sắc';     // GPA từ 9.0 đến 10.0
-    if (gpa >= 8.0) return 'Giỏi';         // GPA từ 8.0 đến dưới 9.0
-    if (gpa >= 6.5) return 'Khá';          // GPA từ 6.5 đến dưới 8.0
-    if (gpa >= 5.0) return 'Trung bình';   // GPA từ 5.0 đến dưới 6.5
+    if (gpa >= 9.0) return 'Xuất sắc';
+    if (gpa >= 8.0) return 'Giỏi';
+    if (gpa >= 6.5) return 'Khá';
+    if (gpa >= 5.0) return 'Trung bình';
     if (gpa >= 3.5) return 'Yếu';
     return 'Kém';
+  }
+
+  /**
+   * Phương thức cá thể ủy quyền sang quy tắc xếp loại tĩnh
+   * @param {number} gpa - Điểm trung bình các môn
+   * @returns {string}
+   */
+  evaluateAcademicRank(gpa) {
+    return StudentService.evaluateAcademicRank(gpa);
   }
 }

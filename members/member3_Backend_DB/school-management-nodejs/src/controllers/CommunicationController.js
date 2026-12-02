@@ -1,21 +1,37 @@
-import { CommunicationService } from '../services/CommunicationService.js';
+/**
+ * ==============================================================================
+ * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+ * ==============================================================================
+ * Tệp: members/member3_Backend_DB/school-management-nodejs/src/controllers/CommunicationController.js
+ * Vai trò: Bộ Điều Khiển HTTP Sổ Liên Lạc Điện Tử (Communication Controller)
+ * Kiến trúc: Clean Architecture - Tầng Giao Tiếp Ngoại Vi (Interface Adapters)
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Chuyển sang Instance Class + Constructor DI)
+ * ==============================================================================
+ */
 
 /**
- * CommunicationController — Tầng HTTP cho Sổ liên lạc phụ huynh.
- * Nhận request, chuyển context user đã xác thực qua middleware cho Service, trả response và status code chuẩn (400, 403, 500).
+ * Lớp CommunicationController - Xử lý các điểm cuối HTTP trao đổi Phụ huynh - GVCN - BGH
  */
 export class CommunicationController {
+  /**
+   * Khởi tạo CommunicationController với CommunicationService tiêm qua Constructor DI
+   * @param {Object} deps - Phụ thuộc được tiêm vào
+   * @param {Object} deps.communicationService - Dịch vụ sổ liên lạc điện tử
+   */
+  constructor({ communicationService }) {
+    this.communicationService = communicationService;
+  }
 
   /**
-   * GET /api/communication/contacts
-   * Lấy danh sách người có thể liên hệ theo role người dùng đăng nhập.
-   * - PH: Ban Giám Hiệu + GVCN các lớp của con.
-   * - GVCN: Lớp chủ nhiệm + danh sách phụ huynh lớp.
-   * - BGH: Danh mục các lớp trong trường.
+   * GET /api/communication/contacts - Lấy danh bạ liên hệ theo vai trò người dùng
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
    */
-  static async getContacts(req, res) {
+  async getContacts(req, res) {
     try {
-      const data = await CommunicationService.getContacts(req.user);
+      const data = await this.communicationService.getContacts(req.user);
       return res.json({ success: true, data });
     } catch (err) {
       console.error('[CommunicationController] getContacts error:', err);
@@ -25,13 +41,15 @@ export class CommunicationController {
   }
 
   /**
-   * GET /api/communication/page-data?className=10A1
-   * Trả về: { classes, notifications } có lọc theo quyền.
+   * GET /api/communication/page-data - Lấy dữ liệu lớp và thông báo được phép xem
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
    */
-  static async getPageData(req, res) {
+  async getPageData(req, res) {
     try {
       const { className } = req.query;
-      const data = await CommunicationService.getPageData(className || null, req.user);
+      const data = await this.communicationService.getPageData(className || null, req.user);
       return res.json({ success: true, ...data });
     } catch (err) {
       console.error('[CommunicationController] getPageData error:', err);
@@ -41,17 +59,18 @@ export class CommunicationController {
   }
 
   /**
-   * GET /api/communication/students?className=10A1
-   * Trả về danh sách học sinh (phụ huynh) theo lớp.
-   * Trả về 403 nếu GVCN xem lớp khác hoặc Phụ huynh gọi API này.
+   * GET /api/communication/students - Lấy danh sách học sinh/phụ huynh của lớp
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
    */
-  static async getStudents(req, res) {
+  async getStudents(req, res) {
     try {
       const { className } = req.query;
       if (!className) {
         return res.status(400).json({ success: false, message: 'Thiếu tham số className' });
       }
-      const students = await CommunicationService.getStudentsByClass(className, req.user);
+      const students = await this.communicationService.getStudentsByClass(className, req.user);
       return res.json({ success: true, data: students });
     } catch (err) {
       console.error('[CommunicationController] getStudents error:', err);
@@ -61,14 +80,15 @@ export class CommunicationController {
   }
 
   /**
-   * POST /api/communication/notifications
-   * Body: { title, content, type, senderId, recipients }
-   * Gửi thông báo mới (Chỉ BGH/GVCN).
+   * POST /api/communication/notifications - Gửi thông báo lớp học mới (chỉ BGH/GVCN)
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
    */
-  static async sendNotification(req, res) {
+  async sendNotification(req, res) {
     try {
-      const { title, content, type, senderId, recipients } = req.body;
-      const notif = await CommunicationService.sendNotification({
+      const { title, content, type, senderId, recipients } = req.body ?? {};
+      const notif = await this.communicationService.sendNotification({
         title, content, type, senderId, recipients, user: req.user,
       });
       return res.status(201).json({ success: true, data: notif });
@@ -80,17 +100,18 @@ export class CommunicationController {
   }
 
   /**
-   * GET /api/communication/messages?studentId=HS001&conversationType=GVCN
-   * Lấy thread tin nhắn của một học sinh theo kênh.
-   * Trả về 403 nếu Phụ huynh truy cập học sinh khác hoặc GVCN truy cập lớp khác.
+   * GET /api/communication/messages - Lấy luồng tin nhắn trao đổi của một học sinh
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
    */
-  static async getThread(req, res) {
+  async getThread(req, res) {
     try {
       const { studentId, conversationType } = req.query;
       if (!studentId) {
         return res.status(400).json({ success: false, message: 'Thiếu tham số studentId' });
       }
-      const messages = await CommunicationService.getThread(
+      const messages = await this.communicationService.getThread(
         studentId,
         conversationType || 'GVCN',
         req.user
@@ -104,14 +125,15 @@ export class CommunicationController {
   }
 
   /**
-   * POST /api/communication/messages
-   * Body: { studentId, className, fromRole, message, conversationType }
-   * Gửi tin nhắn mới vào thread.
+   * POST /api/communication/messages - Gửi tin nhắn mới vào luồng trao đổi
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
    */
-  static async sendMessage(req, res) {
+  async sendMessage(req, res) {
     try {
-      const { studentId, className, fromRole, message, conversationType } = req.body;
-      const msg = await CommunicationService.sendMessage({
+      const { studentId, className, fromRole, message, conversationType } = req.body ?? {};
+      const msg = await this.communicationService.sendMessage({
         studentId,
         className,
         fromRole,

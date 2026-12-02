@@ -36,7 +36,7 @@ export class StudentRepository {
    * @async
    * @returns {Promise<Array<Object>>} Mảng các bản ghi học sinh
    */
-  static async findAll() {
+  async findAll() {
     const res = await query('SELECT * FROM students ORDER BY id ASC');
     if (res && res.rows) return res.rows;
     return memStudents;
@@ -55,7 +55,7 @@ export class StudentRepository {
    * @param {string}  [opts.status='']   - Lọc theo trạng thái ACTIVE/INACTIVE ('' = tất cả)
    * @returns {Promise<{ data: Array, total: number, page: number, totalPages: number }>}
    */
-  static async findPaginated({ page = 1, limit = 0, search = '', className = '', status = '' } = {}) {
+  async findPaginated({ page = 1, limit = 0, search = '', className = '', status = '' } = {}) {
     // ── Thử truy vấn PostgreSQL ──────────────────────────────────────────────
     const params = [];
     const conditions = [];
@@ -137,7 +137,7 @@ export class StudentRepository {
    * @param {number|string} id - Số nguyên id hoặc chuỗi student_code
    * @returns {Promise<Object|null>}
    */
-  static async findById(id) {
+  async findById(id) {
     const isNumeric = /^\d+$/.test(String(id));
     if (isNumeric) {
       const res = await query('SELECT * FROM students WHERE id = $1', [id]);
@@ -156,10 +156,41 @@ export class StudentRepository {
    * @param {string} studentCode - Mã học sinh (ví dụ: 'HS001')
    * @returns {Promise<Object|null>} Bản ghi học sinh hoặc null
    */
-  static async findByStudentCode(studentCode) {
+  async findByStudentCode(studentCode) {
     const res = await query('SELECT * FROM students WHERE student_code = $1', [studentCode]);
     if (res && res.rows) return res.rows[0] || null;
     return memStudents.find(s => s.student_code === studentCode || s.studentCode === studentCode) || null;
+  }
+
+  /**
+   * Tra hồ sơ học sinh theo họ tên của tài khoản trong CSDL.
+   * @param {number} userId ID tài khoản đã xác thực.
+   * @returns {Promise<object|null>} Hồ sơ phù hợp hoặc null nếu không tra được.
+   */
+  async findByAccountFullName(userId) {
+    // Dùng ID tài khoản làm tham số và giữ cách đối chiếu họ tên của hai phân hệ.
+    const result = await query(
+      `SELECT students.* FROM students
+       JOIN users ON LOWER(students.full_name) = LOWER(users.full_name)
+       WHERE users.id = $1 AND users.full_name <> ''
+       LIMIT 1`,
+      [userId]
+    );
+    return result?.rows?.[0] ?? null;
+  }
+
+  /**
+   * Tìm kiếm học sinh theo họ tên không phân biệt chữ hoa/thường (phục vụ ánh xạ tài khoản HS sang student_code)
+   * @async
+   * @param {string} fullName - Họ và tên học sinh
+   * @returns {Promise<Object|null>} Bản ghi học sinh hoặc null
+   */
+  async findByFullNameInsensitive(fullName) {
+    if (!fullName) return null;
+    const res = await query('SELECT * FROM students WHERE LOWER(full_name) = LOWER($1) LIMIT 1', [fullName]);
+    if (res && res.rows) return res.rows[0] || null;
+    const target = String(fullName).toLowerCase();
+    return memStudents.find(s => String(s.full_name || s.fullName || '').toLowerCase() === target) || null;
   }
 
   /**
@@ -168,7 +199,7 @@ export class StudentRepository {
    * @param {string} className - Tên lớp học (ví dụ: '10A1', '10A2')
    * @returns {Promise<Array<Object>>} Danh sách học sinh của lớp
    */
-  static async findByClassName(className) {
+  async findByClassName(className) {
     const res = await query('SELECT * FROM students WHERE class_name = $1 ORDER BY full_name ASC', [className]);
     if (res && res.rows) return res.rows;
     return memStudents.filter(s => s.class_name === className || s.className === className);
@@ -181,7 +212,7 @@ export class StudentRepository {
    * @param {Object} s - Dữ liệu học sinh mới
    * @returns {Promise<Object>} Bản ghi học sinh sau khi lưu
    */
-  static async create(s) {
+  async create(s) {
     const res = await query(
       `INSERT INTO students (student_code, full_name, gender, dob, class_name, parent_name, parent_phone, gpa, academic_rank, conduct_rank, status, avatar)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
@@ -226,7 +257,7 @@ export class StudentRepository {
    * @param {Array<{ studentCode, fullName, gender, dob, className, parentName, parentPhone, status }>} rows
    * @returns {{ inserted: number, skipped: Array<{ row: number, studentCode: string, reason: string }> }}
    */
-  static async bulkCreate(rows) {
+  async bulkCreate(rows) {
     let inserted = 0;
     const skipped = [];
 
@@ -308,7 +339,7 @@ export class StudentRepository {
    * @returns {Promise<Object|null>} Bản ghi học sinh vừa bị xóa (RETURNING *), hoặc null nếu không tìm thấy
    * @throws {Error} PostgreSQL FK violation khi còn dữ liệu liên quan (điểm danh, điểm số, học phí...)
    */
-  static async deleteById(id) {
+  async deleteById(id) {
     const isNumeric = /^\d+$/.test(String(id));
     const sql = isNumeric
       ? 'DELETE FROM students WHERE id = $1 RETURNING *'
@@ -332,7 +363,7 @@ export class StudentRepository {
    * @param {Object} s - Dữ liệu cần cập nhật
    * @returns {Promise<Object>} Bản ghi học sinh sau khi cập nhật
    */
-  static async update(id, s) {
+  async update(id, s) {
     const isNumeric = /^\d+$/.test(String(id));
     const whereCol = isNumeric ? 'id' : 'student_code';
 

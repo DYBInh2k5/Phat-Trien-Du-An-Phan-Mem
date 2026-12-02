@@ -3,33 +3,62 @@
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
  * ==============================================================================
  * Tệp: members/member3_Backend_DB/school-management-nodejs/src/services/TuitionService.js
- * Vai trò: Tầng Dịch Vụ Nghiệp Vụ Quản Lý Học Phí & VietQR (Tuition Business Logic)
- * Kiến trúc: Clean Architecture - Business Logic / Service Layer
- * Tác giả: Nhóm Đồ Án PTDA Phần Mềm
- * Ngày cập nhật: 13/11/2026
+ * Vai trò: Tầng Nghiệp Vụ Quản Lý Học Phí & VietQR Động (Tuition Use Cases)
+ * Kiến trúc: Clean Architecture - Tầng Ứng Dụng (Application Business Rules)
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Áp dụng Constructor DI, tích hợp thực thể miền Tuition)
  * Mô tả:
- *   - Khởi tạo phiên thanh toán Checkout và sinh chuỗi EMVCo VietQR chuẩn NAPAS kèm QR image.
- *   - Quản lý trạng thái giao dịch: OPEN -> PENDING (phụ huynh claim) -> PAID (webhook/kế toán duyệt).
- *   - Đảm bảo tính toán số nợ chuẩn xác tại Backend: remaining = amount_due - amount_paid.
- *   - Chống tranh chấp: Một khoản nợ chỉ có duy nhất 1 phiên thanh toán hiệu lực.
- *   - Tự động sinh mã biên lai điện tử duy nhất định dạng BL-YYYYMMDD-XXXX.
- *   - Ghi nhận Audit Logger cho mọi thao tác tài chính trọng yếu.
+ *   - Điều phối vòng đời phiên thanh toán VietQR: OPEN -> PENDING -> PAID / EXPIRED / REJECTED.
+ *   - Ủy quyền các quy tắc nghiệp vụ cốt lõi (số nợ còn lại, kiểm tra đã đóng, cộng tiền) cho thực thể Tuition.
+ *   - Tuân thủ Dependency Rule: Không import cứng Repository, UnitOfWork, AuditLogger hay EmailService.
  * ==============================================================================
  */
 
 import crypto from 'crypto';
-import { TuitionRepository } from '../repositories/TuitionRepository.js';
-import { PaymentRepository } from '../repositories/PaymentRepository.js';
-import { UserRepository } from '../repositories/UserRepository.js';
-import { EmailService } from './EmailService.js';
+import { Tuition } from '../entities/Tuition.js';
 import { buildVietQrData } from '../utils/vietQrHelper.js';
-import { UnitOfWork } from '../utils/UnitOfWork.js';
-import { AuditLogger } from '../utils/AuditLogger.js';
 
+/**
+ * Lớp TuitionService - Điều phối các ca sử dụng quản lý và thanh toán học phí
+ */
 export class TuitionService {
   /**
-   * Tạo liên kết và ảnh QR cho chế độ Demo Sandbox (quét bằng Camera điện thoại bất kỳ).
-   * Đường dẫn được ký bằng HMAC-SHA256 để chống giả mạo mã đơn hàng.
+   * Khởi tạo TuitionService với toàn bộ phụ thuộc hạ tầng được tiêm qua Constructor DI
+   * @param {Object} deps - Tập các phụ thuộc được tiêm từ Composition Root (server.js)
+   * @param {Object} deps.tuitionRepo - Kho dữ liệu khoản thu học phí
+   * @param {Object} deps.paymentRepo - Kho dữ liệu phiên giao dịch thanh toán
+   * @param {Object} [deps.userRepo] - Kho dữ liệu người dùng (tra cứu email phụ huynh / hồ sơ HS)
+   * @param {Object} [deps.studentRepo] - Kho dữ liệu học sinh
+   * @param {Object} [deps.parentStudentRepo] - Kho dữ liệu liên kết Phụ huynh - Học sinh
+   * @param {Function} deps.unitOfWorkFactory - Hàm tạo mới cá thể UnitOfWork cho mỗi giao dịch ACID
+   * @param {Object} [deps.auditLogger] - Bộ ghi nhật ký kiểm toán hệ thống
+   * @param {Object} [deps.emailGateway] - Cổng dịch vụ gửi email biên lai điện tử
+   * @param {Function} [deps.qrBuilder=buildVietQrData] - Hàm sinh dữ liệu EMVCo VietQR
+   */
+  constructor({
+    tuitionRepo,
+    paymentRepo,
+    userRepo = null,
+    studentRepo = null,
+    parentStudentRepo = null,
+    unitOfWorkFactory,
+    auditLogger = null,
+    emailGateway = null,
+    qrBuilder = buildVietQrData,
+  }) {
+    this.tuitionRepo = tuitionRepo;
+    this.paymentRepo = paymentRepo;
+    this.userRepo = userRepo;
+    this.studentRepo = studentRepo;
+    this.parentStudentRepo = parentStudentRepo;
+    this.unitOfWorkFactory = unitOfWorkFactory;
+    this.auditLogger = auditLogger;
+    this.emailGateway = emailGateway;
+    this.qrBuilder = qrBuilder;
+  }
+
+  /**
+   * Hàm thuần túy tạo liên kết và ảnh QR cho chế độ Demo Sandbox (ký số HMAC-SHA256).
    * @param {string} orderCode - Mã đơn hàng học phí (ví dụ: HP176414...)
    * @returns {{ sandboxScanUrl: string, sandboxQrImageUrl: string }}
    */
@@ -49,66 +78,118 @@ export class TuitionService {
   }
 
   /**
-   * Lấy danh sách học phí theo mã học sinh hoặc tên lớp
-   * @param {Object} filter - { className, studentCode }
-   * @returns {Promise<Array>}
+   * Phương thức cá thể ủy quyền sang hàm tĩnh buildSandboxScanData
+   * @param {string} orderCode - Mã đơn hàng
+   * @returns {{ sandboxScanUrl: string, sandboxQrImageUrl: string }}
    */
-  static async getTuitions({ className, studentCode }) {
-    if (studentCode) {
-      return await TuitionRepository.findByStudentCode(studentCode);
-    }
-    if (className) {
-      return await TuitionRepository.findByClassName(className);
-    }
-    return await TuitionRepository.findAll();
+  buildSandboxScanData(orderCode) {
+    return TuitionService.buildSandboxScanData(orderCode);
   }
 
   /**
-   * Khởi tạo phiên thanh toán Checkout và sinh mã VietQR động
-   * @param {number|string} tuitionId - ID khoản học phí cần đóng
-   * @param {string} studentCode - Mã học sinh
-   * @param {Object} currentUser - Thông tin tài khoản người dùng đang đăng nhập
-   * @returns {Promise<Object>}
+   * Ánh xạ mã học sinh chuẩn xác từ thông tin người dùng đang đăng nhập (bảo vệ scope PH và HS).
+   * @async
+   * @param {Object|null} currentUser - Người dùng trích xuất từ JWT ({ id, username, role })
+   * @param {string|undefined} fallbackCode - Mã học sinh truyền từ client (nếu có)
+   * @returns {Promise<string|undefined>} Mã học sinh đã xác thực
    */
-  static async createCheckoutSession(tuitionId, studentCode, currentUser) {
-    const tuition = await TuitionRepository.findById(tuitionId);
-    if (!tuition) {
+  async resolveStudentCodeForUser(currentUser, fallbackCode = undefined) {
+    if (!currentUser) return fallbackCode;
+
+    // Phạm vi Phụ huynh (PH): tra cứu qua parent_students, fallback theo quy ước tên tài khoản
+    if (currentUser.role === 'PH') {
+      const linkedCode = this.parentStudentRepo
+        ? await this.parentStudentRepo.findPrimaryStudentCodeByParentUserId(currentUser.id)
+        : null;
+      if (linkedCode) return linkedCode;
+
+      if (!fallbackCode || String(fallbackCode).startsWith('ph.')) {
+        const username = currentUser.username || '';
+        const match = username.match(/hs0*(\d+)/i);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          return `HS${String(num).padStart(3, '0')}`;
+        }
+        if (username.includes('001') || username === 'ph001') {
+          return 'HS001';
+        }
+      }
+      return fallbackCode;
+    }
+
+    // Phạm vi Học sinh (HS): tra cứu họ tên từ bảng users sang bảng students
+    if (currentUser.role === 'HS') {
+      if (this.userRepo && this.studentRepo) {
+        const userRow = await this.userRepo.findById(currentUser.id);
+        const fullName = userRow?.full_name ?? null;
+        if (fullName) {
+          const studentRow = await this.studentRepo.findByFullNameInsensitive(fullName);
+          if (studentRow?.student_code) return studentRow.student_code;
+        }
+      }
+    }
+
+    return fallbackCode;
+  }
+
+  /**
+   * Lấy danh sách khoản thu học phí theo mã học sinh hoặc tên lớp
+   * @async
+   * @param {{ className?: string, studentCode?: string }} filter
+   * @returns {Promise<Array<Tuition>>}
+   */
+  async getTuitions({ className, studentCode }) {
+    if (studentCode) {
+      return await this.tuitionRepo.findByStudentCode(studentCode);
+    }
+    if (className) {
+      return await this.tuitionRepo.findByClassName(className);
+    }
+    return await this.tuitionRepo.findAll();
+  }
+
+  /**
+   * Khởi tạo phiên thanh toán Checkout và sinh mã VietQR động chuẩn NAPAS EMVCo
+   * @async
+   * @param {number|string} tuitionId - ID khoản học phí cần đóng
+   * @param {string} studentCode - Mã học sinh đã xác thực
+   * @param {Object} currentUser - Người dùng hiện tại
+   * @returns {Promise<Object>} Dữ liệu phiên thanh toán kèm chuỗi QR và thông tin ngân hàng
+   * @throws {Error} Khi không tìm thấy khoản phí, sai quyền sở hữu hoặc đã thanh toán đủ
+   */
+  async createCheckoutSession(tuitionId, studentCode, currentUser) {
+    const rawTuition = await this.tuitionRepo.findById(tuitionId);
+    if (!rawTuition) {
       throw new Error(`Không tìm thấy khoản học phí có ID: ${tuitionId}`);
     }
 
-    // Bảo mật phân quyền: Nếu là Phụ huynh (PH) hoặc Học sinh (HS), chỉ được thanh toán cho đúng mã HS của mình
-    if (['PH', 'HS'].includes(currentUser?.role) && tuition.student_code !== studentCode) {
-      throw new Error('Bạn không có quyền thực hiện thanh toán cho học sinh khác.');
-    }
+    // Chuyển đổi thành thực thể miền Tuition và thực thi các quy tắc nghiệp vụ cốt lõi
+    const tuition = rawTuition instanceof Tuition ? rawTuition : new Tuition(rawTuition);
+    tuition.assertCanPayForStudent(studentCode, currentUser?.role);
 
-    const amountDue = parseFloat(tuition.amount_due || 0);
-    const amountPaid = parseFloat(tuition.amount_paid || 0);
-    const remainingAmount = amountDue - amountPaid;
-
+    const remainingAmount = tuition.getRemainingAmount();
     if (remainingAmount <= 0) {
       throw new Error('Khoản học phí này đã được thanh toán đầy đủ.');
     }
 
-    // Kiểm tra xem đã có phiên OPEN hoặc PENDING nào còn hạn (TTL 15 phút) chưa
-    let activeSession = await PaymentRepository.findActiveSessionByTuitionId(tuitionId);
-    
-    // Cấu hình ngân hàng thụ hưởng của Nhà trường từ biến môi trường (hỗ trợ SePay/VietQR thật)
-    const bankBin = process.env.VIETQR_BANK_BIN || '970422'; // Mặc định 970422: MBBank
+    // Quy tắc chống tranh chấp: tái sử dụng phiên OPEN/PENDING còn hạn (TTL 15 phút) nếu có
+    const activeSession = await this.paymentRepo.findActiveSessionByTuitionId(tuitionId);
+
+    const bankBin = process.env.VIETQR_BANK_BIN || '970422';
     const bankName = process.env.VIETQR_BANK_NAME || 'MBBank';
     const bankAccountNo = process.env.VIETQR_ACCOUNT_NO || '0388888888';
     const bankAccountName = process.env.VIETQR_ACCOUNT_NAME || 'TRUONG THPT CHUYEN HTQLLH';
 
     if (activeSession) {
-      // Tái sử dụng phiên thanh toán đang mở để chống tạo đơn dư thừa
       const currentOrderCode = activeSession.order_code || activeSession.orderCode;
-      const qrData = buildVietQrData({
+      const qrData = this.qrBuilder({
         bin: bankBin,
         accountNo: bankAccountNo,
         accountName: bankAccountName,
         amount: parseFloat(activeSession.amount),
-        orderCode: currentOrderCode
+        orderCode: currentOrderCode,
       });
-      const sandboxData = TuitionService.buildSandboxScanData(currentOrderCode);
+      const sandboxData = this.buildSandboxScanData(currentOrderCode);
 
       return {
         orderCode: currentOrderCode,
@@ -120,44 +201,44 @@ export class TuitionService {
           bankName,
           bin: bankBin,
           accountNo: bankAccountNo,
-          accountName: bankAccountName
+          accountName: bankAccountName,
         },
         ...qrData,
-        ...sandboxData
+        ...sandboxData,
       };
     }
 
-    // Tạo mã đơn hàng duy nhất: HP + Timestamp (Ví dụ: HP2411130001)
     const orderCode = `HP${Date.now()}`;
-    // Hạn thanh toán: 15 phút kể từ lúc tạo
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
 
-    const newPayment = await PaymentRepository.create({
+    const newPayment = await this.paymentRepo.create({
       orderCode,
       tuitionId: tuition.id,
-      studentCode: tuition.student_code,
+      studentCode: tuition.studentCode,
       amount: remainingAmount,
       paymentMethod: 'VIETQR',
       bankBin,
       bankAccountNo,
       status: 'OPEN',
       expiresAt,
-      note: `Thanh toan hoc phi ${tuition.student_code} - ${tuition.semester || 'HK1'}`
+      note: `Thanh toan hoc phi ${tuition.studentCode} - ${tuition.semester || 'HK1'}`,
     });
 
-    const qrData = buildVietQrData({
+    const qrData = this.qrBuilder({
       bin: bankBin,
       accountNo: bankAccountNo,
       accountName: bankAccountName,
       amount: remainingAmount,
-      orderCode
+      orderCode,
     });
-    const sandboxData = TuitionService.buildSandboxScanData(orderCode);
+    const sandboxData = this.buildSandboxScanData(orderCode);
 
-    AuditLogger.log(currentUser || { username: 'system', role: 'PH' }, 'CHECKOUT_TUITION', 'payments', orderCode, {
-      tuitionId: tuition.id,
-      amount: remainingAmount
-    });
+    if (this.auditLogger) {
+      this.auditLogger.log(currentUser || { username: 'system', role: 'PH' }, 'CHECKOUT_TUITION', 'payments', orderCode, {
+        tuitionId: tuition.id,
+        amount: remainingAmount,
+      });
+    }
 
     return {
       orderCode,
@@ -169,22 +250,23 @@ export class TuitionService {
         bankName,
         bin: bankBin,
         accountNo: bankAccountNo,
-        accountName: bankAccountName
+        accountName: bankAccountName,
       },
       ...qrData,
-      ...sandboxData
+      ...sandboxData,
     };
   }
 
   /**
-   * Phụ huynh gửi yêu cầu xác nhận "Tôi đã nộp tiền" (Chuyển trạng thái sang PENDING)
+   * Phụ huynh gửi xác nhận "Tôi đã chuyển khoản" (chuyển sang PENDING chờ đối soát)
+   * @async
    * @param {string} orderCode - Mã giao dịch thanh toán
-   * @param {Object} claimData - { proofImage, note }
-   * @param {Object} currentUser - Tài khoản phụ huynh
+   * @param {Object} [claimData={}] - Thông tin ghi chú minh chứng
+   * @param {Object} [currentUser] - Tài khoản người thực hiện
    * @returns {Promise<Object>}
    */
-  static async claimPayment(orderCode, claimData = {}, currentUser) {
-    const payment = await PaymentRepository.findByOrderCode(orderCode);
+  async claimPayment(orderCode, claimData = {}, currentUser) {
+    const payment = await this.paymentRepo.findByOrderCode(orderCode);
     if (!payment) {
       throw new Error(`Không tìm thấy phiên giao dịch: ${orderCode}`);
     }
@@ -194,40 +276,42 @@ export class TuitionService {
     }
 
     if (new Date(payment.expires_at || payment.expiresAt) < new Date()) {
-      await PaymentRepository.updateStatus(payment.id, { status: 'EXPIRED' });
+      await this.paymentRepo.updateStatus(payment.id, { status: 'EXPIRED' });
       throw new Error('Phiên thanh toán đã hết hạn (quá 15 phút). Vui lòng tạo mã QR thanh toán mới.');
     }
 
-    const updated = await PaymentRepository.updateStatus(payment.id, {
+    const updated = await this.paymentRepo.updateStatus(payment.id, {
       status: 'PENDING',
-      note: claimData.note || 'Phụ huynh đã xác nhận chuyển khoản, chờ đối soát'
+      note: claimData.note || 'Phụ huynh đã xác nhận chuyển khoản, chờ đối soát',
     });
 
-    AuditLogger.log(currentUser || { username: 'parent', role: 'PH' }, 'CLAIM_TUITION_PAYMENT', 'payments', orderCode, {
-      status: 'PENDING'
-    });
+    if (this.auditLogger) {
+      this.auditLogger.log(currentUser || { username: 'parent', role: 'PH' }, 'CLAIM_TUITION_PAYMENT', 'payments', orderCode, {
+        status: 'PENDING',
+      });
+    }
 
     return {
       success: true,
       message: 'Đã gửi thông tin thanh toán thành công. Thủ quỹ/Nhà trường sẽ đối soát và xác nhận biên lai cho bạn.',
-      payment: updated
+      payment: updated,
     };
   }
 
   /**
-   * Tra cứu trạng thái phiên thanh toán (Dùng cho Polling Frontend)
-   * @param {string} orderCode
+   * Tra cứu trạng thái phiên thanh toán phục vụ cơ chế tự động Polling 3s từ Frontend
+   * @async
+   * @param {string} orderCode - Mã giao dịch
    * @returns {Promise<Object>}
    */
-  static async getPaymentStatus(orderCode) {
-    const payment = await PaymentRepository.findByOrderCode(orderCode);
+  async getPaymentStatus(orderCode) {
+    const payment = await this.paymentRepo.findByOrderCode(orderCode);
     if (!payment) {
       throw new Error(`Không tìm thấy đơn hàng: ${orderCode}`);
     }
 
-    // Kiểm tra hết hạn tự động nếu đang ở trạng thái OPEN
     if (payment.status === 'OPEN' && new Date(payment.expires_at || payment.expiresAt) < new Date()) {
-      await PaymentRepository.updateStatus(payment.id, { status: 'EXPIRED' });
+      await this.paymentRepo.updateStatus(payment.id, { status: 'EXPIRED' });
       payment.status = 'EXPIRED';
     }
 
@@ -237,97 +321,88 @@ export class TuitionService {
       amount: parseFloat(payment.amount),
       receiptNo: payment.receipt_no || payment.receiptNo || null,
       paidAt: payment.paid_at || payment.paidAt || null,
-      expiresAt: payment.expires_at || payment.expiresAt
+      expiresAt: payment.expires_at || payment.expiresAt,
     };
   }
 
   /**
-   * Xử lý xác nhận thanh toán thành công (Core Business Logic cho cả Webhook, Duyệt thủ công và Dev Simulator)
-   * Đảm bảo tính nhất quán qua ACID Transaction (UnitOfWork) và tính Idempotent (chống trùng lặp)
-   * @param {Object} params - { orderCode, bankTransactionId, note, approverUser }
+   * Xử lý xác nhận thanh toán thành công trong giao dịch nguyên tử ACID (Idempotent)
+   * @async
+   * @param {{ orderCode: string, bankTransactionId?: string|null, note?: string, approverUser?: Object|null }} params
    * @returns {Promise<Object>}
    */
-  static async processSuccessfulPayment({ orderCode, bankTransactionId = null, note = '', approverUser = null }) {
-    const uow = new UnitOfWork();
+  async processSuccessfulPayment({ orderCode, bankTransactionId = null, note = '', approverUser = null }) {
+    const uow = this.unitOfWorkFactory();
     const result = await uow.execute(async (client) => {
-      const payment = await PaymentRepository.findByOrderCode(orderCode);
+      const payment = await this.paymentRepo.findByOrderCode(orderCode);
       if (!payment) {
         throw new Error(`Không tìm thấy phiên giao dịch: ${orderCode}`);
       }
 
-      // Idempotency: Nếu đã PAID từ trước thì không cộng dồn tiền lần thứ hai
+      // Tính bất biến (Idempotency): Nếu đã PAID từ trước thì không cộng dồn tiền lần thứ hai
       if (payment.status === 'PAID') {
         return {
           alreadyProcessed: true,
           receiptNo: payment.receipt_no || payment.receiptNo,
-          payment
+          payment,
         };
       }
 
-      const tuition = await TuitionRepository.findById(payment.tuition_id || payment.tuitionId);
-      if (!tuition) {
-        throw new Error(`Khoản học phí liên kết không tồn tại.`);
+      const rawTuition = await this.tuitionRepo.findById(payment.tuition_id || payment.tuitionId);
+      if (!rawTuition) {
+        throw new Error('Khoản học phí liên kết không tồn tại.');
       }
 
-      const currentPaid = parseFloat(tuition.amount_paid || 0);
+      const tuition = rawTuition instanceof Tuition ? rawTuition : new Tuition(rawTuition);
       const paymentAmount = parseFloat(payment.amount || 0);
-      const amountDue = parseFloat(tuition.amount_due || 0);
-      const newPaid = currentPaid + paymentAmount;
-
-      let newStatus = 'UNPAID';
-      if (newPaid >= amountDue) {
-        newStatus = 'PAID';
-      } else if (newPaid > 0) {
-        newStatus = 'PARTIAL';
-      }
 
       // Sinh mã biên lai điện tử duy nhất: BL-YYYYMMDD-XXXX
       const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
       const randomSuffix = Math.floor(1000 + Math.random() * 9000);
       const receiptNo = `BL-${datePart}-${randomSuffix}`;
 
-      // 1. Cập nhật bảng tuitions
-      tuition.amountPaid = newPaid;
-      tuition.status = newStatus;
-      tuition.receiptNo = receiptNo;
-      await TuitionRepository.save(tuition, client);
+      // 1. Áp dụng thanh toán trên thực thể miền Tuition và lưu vào kho dữ liệu
+      tuition.applyPayment(paymentAmount, receiptNo);
+      await this.tuitionRepo.save(tuition, client);
 
-      // 2. Cập nhật bảng payments
-      const updatedPayment = await PaymentRepository.updateStatus(payment.id, {
+      // 2. Cập nhật bảng payments sang trạng thái PAID
+      const updatedPayment = await this.paymentRepo.updateStatus(payment.id, {
         status: 'PAID',
         receiptNo,
         bankTransactionId: bankTransactionId || `TXN${Date.now()}`,
         paidAt: new Date().toISOString(),
         note: note || 'Xác nhận thanh toán học phí thành công',
-        client
+        client,
       });
 
-      AuditLogger.log(approverUser || { username: 'payment_gateway', role: 'SYSTEM' }, 'PAYMENT_SUCCESS', 'payments', orderCode, {
-        amount: paymentAmount,
-        receiptNo,
-        tuitionId: tuition.id
-      });
+      if (this.auditLogger) {
+        this.auditLogger.log(approverUser || { username: 'payment_gateway', role: 'SYSTEM' }, 'PAYMENT_SUCCESS', 'payments', orderCode, {
+          amount: paymentAmount,
+          receiptNo,
+          tuitionId: tuition.id,
+        });
+      }
 
       return {
         alreadyProcessed: false,
         receiptNo,
         payment: updatedPayment,
-        tuition
+        tuition,
       };
     });
 
-    // Gửi email biên lai điện tử cho Phụ huynh (không chặn luồng thanh toán nếu thiếu SMTP/email)
-    if (result && !result.alreadyProcessed && result.tuition) {
-      const studentCode = result.tuition.student_code || result.payment?.student_code;
-      UserRepository.findParentEmailByStudentCode(studentCode)
+    // Gửi email biên lai điện tử bất đồng bộ cho Phụ huynh (không chặn kết quả giao dịch)
+    if (result && !result.alreadyProcessed && result.tuition && this.userRepo && this.emailGateway) {
+      const studentCode = result.tuition.studentCode || result.tuition.student_code || result.payment?.student_code;
+      this.userRepo.findParentEmailByStudentCode(studentCode)
         .then((parent) => {
           if (!parent?.email) return null;
-          return EmailService.sendTuitionReceiptEmail({
+          return this.emailGateway.sendTuitionReceiptEmail({
             to: parent.email,
             parentName: parent.full_name,
             studentCode,
-            studentName: result.tuition.student_name,
-            itemName: result.tuition.item_name || `Học phí ${result.tuition.semester || 'HK1'}`,
+            studentName: result.tuition.studentName || result.tuition.student_name,
+            itemName: result.tuition.itemName || result.tuition.item_name || `Học phí ${result.tuition.semester || 'HK1'}`,
             amount: result.payment?.amount,
             receiptNo: result.receiptNo,
             orderCode,
@@ -344,13 +419,14 @@ export class TuitionService {
 
   /**
    * Kế toán / Thủ quỹ / BGH từ chối khoản thanh toán PENDING
-   * @param {number|string} paymentId
-   * @param {string} reason - Lý do từ chối (VD: Sai số tiền, chưa thấy tiền về TK)
-   * @param {Object} approverUser
+   * @async
+   * @param {number|string} paymentId - ID phiên giao dịch
+   * @param {string} reason - Lý do từ chối
+   * @param {Object} approverUser - Người thực hiện từ chối
    * @returns {Promise<Object>}
    */
-  static async rejectPayment(paymentId, reason, approverUser) {
-    const payment = await PaymentRepository.findById(paymentId);
+  async rejectPayment(paymentId, reason, approverUser) {
+    const payment = await this.paymentRepo.findById(paymentId);
     if (!payment) {
       throw new Error(`Không tìm thấy phiên giao dịch ID: ${paymentId}`);
     }
@@ -359,23 +435,26 @@ export class TuitionService {
       throw new Error('Không thể từ chối giao dịch đã được thanh toán thành công.');
     }
 
-    const updated = await PaymentRepository.updateStatus(payment.id, {
+    const updated = await this.paymentRepo.updateStatus(payment.id, {
       status: 'REJECTED',
-      note: `Từ chối bởi ${approverUser?.username || 'Kế toán'}: ${reason || 'Không khớp giao dịch ngân hàng'}`
+      note: `Từ chối bởi ${approverUser?.username || 'Kế toán'}: ${reason || 'Không khớp giao dịch ngân hàng'}`,
     });
 
-    AuditLogger.log(approverUser, 'REJECT_PAYMENT', 'payments', payment.order_code, { reason });
+    if (this.auditLogger) {
+      this.auditLogger.log(approverUser, 'REJECT_PAYMENT', 'payments', payment.order_code, { reason });
+    }
     return updated;
   }
 
   /**
-   * Lấy thông tin chi tiết biên lai học phí phục vụ in ấn hoặc xuất PDF
-   * @param {number|string} paymentId
-   * @param {Object} currentUser
+   * Lấy thông tin chi tiết biên lai học phí phục vụ in ấn hoặc xuất PDF A4
+   * @async
+   * @param {number|string} paymentId - ID phiên thanh toán
+   * @param {Object} currentUser - Người dùng đang xem biên lai
    * @returns {Promise<Object>}
    */
-  static async getReceiptData(paymentId, currentUser) {
-    const payment = await PaymentRepository.findById(paymentId);
+  async getReceiptData(paymentId, currentUser) {
+    const payment = await this.paymentRepo.findById(paymentId);
     if (!payment) {
       throw new Error(`Không tìm thấy giao dịch ID: ${paymentId}`);
     }
@@ -384,11 +463,11 @@ export class TuitionService {
       throw new Error('Chỉ có thể lấy biên lai cho các giao dịch đã hoàn tất thanh toán (PAID).');
     }
 
-    const tuition = await TuitionRepository.findById(payment.tuition_id || payment.tuitionId);
+    const tuition = await this.tuitionRepo.findById(payment.tuition_id || payment.tuitionId);
+    const tuitionStudentCode = tuition?.studentCode || tuition?.student_code;
 
-    // Kiểm tra quyền: Chỉ phụ huynh/học sinh của hồ sơ hoặc BGH/Thủ quỹ mới có quyền xem
-    if (['PH', 'HS'].includes(currentUser?.role) && tuition?.student_code !== currentUser?.studentCode && tuition?.student_code !== currentUser?.username) {
-      if (tuition?.student_code !== payment.student_code) {
+    if (['PH', 'HS'].includes(currentUser?.role) && tuitionStudentCode !== currentUser?.studentCode && tuitionStudentCode !== currentUser?.username) {
+      if (tuitionStudentCode !== payment.student_code) {
         throw new Error('Bạn không có quyền truy cập biên lai này.');
       }
     }
@@ -399,20 +478,33 @@ export class TuitionService {
       paidAt: payment.paid_at || payment.paidAt || payment.updated_at,
       amount: parseFloat(payment.amount),
       studentCode: payment.student_code,
-      studentName: tuition?.student_name || 'Học sinh',
-      className: tuition?.class_name || '—',
+      studentName: tuition?.studentName || tuition?.student_name || 'Học sinh',
+      className: tuition?.className || tuition?.class_name || '—',
       semester: tuition?.semester || 'HK1',
-      schoolYear: tuition?.school_year || '2024-2025',
+      schoolYear: tuition?.schoolYear || tuition?.school_year || '2024-2025',
       paymentMethod: payment.payment_method || 'VIETQR',
       bankTransactionId: payment.bank_transaction_id,
-      note: payment.note
+      note: payment.note,
     };
   }
 
   /**
-   * Lấy danh sách giao dịch PENDING chờ đối soát cho Kế toán / BGH
+   * Lấy danh sách giao dịch PENDING chờ đối soát dành cho Kế toán / BGH
+   * @async
+   * @returns {Promise<Array<Object>>}
    */
-  static async getPendingPayments() {
-    return await PaymentRepository.findPendingPayments();
+  async getPendingPayments() {
+    return await this.paymentRepo.findPendingPayments();
+  }
+
+  /**
+   * Tìm mã đơn hàng (orderCode) từ khóa chính ID của bảng payments phục vụ duyệt thủ công
+   * @async
+   * @param {number|string} paymentId - ID phiên giao dịch
+   * @returns {Promise<string|null>}
+   */
+  async findOrderCodeByPaymentId(paymentId) {
+    const payment = await this.paymentRepo.findById(paymentId);
+    return payment?.order_code || payment?.orderCode || null;
   }
 }

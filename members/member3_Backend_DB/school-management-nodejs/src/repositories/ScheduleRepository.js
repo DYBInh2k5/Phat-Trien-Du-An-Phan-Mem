@@ -1,3 +1,15 @@
+/**
+ * ==============================================================================
+ * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+ * ==============================================================================
+ * Tệp: members/member3_Backend_DB/school-management-nodejs/src/repositories/ScheduleRepository.js
+ * Vai trò: Kho Dữ Liệu Thời Khóa Biểu & Lịch Cố Định (Schedule Data Access Repository)
+ * Kiến trúc: Clean Architecture - Tầng Giao Tiếp Dữ Liệu (Interface Adapters / Data Access)
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Chuyển sang Instance Class)
+ * ==============================================================================
+ */
+
 import { querySafe as query } from '../config/db.js';
 
 /**
@@ -16,7 +28,7 @@ export class ScheduleRepository {
    * @param {string} classId   - tên lớp (e.g. '10A1')
    * @param {string} weekStart - YYYY-MM-DD
    */
-  static async findByClassAndWeek(classId, weekStart) {
+  async findByClassAndWeek(classId, weekStart) {
     const res = await query(
       `SELECT * FROM schedules
        WHERE class_id = $1 AND week_start = $2
@@ -42,7 +54,7 @@ export class ScheduleRepository {
    * @param {string}      opts.currentClassId - Lớp đang được lưu (loại trừ khỏi kết quả)
    * @returns {Promise<Array<{ class_id, teacher_name, room, subject_name }>>}
    */
-  static async findConflicts({ weekStart, dayOfWeek, period, teacherName, room, currentClassId }) {
+  async findConflicts({ weekStart, dayOfWeek, period, teacherName, room, currentClassId }) {
     // ── PostgreSQL: truy vấn tìm xung đột giáo viên hoặc phòng học ──────────
     const params = [weekStart, dayOfWeek, period, currentClassId];
     const orConditions = [];
@@ -90,7 +102,7 @@ export class ScheduleRepository {
    * Lấy tất cả slot trong một tuần (dùng cho conflict detection cross-class).
    * @param {string} weekStart - YYYY-MM-DD
    */
-  static async findByWeek(weekStart) {
+  async findByWeek(weekStart) {
     const res = await query(
       `SELECT * FROM schedules WHERE week_start = $1`,
       [weekStart]
@@ -103,7 +115,7 @@ export class ScheduleRepository {
    * Upsert một slot (INSERT hoặc UPDATE nếu đã tồn tại cùng class+week+day+period).
    * @param {object} slot
    */
-  static async upsert(slot) {
+  async upsert(slot) {
     const res = await query(
       `INSERT INTO schedules (class_id, week_start, day_of_week, period, subject_name, teacher_name, room, time_range)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -154,7 +166,7 @@ export class ScheduleRepository {
   /**
    * Xóa một slot cụ thể.
    */
-  static async deleteSlot(classId, weekStart, dayOfWeek, period) {
+  async deleteSlot(classId, weekStart, dayOfWeek, period) {
     const res = await query(
       `DELETE FROM schedules
        WHERE class_id = $1 AND week_start = $2 AND day_of_week = $3 AND period = $4`,
@@ -164,7 +176,7 @@ export class ScheduleRepository {
   }
 
   /** Lấy danh sách teacher_name distinct từ bảng users (role GV/GVCN). */
-  static async findTeacherNames() {
+  async findTeacherNames() {
     const res = await query(
       `SELECT full_name FROM users WHERE role IN ('GV', 'GVCN') ORDER BY full_name ASC`
     );
@@ -175,7 +187,7 @@ export class ScheduleRepository {
   /**
    * Upsert một slot vào schedule_templates (lịch cố định, không gắn tuần).
    */
-  static async upsertTemplate({ classId, dayOfWeek, period, subjectName, teacherName, room }) {
+  async upsertTemplate({ classId, dayOfWeek, period, subjectName, teacherName, room }) {
     const res = await query(
       `INSERT INTO schedule_templates (class_id, day_of_week, period, subject_name, teacher_name, room, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6, NOW())
@@ -195,7 +207,7 @@ export class ScheduleRepository {
   /**
    * Lấy tất cả slots trong schedule_templates của một lớp.
    */
-  static async findTemplatesByClass(classId) {
+  async findTemplatesByClass(classId) {
     const res = await query(
       `SELECT * FROM schedule_templates WHERE class_id = $1 ORDER BY day_of_week ASC, period ASC`,
       [classId]
@@ -207,7 +219,7 @@ export class ScheduleRepository {
   /**
    * Xóa một slot trong schedule_templates.
    */
-  static async deleteTemplateSlot(classId, dayOfWeek, period) {
+  async deleteTemplateSlot(classId, dayOfWeek, period) {
     const res = await query(
       `DELETE FROM schedule_templates WHERE class_id = $1 AND day_of_week = $2 AND period = $3`,
       [classId, dayOfWeek, period]

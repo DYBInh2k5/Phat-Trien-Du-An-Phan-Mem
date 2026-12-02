@@ -3,95 +3,23 @@
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
  * ==============================================================================
  * Tệp: members/member3_Backend_DB/school-management-nodejs/src/services/EmailService.js
- * Vai trò: Dịch Vụ Gửi Email Thực Tế Qua Gmail SMTP / Nodemailer (Email Service)
- * Kiến trúc: Clean Architecture - Tầng Dịch Vụ Hạ Tầng (Infrastructure / Service Layer)
- * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Võ Duy Bình - Lead BA & Dev Team)
- * Ngày cập nhật: 25/11/2026
+ * Vai trò: Dịch Vụ Định Dạng & Gửi Email Nghiệp Vụ (Email Gateway Service)
+ * Kiến trúc: Clean Architecture - Tầng Ứng Dụng / Cổng Giao Tiếp Email (Email Gateway)
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Tách khỏi nodemailer, nhận mailSender qua Constructor DI)
  * Mô tả:
- *   - Hỗ trợ gửi email thật qua Gmail SMTP (GMAIL_USER + GMAIL_APP_PASSWORD hoặc SMTP_SERVICE=gmail).
- *   - Hỗ trợ cấu hình SMTP tùy chỉnh (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS).
- *   - Tự động fallback sang Ethereal (hộp thư kiểm thử) ở môi trường Dev khi chưa cấu hình SMTP.
- *   - Phục vụ 3 nghiệp vụ cốt lõi:
+ *   - Xây dựng nội dung HTML/Text an toàn chống XSS (escapeHtml) cho 3 nghiệp vụ cốt lõi:
  *     1. Đặt lại mật khẩu (Forgot Password).
- *     2. Gửi biên lai xác nhận đóng học phí VietQR thành công cho Phụ huynh.
- *     3. Gửi phiếu điểm học kỳ chuẩn Thông tư 22 cho Phụ huynh.
+ *     2. Biên lai xác nhận đóng học phí VietQR thành công.
+ *     3. Phiếu báo điểm học kỳ chuẩn Thông tư 22/2021/TT-BGDĐT.
+ *   - Không phụ thuộc cứng vào thư viện hạ tầng `nodemailer`; nhận hàm gửi qua Constructor DI.
  * ==============================================================================
  */
-
-import nodemailer from 'nodemailer';
-
-let transporterPromise = null;
-
-/**
- * Khởi tạo bộ vận chuyển Nodemailer Transporter theo thứ tự ưu tiên:
- * 1. Gmail SMTP (GMAIL_USER + GMAIL_APP_PASSWORD hoặc SMTP_SERVICE=gmail)
- * 2. Máy chủ SMTP tùy chỉnh (SMTP_HOST)
- * 3. Ethereal test account (chỉ dùng cho môi trường dev/test)
- * @async
- * @returns {Promise<import('nodemailer').Transporter>}
- * @throws {Error} Nếu đang ở môi trường production mà thiếu cả Gmail lẫn SMTP_HOST
- */
-async function createTransporter() {
-  // 1) Ưu tiên cấu hình Gmail SMTP bằng App Password (GMAIL_USER + GMAIL_APP_PASSWORD)
-  const gmailUser = process.env.GMAIL_USER || (process.env.SMTP_SERVICE === 'gmail' ? process.env.SMTP_USER : null);
-  const gmailPass = process.env.GMAIL_APP_PASSWORD || (process.env.SMTP_SERVICE === 'gmail' ? process.env.SMTP_PASS : null);
-
-  if (gmailUser && gmailPass) {
-    return nodemailer.createTransport({
-      service: 'gmail',
-      auth: {
-        user: gmailUser,
-        pass: gmailPass,
-      },
-    });
-  }
-
-  // 2) Cấu hình SMTP tổng quát qua biến môi trường SMTP_HOST
-  if (process.env.SMTP_HOST) {
-    return nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: parseInt(process.env.SMTP_PORT || '587', 10),
-      secure: process.env.SMTP_SECURE === 'true', // true cho cổng 465, false cho 587 (STARTTLS)
-      auth: process.env.SMTP_USER
-        ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
-        : undefined,
-    });
-  }
-
-  // 3) Production mà thiếu cấu hình Gmail/SMTP -> báo lỗi rõ ràng, không âm thầm bỏ qua
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('Thiếu cấu hình Gmail (GMAIL_USER / GMAIL_APP_PASSWORD) hoặc SMTP_HOST trong môi trường production.');
-  }
-
-  // 4) Dev/Test: dùng Ethereal (hộp thư giả lập, tự tạo tài khoản, in URL xem thử ra console)
-  const account = await nodemailer.createTestAccount();
-  console.log('[EMAIL] Chưa cấu hình Gmail/SMTP, dùng Ethereal để test. Link xem email sẽ được in ra console.');
-  return nodemailer.createTransport({
-    host: account.smtp.host,
-    port: account.smtp.port,
-    secure: account.smtp.secure,
-    auth: { user: account.user, pass: account.pass },
-  });
-}
-
-/**
- * Lấy cá thể Transporter dùng chung (Singleton Promise) và tự reset nếu khởi tạo thất bại
- * @returns {Promise<import('nodemailer').Transporter>}
- */
-function getTransporter() {
-  if (!transporterPromise) {
-    transporterPromise = createTransporter().catch((err) => {
-      transporterPromise = null;
-      throw err;
-    });
-  }
-  return transporterPromise;
-}
 
 /**
  * Mã hóa ký tự đặc biệt HTML nhằm ngăn chặn chèn mã độc XSS trong nội dung email
  * @param {string|number|null|undefined} value - Chuỗi đầu vào
- * @returns {string} Chuỗi đã thoát ký tự HTML
+ * @returns {string} Chuỗi đã thoát ký tự HTML nguy hiểm
  */
 export function escapeHtml(value) {
   return String(value ?? '')
@@ -105,7 +33,7 @@ export function escapeHtml(value) {
 /**
  * Định dạng số tiền VNĐ phục vụ hiển thị trong email biên lai học phí
  * @param {number|string} amount - Số tiền cần định dạng
- * @returns {string} Chuỗi định dạng tiền tệ (VD: 2.500.000 VNĐ)
+ * @returns {string} Chuỗi định dạng tiền tệ (ví dụ: 2.500.000 VNĐ)
  */
 function formatVnd(amount) {
   const num = Number(amount) || 0;
@@ -113,51 +41,52 @@ function formatVnd(amount) {
 }
 
 /**
- * Lớp EmailService - Điều phối gửi các loại email nghiệp vụ của hệ thống HTQLLH
+ * Lớp EmailService - Xây dựng mẫu email học vụ và điều phối gửi qua bộ vận chuyển được tiêm vào
  */
 export class EmailService {
   /**
-   * Hàm lõi dùng chung để gửi email qua Transporter và tự động ghi log URL xem thử (nếu dùng Ethereal)
-   * @async
-   * @param {Object} mailOptions - Cấu hình email Nodemailer ({ to, subject, text, html })
-   * @returns {Promise<Object>} Kết quả gửi từ Nodemailer
+   * Khởi tạo dịch vụ Email với hàm gửi thư hạ tầng được tiêm qua Constructor DI
+   * @param {Object} [deps={}] - Các phụ thuộc được tiêm vào
+   * @param {Function} [deps.mailSender] - Hàm bất đồng bộ nhận ({ from, to, subject, text, html }) để gửi thư
    */
-  static async sendMail({ to, subject, text, html }) {
+  constructor({ mailSender = null } = {}) {
+    this.mailSender = mailSender;
+  }
+
+  /**
+   * Kiểm tra tính hợp lệ của địa chỉ nhận và chuyển tiếp yêu cầu gửi thư xuống bộ vận chuyển
+   * @async
+   * @param {{ to: string, subject: string, text: string, html: string }} mailOptions
+   * @returns {Promise<Object>} Kết quả gửi thư
+   * @throws {Error} Khi địa chỉ email người nhận không hợp lệ hoặc chưa cấu hình mailSender
+   */
+  async sendMail({ to, subject, text, html }) {
     if (!to || typeof to !== 'string' || !to.includes('@')) {
       throw new Error('Địa chỉ email người nhận không hợp lệ.');
     }
+    if (typeof this.mailSender !== 'function') {
+      throw new Error('Chưa cấu hình bộ vận chuyển email (mailSender) cho EmailService.');
+    }
 
-    const transporter = await getTransporter();
     const defaultSender = process.env.MAIL_FROM
       || (process.env.GMAIL_USER ? `"HTQLLH - THPT HSU" <${process.env.GMAIL_USER}>` : '"HTQLLH - THPT HSU" <no-reply@htqllh.local>');
 
-    const info = await transporter.sendMail({
+    return this.mailSender({
       from: defaultSender,
       to,
       subject,
       text,
       html,
     });
-
-    // Chỉ có giá trị khi dùng Ethereal ở môi trường dev
-    const previewUrl = nodemailer.getTestMessageUrl(info);
-    if (previewUrl) {
-      console.log(`[EMAIL] Xem email test tại: ${previewUrl}`);
-    }
-    return info;
   }
 
   /**
    * 1. Gửi email hướng dẫn đặt lại mật khẩu (Forgot Password)
    * @async
-   * @param {Object} params
-   * @param {string} params.to - Email người nhận
-   * @param {string} [params.fullName] - Họ tên người dùng
-   * @param {string} params.resetLink - Đường dẫn đặt lại mật khẩu kèm token
-   * @param {number} params.expiresInMinutes - Thời hạn hiệu lực của liên kết (phút)
+   * @param {{ to: string, fullName?: string, resetLink: string, expiresInMinutes: number }} params
    * @returns {Promise<Object>}
    */
-  static async sendPasswordResetEmail({ to, fullName, resetLink, expiresInMinutes }) {
+  async sendPasswordResetEmail({ to, fullName, resetLink, expiresInMinutes }) {
     const name = escapeHtml(fullName || 'bạn');
     return this.sendMail({
       to,
@@ -193,19 +122,10 @@ export class EmailService {
   /**
    * 2. Gửi email biên lai xác nhận thanh toán học phí thành công cho Phụ huynh
    * @async
-   * @param {Object} params
-   * @param {string} params.to - Email phụ huynh
-   * @param {string} [params.parentName] - Tên phụ huynh
-   * @param {string} params.studentCode - Mã học sinh (HS001)
-   * @param {string} [params.studentName] - Họ tên học sinh
-   * @param {string} [params.itemName] - Tên khoản thu học phí
-   * @param {number|string} params.amount - Số tiền đã thanh toán
-   * @param {string} params.receiptNo - Mã biên lai điện tử (BL-YYYYMMDD-XXXX)
-   * @param {string} params.orderCode - Mã giao dịch VietQR
-   * @param {string} [params.paidAt] - Thời gian thanh toán ISO
+   * @param {Object} params - Thông tin biên lai học phí
    * @returns {Promise<Object>}
    */
-  static async sendTuitionReceiptEmail({
+  async sendTuitionReceiptEmail({
     to,
     parentName,
     studentCode,
@@ -263,18 +183,10 @@ export class EmailService {
   /**
    * 3. Gửi email Phiếu báo điểm học kỳ chuẩn Thông tư 22 cho Phụ huynh
    * @async
-   * @param {Object} params
-   * @param {string} params.to - Email phụ huynh
-   * @param {string} [params.parentName] - Tên phụ huynh
-   * @param {string} params.studentCode - Mã học sinh
-   * @param {string} [params.studentName] - Họ tên học sinh
-   * @param {string} [params.className] - Lớp học
-   * @param {string} [params.semester='HK1'] - Học kỳ
-   * @param {string} [params.schoolYear='2025-2026'] - Niên khóa
-   * @param {Array<Object>} params.grades - Danh sách bản ghi điểm các môn học
+   * @param {Object} params - Thông tin học sinh và danh sách điểm các môn
    * @returns {Promise<Object>}
    */
-  static async sendGradeReportEmail({
+  async sendGradeReportEmail({
     to,
     parentName,
     studentCode,

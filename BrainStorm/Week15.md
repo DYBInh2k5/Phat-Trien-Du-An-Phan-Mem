@@ -243,5 +243,6 @@ Trong buổi rà soát cùng Member 3 và Leader, nhóm đã tiến hành đối
      - Tách các Controller nhảy cóc gọi thẳng Repository/Utils (`AuthController`, `ClassController`, `SubjectController`, `ReportController`, `StudentController`, route inline `/api/audit-logs`) về tầng Service tương ứng; chuẩn hóa `Settings*` sang `class`.
      - Chuyển `src/services/` và `src/middleware/` sang nhận dependencies qua Constructor/Factory DI từ `server.js` (chú ý bind `this` cho Express routes), kích hoạt `entities/` (`GradeBook`, `Tuition`).
      - Cập nhật 4 unit test (`communication-rbac.test.js`, `tuition-payment.test.js`, `email-service.test.js`, `gradebook.test.js`) sang Constructor DI, đảm bảo giữ nguyên 100% pass cho Backend Unit tests và bộ QA Member 5.
+   - **03/12/2026** — Hoàn tất refactor trên bản đồng bộ upstream. `ExamController` và `ConductRecordController` truy cập dữ liệu qua service, các repository được nối tại `server.js`. Hai ca hồi quy xác nhận phạm vi học sinh trong luồng lịch thi và rèn luyện. Bộ QA Member 5 kiểm tra cấu trúc Playwright hiện hành và đạt 261/261 khi có đủ thư viện Excel.
 
 

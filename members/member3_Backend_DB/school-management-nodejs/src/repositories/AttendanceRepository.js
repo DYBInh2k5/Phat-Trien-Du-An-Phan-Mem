@@ -1,4 +1,4 @@
-﻿/**
+/**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
  * ==============================================================================
@@ -35,13 +35,13 @@ function findMemIdx(studentCode, className, attDate, period) {
 }
 
 export class AttendanceRepository {
-  static async findAll() {
+  async findAll() {
     const res = await query('SELECT * FROM attendances');
     if (res && res.rows) return res.rows;
     return memAttendances;
   }
 
-  static async findByStudentCode(studentCode) {
+  async findByStudentCode(studentCode) {
     const res = await query('SELECT * FROM attendances WHERE student_code = $1', [studentCode]);
     if (res && res.rows) return res.rows;
     return memAttendances.filter(a => a.student_code === studentCode);
@@ -50,7 +50,7 @@ export class AttendanceRepository {
   /**
    * Lấy điểm danh theo lớp + ngày (tương thích ngược, không lọc period).
    */
-  static async findByClassNameAndDate(className, attDate) {
+  async findByClassNameAndDate(className, attDate) {
     const res = await query(
       'SELECT * FROM attendances WHERE class_name = $1 AND att_date = $2 ORDER BY period ASC, student_code ASC',
       [className, attDate]
@@ -68,7 +68,7 @@ export class AttendanceRepository {
    * @param {number} period  - 0..10
    * @returns {Promise<Array>}
    */
-  static async findByClassDatePeriod(className, attDate, period) {
+  async findByClassDatePeriod(className, attDate, period) {
     const res = await query(
       `SELECT * FROM attendances
        WHERE class_name = $1 AND att_date = $2 AND period = $3
@@ -87,7 +87,7 @@ export class AttendanceRepository {
    * Tổng hợp điểm danh theo lớp trong khoảng ngày.
    * Chỉ tính period=0 (đầu giờ GVCN) để không đếm trùng nhiều tiết.
    */
-  static async getSummaryByClass(dateFrom, dateTo, className) {
+  async getSummaryByClass(dateFrom, dateTo, className) {
     const conditions = [
       `a.att_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`,
       `a.period = 0`,   // chỉ tính điểm danh đầu giờ
@@ -118,7 +118,7 @@ export class AttendanceRepository {
     return res.rows;
   }
 
-  static async getDistinctClassNames() {
+  async getDistinctClassNames() {
     const res = await query(`SELECT DISTINCT class_name FROM attendances ORDER BY class_name ASC`);
     if (!res) return [];
     return res.rows.map(r => r.class_name);
@@ -142,7 +142,7 @@ export class AttendanceRepository {
    * @param {string}  [att.note]
    * @returns {Promise<Object>}
    */
-  static async upsert(att) {
+  async upsert(att) {
     const period      = att.period      != null ? Number(att.period) : 0;
     const lateMinutes = att.lateMinutes != null ? Number(att.lateMinutes) : 0;
     const subjectName = att.subjectName || att.subject_name || null;
@@ -197,7 +197,7 @@ export class AttendanceRepository {
   }
 
   /** Legacy save (giữ tương thích ngược) */
-  static async save(att) {
+  async save(att) {
     if (att.id) {
       const res = await query(
         'UPDATE attendances SET status = $1, note = $2 WHERE id = $3 RETURNING *',

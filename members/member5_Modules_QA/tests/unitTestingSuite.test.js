@@ -1,3 +1,8 @@
+/**
+ * Bộ kiểm thử nghiệp vụ và kiểm tra cấu trúc E2E của Member 5.
+ * Kiến trúc: tầng kiểm thử QA. Tác giả: nhóm QA và Backend HTQLLH.
+ * Cập nhật: 03/12/2026 - kiểm tra bộ Playwright hiện hành khi nghiệm thu PBI-75.
+ */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -1062,18 +1067,18 @@ export function runSystemUnitTests() {
   assertEqual('Test 46c: Báo cáo kèm bảng tổng hợp',
     conductExport.summary.rewardCount, 2);
 
-  // ─── Test 47 — PBI-54 / KAN-171 + Cypress: Hợp đồng bộ kiểm thử E2E ─────
-  // Member 5 bàn giao bộ Cypress E2E; ca này bảo đảm cấu hình và spec tồn tại
+  // ─── Test 47 — PBI-54 / KAN-171 + Playwright: Hợp đồng bộ kiểm thử E2E ─────
+  // Member 5 bàn giao bộ Playwright E2E; ca này bảo đảm cấu hình và spec tồn tại
   // để "CI xanh" thực sự có kiểm thử giao diện, không chỉ unit test.
   try {
-    const cypressConfig = fileURLToPath(new URL('../../../cypress.config.js', import.meta.url));
-    const cypressSupport = fileURLToPath(new URL('../../../cypress/support/e2e.js', import.meta.url));
-    const e2eDir = fileURLToPath(new URL('../../../cypress/e2e/', import.meta.url));
+    const playwrightConfig = fileURLToPath(new URL('../playwright.config.js', import.meta.url));
+    const playwrightSupport = fileURLToPath(new URL('../playwright/helpers/auth.js', import.meta.url));
+    const e2eDir = fileURLToPath(new URL('../playwright/specs/', import.meta.url));
 
-    assertEqual('Test 47a: Có tệp cấu hình Cypress', fs.existsSync(cypressConfig), true);
-    assertEqual('Test 47b: Có tệp support Cypress', fs.existsSync(cypressSupport), true);
+    assertEqual('Test 47a: Có tệp cấu hình Playwright', fs.existsSync(playwrightConfig), true);
+    assertEqual('Test 47b: Có tệp support Playwright', fs.existsSync(playwrightSupport), true);
 
-    const specFiles = fs.existsSync(e2eDir) ? fs.readdirSync(e2eDir).filter((f) => f.endsWith('.cy.js')) : [];
+    const specFiles = fs.existsSync(e2eDir) ? fs.readdirSync(e2eDir).filter((f) => f.endsWith('.spec.js')) : [];
     assertEqual('Test 47c: Có ít nhất 5 spec E2E cho 5 PBI', specFiles.length >= 5, true);
     assertEqual('Test 47d: Có spec phủ đăng nhập/phân quyền (RBAC)',
       specFiles.some((f) => /auth|rbac|login/i.test(f)), true);
@@ -1090,7 +1095,7 @@ export function runSystemUnitTests() {
       /rèn luyện|conduct|Rèn luyện/i.test(allSpecs), true);
   } catch (err) {
     failed += 1;
-    console.error(`FAIL: [Test 47: hợp đồng bộ kiểm thử Cypress] -> ${err.message}`);
+    console.error(`FAIL: [Test 47: hợp đồng bộ kiểm thử Playwright] -> ${err.message}`);
   }
 
   // ─── Summary ─────────────────────────────────────────────────────────────

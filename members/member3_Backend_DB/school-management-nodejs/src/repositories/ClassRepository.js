@@ -1,4 +1,16 @@
-﻿import { query, querySafe, withTransaction } from '../config/db.js';
+/**
+ * ==============================================================================
+ * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+ * ==============================================================================
+ * Tệp: members/member3_Backend_DB/school-management-nodejs/src/repositories/ClassRepository.js
+ * Vai trò: Kho Dữ Liệu Lớp Học & Phân Công Chủ Nhiệm (Class Data Access Repository)
+ * Kiến trúc: Clean Architecture - Tầng Giao Tiếp Dữ Liệu (Interface Adapters / Data Access)
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Chuyển sang Instance Class)
+ * ==============================================================================
+ */
+
+import { query, querySafe, withTransaction } from '../config/db.js';
 
 /**
  * Dữ liệu lớp học dự phòng trong bộ nhớ (In-Memory Fallback).
@@ -23,14 +35,14 @@ export class ClassRepository {
    * Fallback sang memClasses khi PostgreSQL chưa sẵn sàng.
    * @returns {Promise<Array>}
    */
-  static async findAll() {
+  async findAll() {
     const res = await querySafe('SELECT * FROM school_classes ORDER BY class_name ASC');
     if (res && res.rows && res.rows.length > 0) return res.rows;
     return memClasses;
   }
 
   /** Tìm lớp theo tên GVCN — dùng cho phân quyền dữ liệu GVCN. */
-  static async findByGvcnName(gvcnName) {
+  async findByGvcnName(gvcnName) {
     const res = await querySafe(
       'SELECT * FROM school_classes WHERE gvcn_name = $1 LIMIT 1',
       [gvcnName]
@@ -40,7 +52,7 @@ export class ClassRepository {
   }
 
   /** Tìm lớp theo homeroom_teacher_id FK — dùng cho phân quyền GVCN an toàn. */
-  static async findByHomeroomTeacherId(userId) {
+  async findByHomeroomTeacherId(userId) {
     const res = await querySafe(
       'SELECT * FROM school_classes WHERE homeroom_teacher_id = $1 LIMIT 1',
       [userId]
@@ -49,7 +61,7 @@ export class ClassRepository {
     return memClasses.find(c => c.homeroom_teacher_id === userId) ?? null;
   }
 
-  static async create(sc) {
+  async create(sc) {
     const res = await query(
       'INSERT INTO school_classes (class_name, grade_level, gvcn_name) VALUES ($1, $2, $3) RETURNING *',
       [sc.className, sc.gradeLevel, sc.gvcnName]
@@ -64,7 +76,7 @@ export class ClassRepository {
    * 3. Gán userId vào lớp mới.
    * Nếu bất kỳ bước nào thất bại, rollback toàn bộ — userId không mất lớp cũ.
    */
-  static async assignHomeroom(className, userId, gvcnName) {
+  async assignHomeroom(className, userId, gvcnName) {
     return withTransaction(async (client) => {
       // Bước 1: kiểm tra lớp tồn tại trước khi xóa phân công cũ
       const checkRes = await client.query(
@@ -89,7 +101,7 @@ export class ClassRepository {
   }
 
   /** Xóa phân công chủ nhiệm của một user khỏi TẤT CẢ lớp (dùng khi đổi role ra khỏi GVCN). */
-  static async removeHomeroom(userId) {
+  async removeHomeroom(userId) {
     // Dùng query thuần (ném lỗi) thay vì querySafe — cascade cleanup phải thành công hoặc rollback
     await query(
       'UPDATE school_classes SET homeroom_teacher_id = NULL, gvcn_name = NULL WHERE homeroom_teacher_id = $1',
@@ -101,7 +113,7 @@ export class ClassRepository {
    * Kiểm tra lớp có tồn tại không.
    * Dùng cho removeHomeroom để phân biệt 404 (lớp không có) vs 200 idempotent (lớp có nhưng chưa phân công).
    */
-  static async classExists(className) {
+  async classExists(className) {
     const res = await query(
       'SELECT 1 FROM school_classes WHERE class_name = $1 LIMIT 1',
       [className]
@@ -113,7 +125,7 @@ export class ClassRepository {
    * Xóa phân công chủ nhiệm của một lớp cụ thể.
    * Trả về true nếu có hàng bị cập nhật, false nếu lớp không tồn tại hoặc chưa có phân công.
    */
-  static async removeHomeroomByClass(className) {
+  async removeHomeroomByClass(className) {
     // Dùng query thuần (ném lỗi) — bước cleanup không được fail-silent
     const res = await query(
       'UPDATE school_classes SET homeroom_teacher_id = NULL, gvcn_name = NULL WHERE class_name = $1 RETURNING id',

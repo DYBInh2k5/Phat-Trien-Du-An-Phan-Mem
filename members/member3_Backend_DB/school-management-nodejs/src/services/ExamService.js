@@ -8,6 +8,7 @@
  * Jira: KAN-166 (PBI-49) - Quản lý lịch thi thật trong CSDL PostgreSQL
  * Tác giả: Nguyễn Minh Quốc Bảo
  * Ngày tạo: 29/11/2026
+ * Cập nhật: 03/12/2026 - PBI-75, nhóm Backend, nhận kho dữ liệu qua DI.
  * Mô tả:
  *   - Tập trung toàn bộ quy tắc kiểm tra dữ liệu (validation) của lịch thi:
  *     lớp, môn, ngày thi dạng 'YYYY-MM-DD', thời lượng nguyên dương,
@@ -19,7 +20,6 @@
  * ==============================================================================
  */
 
-import { ExamRepository } from '../repositories/ExamRepository.js';
 
 /**
  * Danh mục loại kiểm tra/thi hợp lệ — khớp đúng nhãn hiển thị trên giao diện
@@ -82,6 +82,15 @@ function isRealDate(value) {
  * Lớp ExamService - Nghiệp vụ quản lý lịch thi (KAN-166)
  */
 export class ExamService {
+  /**
+   * Nhận kho dữ liệu do điểm khởi tạo ứng dụng cung cấp.
+   * @param {object} deps Các phụ thuộc của dịch vụ.
+   * @param {object} deps.examRepo Kho dữ liệu của phân hệ.
+   */
+  constructor({ examRepo }) {
+    this.examRepo = examRepo;
+  }
+
   /** Danh mục loại kiểm tra hợp lệ (công bố cho Controller/tài liệu API). */
   static VALID_EXAM_TYPES = VALID_EXAM_TYPES;
 
@@ -99,13 +108,13 @@ export class ExamService {
    * @returns {Promise<Array<Object>>} Danh sách lịch thi
    * @throws {Error} 'VALIDATION_ERROR' khi học kỳ truyền vào không thuộc HK1/HK2
    */
-  static async getAll({ className, semester, schoolYear } = {}) {
+  async getAll({ className, semester, schoolYear } = {}) {
     const normalizedSemester = semester ? String(semester).trim().toUpperCase() : undefined;
     if (normalizedSemester && !VALID_SEMESTERS.includes(normalizedSemester)) {
       throw businessError('Học kỳ không hợp lệ. Giá trị cho phép: HK1, HK2.');
     }
 
-    return ExamRepository.findAll({
+    return this.examRepo.findAll({
       className: className ? String(className).trim() : undefined,
       semester: normalizedSemester,
       schoolYear: schoolYear ? String(schoolYear).trim() : undefined,
@@ -121,13 +130,13 @@ export class ExamService {
    * @throws {Error} 'VALIDATION_ERROR' khi id không phải số nguyên dương
    * @throws {Error} 'NOT_FOUND' khi không tồn tại lịch thi tương ứng
    */
-  static async getById(id) {
+  async getById(id) {
     const numericId = Number(id);
     if (!Number.isInteger(numericId) || numericId <= 0) {
       throw businessError('Mã lịch thi không hợp lệ.');
     }
 
-    const exam = await ExamRepository.findById(numericId);
+    const exam = await this.examRepo.findById(numericId);
     if (!exam) {
       throw businessError(`Không tìm thấy lịch thi có mã ${numericId}.`, 'NOT_FOUND');
     }
@@ -142,9 +151,9 @@ export class ExamService {
    * @returns {Promise<Object>} Bản ghi lịch thi vừa tạo
    * @throws {Error} 'VALIDATION_ERROR' khi dữ liệu không hợp lệ
    */
-  static async createExam(payload = {}) {
+  async createExam(payload = {}) {
     const data = ExamService.normalizeExamPayload(payload, { partial: false });
-    return ExamRepository.create(data);
+    return this.examRepo.create(data);
   }
 
   /**
@@ -157,14 +166,14 @@ export class ExamService {
    * @throws {Error} 'VALIDATION_ERROR' khi id/dữ liệu không hợp lệ
    * @throws {Error} 'NOT_FOUND' khi không tồn tại lịch thi tương ứng
    */
-  static async updateExam(id, payload = {}) {
+  async updateExam(id, payload = {}) {
     const numericId = Number(id);
     if (!Number.isInteger(numericId) || numericId <= 0) {
       throw businessError('Mã lịch thi không hợp lệ.');
     }
 
     // Kiểm tra tồn tại trước → trả 404 rõ ràng thay vì im lặng không cập nhật gì
-    const existing = await ExamRepository.findById(numericId);
+    const existing = await this.examRepo.findById(numericId);
     if (!existing) {
       throw businessError(`Không tìm thấy lịch thi có mã ${numericId}.`, 'NOT_FOUND');
     }
@@ -175,7 +184,7 @@ export class ExamService {
       throw businessError('Không có thông tin nào cần cập nhật.');
     }
 
-    return ExamRepository.update(numericId, data);
+    return this.examRepo.update(numericId, data);
   }
 
   /**
@@ -187,13 +196,13 @@ export class ExamService {
    * @throws {Error} 'VALIDATION_ERROR' khi id không hợp lệ
    * @throws {Error} 'NOT_FOUND' khi không tồn tại lịch thi tương ứng
    */
-  static async deleteExam(id) {
+  async deleteExam(id) {
     const numericId = Number(id);
     if (!Number.isInteger(numericId) || numericId <= 0) {
       throw businessError('Mã lịch thi không hợp lệ.');
     }
 
-    const removed = await ExamRepository.remove(numericId);
+    const removed = await this.examRepo.remove(numericId);
     if (!removed) {
       throw businessError(`Không tìm thấy lịch thi có mã ${numericId}.`, 'NOT_FOUND');
     }

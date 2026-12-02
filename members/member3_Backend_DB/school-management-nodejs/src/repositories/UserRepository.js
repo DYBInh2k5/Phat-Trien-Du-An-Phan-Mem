@@ -40,19 +40,19 @@ let memUsers = [
 ];
 
 export class UserRepository {
-  static async findByUsername(username) {
+  async findByUsername(username) {
     const res = await query('SELECT * FROM users WHERE username = $1', [username]);
     if (res && res.rows) return res.rows[0] || null;
     return memUsers.find(u => u.username.toLowerCase() === String(username).toLowerCase()) || null;
   }
 
-  static async findByUsernameAndRole(username, role) {
+  async findByUsernameAndRole(username, role) {
     const res = await query('SELECT * FROM users WHERE username = $1 AND role = $2', [username, role]);
     if (res && res.rows) return res.rows[0] || null;
     return memUsers.find(u => u.username.toLowerCase() === String(username).toLowerCase() && u.role === role) || null;
   }
 
-  static async create(user) {
+  async create(user) {
     const res = await query(
       'INSERT INTO users (username, password, full_name, role, email, is_active) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
       [user.username, user.password, user.fullName, user.role, user.email || null, user.isActive !== false]
@@ -72,7 +72,7 @@ export class UserRepository {
     return newUser;
   }
 
-  static async findAll() {
+  async findAll() {
     const res = await query(
       'SELECT id, username, full_name, role, email, is_active, created_at FROM users ORDER BY id ASC'
     );
@@ -80,7 +80,7 @@ export class UserRepository {
     return memUsers;
   }
 
-  static async findById(id) {
+  async findById(id) {
     const res = await query(
       'SELECT id, username, full_name, role, email, is_active, created_at FROM users WHERE id = $1',
       [id]
@@ -92,7 +92,7 @@ export class UserRepository {
   /**
    * Cập nhật thông tin user (không đổi password nếu không truyền).
    */
-  static async update(id, user) {
+  async update(id, user) {
     const fields = [];
     const params = [];
 
@@ -129,7 +129,7 @@ export class UserRepository {
   /**
    * Vô hiệu hóa tài khoản (set is_active = false).
    */
-  static async deactivate(id) {
+  async deactivate(id) {
     const res = await query(
       'UPDATE users SET is_active = FALSE WHERE id = $1 RETURNING id, username, full_name, role, is_active',
       [id]
@@ -143,7 +143,7 @@ export class UserRepository {
   /**
    * Xóa hẳn tài khoản khỏi DB (chỉ dùng cho tài khoản đã bị vô hiệu hóa).
    */
-  static async deleteById(id) {
+  async deleteById(id) {
     const res = await query(
       'DELETE FROM users WHERE id = $1 RETURNING id',
       [id]
@@ -157,7 +157,7 @@ export class UserRepository {
   // ===== Authentication helpers =====
 
   /** Tìm tài khoản theo email (không phân biệt hoa thường). Không trả về password hash. */
-  static async findByEmail(email) {
+  async findByEmail(email) {
     const res = await query(
       'SELECT id, username, full_name, role, email FROM users WHERE LOWER(email) = LOWER($1)',
       [email]
@@ -172,7 +172,7 @@ export class UserRepository {
    * @param {string} studentCode - Mã định danh học sinh (VD: HS001)
    * @returns {Promise<{email: string, full_name: string}|null>}
    */
-  static async findParentEmailByStudentCode(studentCode) {
+  async findParentEmailByStudentCode(studentCode) {
     const res = await query(
       `SELECT u.email, u.full_name
        FROM users u
@@ -195,7 +195,7 @@ export class UserRepository {
    * @param {{ fullName?, email?, phone? }} fields - Các trường cần cập nhật
    * @returns {Promise<{ id, username, name, role, email, phone }>}
    */
-  static async updateProfile(userId, { fullName, email, phone }) {
+  async updateProfile(userId, { fullName, email, phone }) {
     // ── PostgreSQL ────────────────────────────────────────────────────────────
     const setClauses = [];
     const params     = [];
@@ -227,7 +227,7 @@ export class UserRepository {
   }
 
   /** Dùng cho authMiddleware: lấy phiên bản token hiện tại của tài khoản. */
-  static async findAuthStateById(id) {
+  async findAuthStateById(id) {
     const res = await query('SELECT id, token_version, is_active FROM users WHERE id = $1', [id]);
     if (res && res.rows) return res.rows[0] || null;
     const u = memUsers.find(user => Number(user.id) === Number(id));
@@ -237,9 +237,11 @@ export class UserRepository {
 
   /**
    * Đổi mật khẩu và tăng token_version để mọi JWT đã cấp trước đó mất hiệu lực.
+   * Hỗ trợ truyền client giao dịch từ UnitOfWork (an toàn ngay cả khi client là null).
    */
-  static async updatePasswordAndRevokeSessions(userId, passwordHash, db = defaultDb) {
-    const res = await db.query(
+  async updatePasswordAndRevokeSessions(userId, passwordHash, db = null) {
+    const executor = db && typeof db.query === 'function' ? db : defaultDb;
+    const res = await executor.query(
       'UPDATE users SET password = $2, token_version = token_version + 1 WHERE id = $1',
       [userId, passwordHash]
     );

@@ -38,7 +38,7 @@ export class GradeBookRepository {
    * @async
    * @returns {Promise<Array<Object>>}
    */
-  static async findAll() {
+  async findAll() {
     const res = await query('SELECT * FROM grade_books ORDER BY id ASC');
     if (res && res.rows) return res.rows;
     return memGrades;
@@ -60,7 +60,7 @@ export class GradeBookRepository {
    * @param {string}  [opts.studentCode=''] - Lọc theo mã học sinh
    * @returns {Promise<{ data: Array, total: number, page: number, totalPages: number }>}
    */
-  static async findPaginated({
+  async findPaginated({
     page = 1, limit = 0, search = '',
     className = '', subjectName = '', semester = '', schoolYear = '', studentCode = ''
   } = {}) {
@@ -133,7 +133,7 @@ export class GradeBookRepository {
    * @param {string} [schoolYear]
    * @returns {Promise<Array<Object>>}
    */
-  static async findByClassNameAndSemester(className, semester, schoolYear) {
+  async findByClassNameAndSemester(className, semester, schoolYear) {
     const params = [className];
     const conditions = ['class_name = $1'];
     if (semester) { params.push(semester); conditions.push(`semester = $${params.length}`); }
@@ -155,7 +155,7 @@ export class GradeBookRepository {
    * @param {number|string} id
    * @returns {Promise<Object|null>}
    */
-  static async findById(id) {
+  async findById(id) {
     const res = await query('SELECT * FROM grade_books WHERE id = $1', [id]);
     if (res && res.rows) return res.rows[0] || null;
     return memGrades.find(g => g.id === parseInt(id, 10)) || null;
@@ -167,7 +167,7 @@ export class GradeBookRepository {
    * @param {string} studentCode - Mã học sinh (ví dụ: 'HS001')
    * @returns {Promise<Array<Object>>}
    */
-  static async findByStudentCode(studentCode) {
+  async findByStudentCode(studentCode) {
     const res = await query(
       `SELECT gb.*,
               COALESCE(s.name, gb.subject_name) AS subject_name_full
@@ -193,7 +193,7 @@ export class GradeBookRepository {
    * @param {string} className - Tên lớp (ví dụ: '10A1')
    * @returns {Promise<Array<Object>>}
    */
-  static async findByClassName(className) {
+  async findByClassName(className) {
     const res = await query('SELECT * FROM grade_books WHERE class_name = $1', [className]);
     if (res && res.rows) return res.rows;
     return memGrades.filter(g => g.class_name === className || g.className === className);
@@ -206,7 +206,7 @@ export class GradeBookRepository {
    * @param {string} subjectName - Tên môn học (ví dụ: 'Toán')
    * @returns {Promise<Array<Object>>}
    */
-  static async findByClassNameAndSubjectName(className, subjectName) {
+  async findByClassNameAndSubjectName(className, subjectName) {
     const res = await query('SELECT * FROM grade_books WHERE class_name = $1 AND subject_name = $2', [className, subjectName]);
     if (res && res.rows) return res.rows;
     return memGrades.filter(g => (g.class_name === className || g.className === className) && (g.subject_name === subjectName || g.subjectName === subjectName));
@@ -214,14 +214,14 @@ export class GradeBookRepository {
 
   /**
    * Lưu bản ghi điểm học sinh (Tự động UPDATE nếu đã có id, hoặc INSERT nếu chưa có id)
-   * Hỗ trợ thực thi bên trong giao dịch nguyên tử (ACID Transaction) khi truyền đối tượng UnitOfWork.
+   * Hỗ trợ thực thi bên trong giao dịch nguyên tử (ACID Transaction) khi truyền đối tượng giao dịch.
    * @async
    * @param {Object} gb - Bản ghi điểm học sinh
-   * @param {import('../utils/UnitOfWork.js').UnitOfWork|null} [uow=null] - Đối tượng điều phối giao dịch UnitOfWork
+   * @param {Object|null} [uow=null] - Đối tượng điều phối giao dịch (có phương thức query và thuộc tính client)
    * @returns {Promise<Object>} Bản ghi điểm sau khi lưu
    * @throws {Error} Nếu câu lệnh SQL thất bại trong giao dịch nghiêm ngặt
    */
-  static async save(gb, uow = null) {
+  async save(gb, uow = null) {
     // Đảm bảo school_year luôn có giá trị — bắt buộc cho UNIQUE constraint
     const schoolYear = gb.schoolYear || gb.school_year || '2024-2025';
 
@@ -282,7 +282,7 @@ export class GradeBookRepository {
    * @param {string} subjectName - Tên môn học (ví dụ: 'Toán')
    * @param {'APPROVED'|'LOCKED'|'DRAFT'} status - Trạng thái mới cần áp dụng
    */
-  static async updateStatusByClassAndSubject(className, subjectName, status) {
+  async updateStatusByClassAndSubject(className, subjectName, status) {
     await query('UPDATE grade_books SET status = $1 WHERE class_name = $2 AND subject_name = $3', [status, className, subjectName]);
     // Cập nhật kho nhớ tạm
     memGrades.forEach(g => {

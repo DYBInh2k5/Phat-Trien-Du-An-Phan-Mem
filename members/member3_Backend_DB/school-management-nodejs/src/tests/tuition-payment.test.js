@@ -3,26 +3,33 @@
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
  * ==============================================================================
  * Tệp: members/member3_Backend_DB/school-management-nodejs/src/tests/tuition-payment.test.js
- * Vai trò: Kiểm thử Tự động Nghiệp vụ Thanh Toán Học Phí Trực Tuyến & VietQR (SD-04)
- * Kiến trúc: Unit Test Suite - Business Domain & Controller Testing
- * Tác giả: Nhóm Đồ Án PTDA Phần Mềm
- * Ngày tạo: 14/11/2026
+ * Vai trò: Kiểm Thử Tự Động Nghiệp Vụ Thanh Toán Học Phí & Thực Thể Tuition (SD-04)
+ * Kiến trúc: Clean Architecture - Unit Test Suite với Constructor DI & Domain Entity
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Khởi tạo TuitionService bằng Constructor DI & kiểm thử Tuition Entity)
  * Mô tả:
  *   - Kiểm tra chuẩn sinh mã EMVCo VietQR và mã kiểm tra CRC16-CCITT.
- *   - Kiểm tra tính toán số tiền còn nợ tại Backend (chống tampering).
- *   - Kiểm tra quy tắc 1 phiên thanh toán duy nhất cho mỗi khoản nợ.
- *   - Kiểm tra quy trình UnitOfWork, cập nhật trạng thái PAID và sinh biên lai duy nhất.
- *   - Kiểm tra tính Idempotent (chống cộng dồn hai lần).
+ *   - Kiểm tra các phương thức miền trên thực thể Tuition (getRemainingAmount, isPaid, applyPayment).
+ *   - Kiểm tra TuitionService qua Constructor DI: tính nợ, chống tranh chấp phiên, UnitOfWork và Idempotency.
  * ==============================================================================
  */
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import { crc16Ccitt, generateVietQrPayload, formatTlv } from '../utils/vietQrHelper.js';
+import { Tuition } from '../entities/Tuition.js';
 import { TuitionService } from '../services/TuitionService.js';
 import { TuitionController } from '../controllers/TuitionController.js';
-import { TuitionRepository } from '../repositories/TuitionRepository.js';
-import { PaymentRepository } from '../repositories/PaymentRepository.js';
+
+/**
+ * Tạo giả lập UnitOfWork nhẹ cho kiểm thử đơn vị cô lập không cần PostgreSQL
+ * @returns {{ execute: Function }}
+ */
+function createMockUnitOfWork() {
+  return {
+    execute: async (fn) => fn(null),
+  };
+}
 
 describe('A. VietQR EMVCo & CRC16 Helper Tests', () => {
   test('formatTlv tạo chuỗi đúng chuẩn ID + Length(2) + Value', () => {
@@ -45,44 +52,55 @@ describe('A. VietQR EMVCo & CRC16 Helper Tests', () => {
       bin: '970422',
       accountNo: '0388888888',
       amount: 1500000,
-      orderCode: 'HPTEST001'
+      orderCode: 'HPTEST001',
     });
 
     assert.ok(payload.startsWith('000201'));
-    assert.ok(payload.includes('970422')); // BIN MBBank
-    assert.ok(payload.includes('0388888888')); // Số tài khoản
-    assert.ok(payload.includes('1500000')); // Số tiền
-    assert.ok(payload.includes('HPTEST001')); // Nội dung
-    assert.ok(payload.includes('6304')); // Tag CRC16
+    assert.ok(payload.includes('970422'));
+    assert.ok(payload.includes('0388888888'));
+    assert.ok(payload.includes('1500000'));
+    assert.ok(payload.includes('HPTEST001'));
+    assert.ok(payload.includes('6304'));
     assert.strictEqual(payload.slice(-4), crc16Ccitt(payload.slice(0, -4)));
+  });
+
+  test('Thực thể miền Tuition tính đúng số nợ còn lại, trạng thái thanh toán và quyền sở hữu', () => {
+    const entity = new Tuition({ id: 1, student_code: 'HS001', amount_due: 2000000, amount_paid: 500000, status: 'PARTIAL' });
+    assert.strictEqual(entity.getRemainingAmount(), 1500000);
+    assert.strictEqual(entity.isPaid(), false);
+    assert.throws(() => entity.assertCanPayForStudent('HS999', 'PH'), /không có quyền/);
+
+    entity.applyPayment(1500000, 'BL-20261202-9999');
+    assert.strictEqual(entity.getRemainingAmount(), 0);
+    assert.strictEqual(entity.isPaid(), true);
+    assert.strictEqual(entity.status, 'PAID');
+    assert.strictEqual(entity.receiptNo, 'BL-20261202-9999');
   });
 });
 
-describe('B. Tuition Checkout & Concurrency Rule Tests', () => {
+describe('B. Tuition Checkout & Concurrency Rule Tests (Constructor DI)', () => {
   test('Backend tự tính số tiền còn nợ (amount_due - amount_paid)', async () => {
-    // Giả lập một khoản học phí trong DB
-    const mockTuition = {
+    const mockTuition = new Tuition({
       id: 9991,
       student_code: 'HS001',
       student_name: 'Nguyễn Văn A',
       class_name: '10A1',
       amount_due: 2000000,
       amount_paid: 500000,
-      status: 'PARTIAL'
-    };
+      status: 'PARTIAL',
+    });
 
-    TuitionRepository.findById = async (id) => (id === 9991 ? mockTuition : null);
-    PaymentRepository.findActiveSessionByTuitionId = async () => null;
+    const tuitionService = new TuitionService({
+      tuitionRepo: { findById: async (id) => (id === 9991 ? mockTuition : null) },
+      paymentRepo: {
+        findActiveSessionByTuitionId: async () => null,
+        create: async (data) => ({ id: 101, ...data }),
+      },
+      unitOfWorkFactory: createMockUnitOfWork,
+    });
 
-    let createdRecord = null;
-    PaymentRepository.create = async (data) => {
-      createdRecord = { id: 101, ...data };
-      return createdRecord;
-    };
+    const session = await tuitionService.createCheckoutSession(9991, 'HS001', { username: 'ph_hs001', role: 'PH' });
 
-    const session = await TuitionService.createCheckoutSession(9991, 'HS001', { username: 'ph_hs001', role: 'PH' });
-    
-    // Số tiền thanh toán phải đúng bằng 2.000.000 - 500.000 = 1.500.000
     assert.strictEqual(session.amount, 1500000);
     assert.ok(session.orderCode.startsWith('HP'));
     assert.ok(session.emvcoPayload);
@@ -90,13 +108,13 @@ describe('B. Tuition Checkout & Concurrency Rule Tests', () => {
   });
 
   test('Quy tắc 1 phiên duy nhất: Tái sử dụng phiên thanh toán đang hoạt động', async () => {
-    const mockTuition = {
+    const mockTuition = new Tuition({
       id: 9992,
       student_code: 'HS001',
       amount_due: 1000000,
       amount_paid: 0,
-      status: 'UNPAID'
-    };
+      status: 'UNPAID',
+    });
 
     const existingActiveSession = {
       id: 202,
@@ -104,30 +122,32 @@ describe('B. Tuition Checkout & Concurrency Rule Tests', () => {
       tuition_id: 9992,
       amount: 1000000,
       status: 'OPEN',
-      expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString()
+      expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
     };
 
-    TuitionRepository.findById = async () => mockTuition;
-    PaymentRepository.findActiveSessionByTuitionId = async () => existingActiveSession;
+    const tuitionService = new TuitionService({
+      tuitionRepo: { findById: async () => mockTuition },
+      paymentRepo: { findActiveSessionByTuitionId: async () => existingActiveSession },
+      unitOfWorkFactory: createMockUnitOfWork,
+    });
 
-    const session = await TuitionService.createCheckoutSession(9992, 'HS001', { username: 'ph_hs001', role: 'PH' });
-    
-    // Phải trả về chính orderCode cũ, không tạo mã mới
+    const session = await tuitionService.createCheckoutSession(9992, 'HS001', { username: 'ph_hs001', role: 'PH' });
+
     assert.strictEqual(session.orderCode, 'HP_EXISTING_123');
     assert.strictEqual(session.paymentId, 202);
   });
 });
 
-describe('C. Process Successful Payment & Idempotency Tests', () => {
+describe('C. Process Successful Payment & Idempotency Tests (Constructor DI)', () => {
   test('Xác nhận thanh toán thành công: Cập nhật tuition sang PAID và sinh biên lai duy nhất', async () => {
-    const mockTuition = {
+    const mockTuition = new Tuition({
       id: 9993,
       student_code: 'HS001',
       student_name: 'Nguyễn Văn A',
       amount_due: 1500000,
       amount_paid: 0,
-      status: 'UNPAID'
-    };
+      status: 'UNPAID',
+    });
 
     const mockPayment = {
       id: 303,
@@ -135,28 +155,34 @@ describe('C. Process Successful Payment & Idempotency Tests', () => {
       tuition_id: 9993,
       student_code: 'HS001',
       amount: 1500000,
-      status: 'PENDING'
+      status: 'PENDING',
     };
-
-    PaymentRepository.findByOrderCode = async (code) => (code === 'HP_TEST_SUCCESS' ? mockPayment : null);
-    TuitionRepository.findById = async () => mockTuition;
 
     let savedTuition = null;
-    TuitionRepository.save = async (t) => {
-      savedTuition = t;
-      return t;
-    };
-
     let updatedPaymentStatus = null;
-    PaymentRepository.updateStatus = async (id, updates) => {
-      updatedPaymentStatus = { id, ...updates };
-      return updatedPaymentStatus;
-    };
 
-    const result = await TuitionService.processSuccessfulPayment({
+    const tuitionService = new TuitionService({
+      tuitionRepo: {
+        findById: async () => mockTuition,
+        save: async (t) => {
+          savedTuition = t;
+          return t;
+        },
+      },
+      paymentRepo: {
+        findByOrderCode: async (code) => (code === 'HP_TEST_SUCCESS' ? mockPayment : null),
+        updateStatus: async (id, updates) => {
+          updatedPaymentStatus = { id, ...updates };
+          return updatedPaymentStatus;
+        },
+      },
+      unitOfWorkFactory: createMockUnitOfWork,
+    });
+
+    const result = await tuitionService.processSuccessfulPayment({
       orderCode: 'HP_TEST_SUCCESS',
       bankTransactionId: 'BANK_TXN_8888',
-      note: 'Thanh toán tự động test'
+      note: 'Thanh toán tự động test',
     });
 
     assert.strictEqual(result.alreadyProcessed, false);
@@ -172,14 +198,18 @@ describe('C. Process Successful Payment & Idempotency Tests', () => {
       id: 304,
       order_code: 'HP_ALREADY_PAID',
       status: 'PAID',
-      receipt_no: 'BL-20261114-1234'
+      receipt_no: 'BL-20261114-1234',
     };
 
-    PaymentRepository.findByOrderCode = async () => paidPayment;
+    const tuitionService = new TuitionService({
+      tuitionRepo: {},
+      paymentRepo: { findByOrderCode: async () => paidPayment },
+      unitOfWorkFactory: createMockUnitOfWork,
+    });
 
-    const result = await TuitionService.processSuccessfulPayment({
+    const result = await tuitionService.processSuccessfulPayment({
       orderCode: 'HP_ALREADY_PAID',
-      bankTransactionId: 'RETRY_TXN'
+      bankTransactionId: 'RETRY_TXN',
     });
 
     assert.strictEqual(result.alreadyProcessed, true);

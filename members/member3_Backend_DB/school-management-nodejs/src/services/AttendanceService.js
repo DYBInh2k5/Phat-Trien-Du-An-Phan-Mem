@@ -1,37 +1,66 @@
-import { AttendanceRepository } from '../repositories/AttendanceRepository.js';
+/**
+ * ==============================================================================
+ * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+ * ==============================================================================
+ * Tệp: members/member3_Backend_DB/school-management-nodejs/src/services/AttendanceService.js
+ * Vai trò: Tầng Nghiệp Vụ Điểm Danh Chuyên Cần 2 Cấp (Attendance Use Cases)
+ * Kiến trúc: Clean Architecture - Tầng Ứng Dụng (Application Business Rules)
+ * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
+ * Ngày cập nhật: 02/12/2026 (PBI-75: Áp dụng Constructor DI, gỡ import cứng AttendanceRepository)
+ * Mô tả:
+ *   - Xử lý điểm danh đầu giờ GVCN (period = 0) và điểm danh theo tiết GVBM (period = 1..10).
+ *   - Chuẩn hóa trạng thái PRESENT / LATE / ABSENT và tổng hợp tỉ lệ chuyên cần cho BGH.
+ * ==============================================================================
+ */
 
+/**
+ * Lớp AttendanceService - Điều phối nghiệp vụ chuyên cần học sinh
+ */
 export class AttendanceService {
   static ATTENDANCE_THRESHOLD = 80;
 
   /**
-   * Lấy điểm danh, hỗ trợ filter thêm period (UAT-06).
-   * @param {{ className?, attDate?, studentCode?, period? }} params
+   * Khởi tạo AttendanceService với AttendanceRepository tiêm qua Constructor DI
+   * @param {Object} deps - Phụ thuộc nghiệp vụ
+   * @param {Object} deps.attendanceRepo - Kho dữ liệu điểm danh
    */
-  static async getAttendance({ className, attDate, studentCode, period }) {
-    if (studentCode) {
-      return await AttendanceRepository.findByStudentCode(studentCode);
-    }
-    if (className && attDate) {
-      // Nếu có period cụ thể → lấy theo tiết; không có → lấy tất cả tiết của ngày
-      if (period != null && period !== '') {
-        return await AttendanceRepository.findByClassDatePeriod(className, attDate, Number(period));
-      }
-      return await AttendanceRepository.findByClassNameAndDate(className, attDate);
-    }
-    return await AttendanceRepository.findAll();
+  constructor({ attendanceRepo } = {}) {
+    this.attendanceRepo = attendanceRepo;
   }
 
   /**
-   * Tổng hợp chuyên cần theo lớp để BGH giám sát.
+   * Lấy danh sách bản ghi điểm danh theo học sinh, lớp + ngày, hoặc tiết học cụ thể
+   * @async
+   * @param {{ className?: string, attDate?: string, studentCode?: string, period?: number|string }} params
+   * @returns {Promise<Array<Object>>}
    */
-  static async getAttendanceSummaryForBGH({ dateFrom, dateTo, className } = {}) {
+  async getAttendance({ className, attDate, studentCode, period }) {
+    if (studentCode) {
+      return await this.attendanceRepo.findByStudentCode(studentCode);
+    }
+    if (className && attDate) {
+      if (period != null && period !== '') {
+        return await this.attendanceRepo.findByClassDatePeriod(className, attDate, Number(period));
+      }
+      return await this.attendanceRepo.findByClassNameAndDate(className, attDate);
+    }
+    return await this.attendanceRepo.findAll();
+  }
+
+  /**
+   * Tổng hợp thống kê chuyên cần theo lớp phục vụ giám sát của Ban Giám Hiệu
+   * @async
+   * @param {{ dateFrom?: string, dateTo?: string, className?: string }} [filter={}]
+   * @returns {Promise<{ summaries: Array<Object>, classNames: Array<string> }>}
+   */
+  async getAttendanceSummaryForBGH({ dateFrom, dateTo, className } = {}) {
     const [rawSummaries, classNames] = await Promise.all([
-      AttendanceRepository.getSummaryByClass(
+      this.attendanceRepo.getSummaryByClass(
         dateFrom || null,
         dateTo   || null,
         className && className !== 'all' ? className : null
       ),
-      AttendanceRepository.getDistinctClassNames(),
+      this.attendanceRepo.getDistinctClassNames(),
     ]);
 
     const summaries = rawSummaries.map((row) => {
@@ -53,20 +82,13 @@ export class AttendanceService {
   }
 
   /**
-   * Lưu một bản ghi điểm danh — chuẩn hóa field + thêm period/subjectName/recordedBy/lateMinutes.
-   * @param {Object} attendance
-   * @param {string} [attendance.studentCode]
-   * @param {string} [attendance.studentName]
-   * @param {string} [attendance.className]
-   * @param {string} [attendance.attDate]
-   * @param {number} [attendance.period=0]       - 0=GVCN đầu giờ, 1..10=GVBM theo tiết
-   * @param {string} [attendance.subjectName]    - tên môn (period>0)
-   * @param {string} [attendance.recordedBy]     - username từ JWT (Controller tự điền)
-   * @param {number} [attendance.lateMinutes=0]  - phút đi trễ
-   * @param {string} [attendance.status]
-   * @param {string} [attendance.note]
+   * Chuẩn hóa và lưu một bản ghi điểm danh (tự động đưa lateMinutes về 0 nếu không phải LATE)
+   * @async
+   * @param {Object} attendance - Dữ liệu điểm danh đầu vào
+   * @returns {Promise<Object>}
+   * @throws {Error} Khi thiếu mã học sinh (studentCode)
    */
-  static async saveAttendance(attendance) {
+  async saveAttendance(attendance) {
     const normalized = {
       studentCode:  attendance.studentCode  || attendance.student_code,
       studentName:  attendance.studentName  || attendance.student_name  || '',
@@ -83,16 +105,21 @@ export class AttendanceService {
     if (!normalized.studentCode) {
       throw new Error(`Thiếu studentCode. Dữ liệu nhận được: ${JSON.stringify(attendance)}`);
     }
-    // Khi status không phải LATE → đặt lại lateMinutes = 0
     if (normalized.status !== 'LATE') normalized.lateMinutes = 0;
 
-    return await AttendanceRepository.upsert(normalized);
+    return await this.attendanceRepo.upsert(normalized);
   }
 
-  static async saveAllAttendance(attendanceList) {
+  /**
+   * Lưu đồng loạt danh sách điểm danh của cả lớp
+   * @async
+   * @param {Array<Object>} attendanceList - Mảng bản ghi điểm danh
+   * @returns {Promise<Array<Object>>}
+   */
+  async saveAllAttendance(attendanceList) {
     const results = [];
     for (const att of attendanceList) {
-      const saved = await AttendanceService.saveAttendance(att);
+      const saved = await this.saveAttendance(att);
       results.push(saved);
     }
     return results;

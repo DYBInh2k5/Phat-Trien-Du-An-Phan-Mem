@@ -317,3 +317,50 @@ describe('F. GradeBookService.calculateTBM – PBI-32 Kiểm tra biên điểm [
     );
   });
 });
+
+// ============================================================
+// TESTS – G. GradeBookService Constructor DI & Khóa sổ Entity (PBI-75)
+// ============================================================
+describe('G. GradeBookService Constructor DI & Kiểm tra khóa sổ qua Entity GradeBook', () => {
+  it('saveGrade qua Constructor DI từ chối chỉnh sửa khi bản ghi điểm đang ở trạng thái LOCKED', async () => {
+    const service = new GradeBookService({
+      gradeBookRepo: {
+        findById: async () => ({ id: 77, student_code: 'HS001', status: 'LOCKED' }),
+        save: async (gb) => gb,
+      },
+    });
+
+    await assert.rejects(
+      () => service.saveGrade({ id: 77, studentCode: 'HS001', scoreOral: 9 }),
+      /đã bị Ban Giám Hiệu khóa/
+    );
+  });
+
+  it('saveAllGrades qua Constructor DI chạy giao dịch UnitOfWork và ghi AuditLogger khi thành công', async () => {
+    let committed = false;
+    let loggedAction = null;
+    const service = new GradeBookService({
+      gradeBookRepo: {
+        findById: async () => ({ id: 1, status: 'APPROVED' }),
+        save: async (gb) => ({ id: 1, ...gb }),
+      },
+      unitOfWorkFactory: () => ({
+        beginTransaction: async () => {},
+        commit: async () => { committed = true; },
+        rollback: async () => {},
+      }),
+      auditLogger: {
+        log: (entry) => { loggedAction = entry.action; },
+      },
+    });
+
+    const res = await service.saveAllGrades(
+      [{ id: 1, studentCode: 'HS001', scoreOral: 9, score15m: 8, score1Hour: 8, scoreMidTerm: 8, scoreFinalTerm: 9 }],
+      { username: 'gv01', role: 'GV' }
+    );
+
+    assert.equal(res.length, 1);
+    assert.equal(committed, true);
+    assert.equal(loggedAction, 'GRADE_BATCH_UPDATE');
+  });
+});

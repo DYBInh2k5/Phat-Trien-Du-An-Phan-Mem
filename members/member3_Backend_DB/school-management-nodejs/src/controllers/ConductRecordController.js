@@ -8,6 +8,7 @@
  * Jira: KAN-177 (PBI-60) - Khen thưởng / vi phạm làm căn cứ xếp loại hạnh kiểm TT22/2021
  * Tác giả: Nguyễn Minh Quốc Bảo
  * Ngày tạo: 29/11/2026
+ * Cập nhật: 03/12/2026 - PBI-75, nhóm Backend, chuyển tra cứu sang tầng ứng dụng.
  * Mô tả:
  *   - Cung cấp 4 điểm cuối RESTful: GET /api/conduct-records,
  *     GET /api/conduct-records/student/:studentCode, POST /api/conduct-records,
@@ -21,10 +22,6 @@
  * ==============================================================================
  */
 
-import { ConductRecordService } from '../services/ConductRecordService.js';
-import { StudentRepository } from '../repositories/StudentRepository.js';
-import { ParentStudentRepository } from '../repositories/ParentStudentRepository.js';
-import { querySafe } from '../config/db.js';
 
 /** Sentinel của middleware resolveGvcnClass khi GVCN chưa được phân công lớp chủ nhiệm. */
 const SENTINEL_NO_CLASS = '__NO_CLASS__';
@@ -45,6 +42,17 @@ function normalizeCode(value) {
  */
 export class ConductRecordController {
   /**
+   * Nhận dịch vụ nghiệp vụ do server.js khởi tạo.
+   * @param {object} deps Các dịch vụ của phân hệ.
+   * @param {object} deps.studentService Dịch vụ tra cứu phạm vi học sinh.
+   * @param {object} deps.conductRecordService Dịch vụ nghiệp vụ của phân hệ.
+   */
+  constructor({ studentService, conductRecordService }) {
+    this.studentService = studentService;
+    this.conductRecordService = conductRecordService;
+  }
+
+  /**
    * Resolve mã học sinh của tài khoản role 'HS' đang đăng nhập.
    *
    * JWT chỉ chứa id/username/role nên phải tra CSDL:
@@ -56,31 +64,9 @@ export class ConductRecordController {
    * @param {import('express').Request} req - Yêu cầu HTTP đã qua authenticateToken
    * @returns {Promise<string|null>} Mã học sinh hoặc null nếu không xác định được
    */
-  static async resolveCurrentStudentCode(req) {
-    const userId = req.user?.id;
-
-    if (userId) {
-      const userRes = await querySafe('SELECT full_name FROM users WHERE id = $1 LIMIT 1', [userId]);
-      const fullName = userRes?.rows?.[0]?.full_name ?? null;
-      if (fullName) {
-        const byNameRes = await querySafe(
-          'SELECT student_code FROM students WHERE LOWER(full_name) = LOWER($1) LIMIT 1',
-          [fullName]
-        );
-        const code = normalizeCode(byNameRes?.rows?.[0]?.student_code);
-        if (code) return code;
-      }
-    }
-
-    const codeFromUsername = normalizeCode(req.user?.username);
-    if (codeFromUsername) {
-      const student = await StudentRepository.findByStudentCode(codeFromUsername);
-      if (student) {
-        return normalizeCode(student.student_code || student.studentCode);
-      }
-    }
-
-    return null;
+  async resolveCurrentStudentCode(req) {
+    const student = await this.studentService.resolveAuthenticatedStudent(req.user);
+    return normalizeCode(student?.student_code || student?.studentCode);
   }
 
   /**
@@ -93,30 +79,12 @@ export class ConductRecordController {
    * @param {import('express').Request} req - Yêu cầu HTTP đã qua authenticateToken
    * @returns {Promise<Array<string>>} Danh sách mã học sinh (rỗng nếu chưa liên kết)
    */
-  static async resolveParentStudentCodes(req) {
-    const parentUserId = req.user?.id;
-    if (!parentUserId) return [];
-
-    const children = await ParentStudentRepository.findStudentsByParentUserId(parentUserId);
+  async resolveParentStudentCodes(req) {
+    const children = await this.studentService.getLinkedStudents(req.user?.id);
     // Khử trùng lặp + bỏ giá trị rỗng trước khi dùng để kiểm tra quyền
     return [...new Set(
       (children || []).map((child) => normalizeCode(child.studentCode)).filter(Boolean)
     )];
-  }
-
-  /**
-   * Kiểm tra học sinh có thuộc lớp chủ nhiệm đang xét hay không.
-   *
-   * @async
-   * @param {string} studentCode - Mã học sinh cần kiểm tra
-   * @param {string} gvcnClassName - Lớp chủ nhiệm của GVCN (từ middleware)
-   * @returns {Promise<boolean>} true nếu học sinh thuộc lớp
-   */
-  static async isStudentInClass(studentCode, gvcnClassName) {
-    const student = await StudentRepository.findByStudentCode(studentCode);
-    if (!student) return false;
-    const studentClass = student.class_name || student.className || null;
-    return studentClass === gvcnClassName;
   }
 
   /**
@@ -139,14 +107,14 @@ export class ConductRecordController {
    * Response 403: vi phạm phạm vi dữ liệu (BOLA)
    * Response 500: lỗi hệ thống
    */
-  static async getRecords(req, res) {
+  async getRecords(req, res) {
     try {
       const role = req.user?.role;
       const { recordType, fromDate, toDate } = req.query;
 
       // ── Nhánh HS: chỉ xem của chính mình ───────────────────────────────────
       if (role === 'HS') {
-        const ownCode = await ConductRecordController.resolveCurrentStudentCode(req);
+        const ownCode = await this.resolveCurrentStudentCode(req);
         if (!ownCode) {
           return res.status(403).json({
             success: false,
@@ -155,13 +123,13 @@ export class ConductRecordController {
           });
         }
         // Bỏ qua className/client studentCode gửi lên — chỉ dùng mã tra từ CSDL
-        const { records } = await ConductRecordService.getByStudent(ownCode, { recordType, fromDate, toDate });
+        const { records } = await this.conductRecordService.getByStudent(ownCode, { recordType, fromDate, toDate });
         return res.json({ success: true, count: records.length, data: records });
       }
 
       // ── Nhánh PH: giới hạn trong danh sách con đã liên kết ─────────────────
       if (role === 'PH') {
-        const childCodes = await ConductRecordController.resolveParentStudentCodes(req);
+        const childCodes = await this.resolveParentStudentCodes(req);
         if (childCodes.length === 0) {
           // Không có liên kết nào → trả mảng rỗng thay vì toàn bộ dữ liệu toàn trường
           return res.json({ success: true, count: 0, data: [] });
@@ -183,7 +151,7 @@ export class ConductRecordController {
         // Gộp kết quả của từng con (số con của một phụ huynh rất nhỏ)
         const grouped = await Promise.all(
           targetCodes.map((code) =>
-            ConductRecordService.getByStudent(code, { recordType, fromDate, toDate })
+            this.conductRecordService.getByStudent(code, { recordType, fromDate, toDate })
           )
         );
         const data = grouped.flatMap((item) => item.records);
@@ -216,7 +184,7 @@ export class ConductRecordController {
         const requestedStudent = normalizeCode(req.query.studentCode || req.query.student_code);
         if (requestedStudent) {
           // HS được chỉ định phải thuộc lớp chủ nhiệm, nếu không → 403
-          const inClass = await ConductRecordController.isStudentInClass(requestedStudent, req.gvcnClassName);
+          const inClass = await this.studentService.isStudentInClass(requestedStudent, req.gvcnClassName);
           if (!inClass) {
             return res.status(403).json({
               success: false,
@@ -226,7 +194,7 @@ export class ConductRecordController {
           }
         }
 
-        const data = await ConductRecordService.getAll({
+        const data = await this.conductRecordService.getAll({
           className: req.gvcnClassName,
           studentCode: requestedStudent || undefined,
           recordType,
@@ -237,7 +205,7 @@ export class ConductRecordController {
       }
 
       // ── Nhánh BGH / GV: dùng bộ lọc client gửi ─────────────────────────────
-      const data = await ConductRecordService.getAll({
+      const data = await this.conductRecordService.getAll({
         className: req.query.className || req.query.class_name,
         studentCode: req.query.studentCode || req.query.student_code,
         recordType,
@@ -246,7 +214,7 @@ export class ConductRecordController {
       });
       return res.json({ success: true, count: data.length, data });
     } catch (err) {
-      return ConductRecordController.handleError(res, err, '[ConductRecordController.getRecords]');
+      return this.handleError(res, err, '[ConductRecordController.getRecords]');
     }
   }
 
@@ -270,7 +238,7 @@ export class ConductRecordController {
    * Response 404: không tìm thấy học sinh (khi BGH/GV tra cứu)
    * Response 500: lỗi hệ thống
    */
-  static async getStudentRecords(req, res) {
+  async getStudentRecords(req, res) {
     try {
       const role = req.user?.role;
       const studentCode = normalizeCode(req.params.studentCode);
@@ -287,7 +255,7 @@ export class ConductRecordController {
 
       // ── HS: chỉ được xem chính mình ────────────────────────────────────────
       if (role === 'HS') {
-        const ownCode = await ConductRecordController.resolveCurrentStudentCode(req);
+        const ownCode = await this.resolveCurrentStudentCode(req);
         if (!ownCode || ownCode !== studentCode) {
           return res.status(403).json({
             success: false,
@@ -299,7 +267,7 @@ export class ConductRecordController {
 
       // ── PH: chỉ được xem con đã liên kết ──────────────────────────────────
       if (role === 'PH') {
-        const childCodes = await ConductRecordController.resolveParentStudentCodes(req);
+        const childCodes = await this.resolveParentStudentCodes(req);
         if (!childCodes.includes(studentCode)) {
           return res.status(403).json({
             success: false,
@@ -318,7 +286,7 @@ export class ConductRecordController {
             code: 'GVCN_NOT_ASSIGNED',
           });
         }
-        const inClass = await ConductRecordController.isStudentInClass(studentCode, req.gvcnClassName);
+        const inClass = await this.studentService.isStudentInClass(studentCode, req.gvcnClassName);
         if (!inClass) {
           return res.status(403).json({
             success: false,
@@ -328,7 +296,7 @@ export class ConductRecordController {
         }
       }
 
-      const { records, summary } = await ConductRecordService.getByStudent(studentCode, {
+      const { records, summary } = await this.conductRecordService.getByStudent(studentCode, {
         recordType,
         fromDate,
         toDate,
@@ -341,7 +309,7 @@ export class ConductRecordController {
         summary,
       });
     } catch (err) {
-      return ConductRecordController.handleError(res, err, '[ConductRecordController.getStudentRecords]');
+      return this.handleError(res, err, '[ConductRecordController.getStudentRecords]');
     }
   }
 
@@ -366,7 +334,7 @@ export class ConductRecordController {
    * Response 404: không tìm thấy học sinh
    * Response 500: lỗi hệ thống
    */
-  static async createRecord(req, res) {
+  async createRecord(req, res) {
     try {
       const role = req.user?.role;
       const body = { ...(req.body ?? {}) };
@@ -399,7 +367,7 @@ export class ConductRecordController {
           });
         }
 
-        const inClass = await ConductRecordController.isStudentInClass(targetStudent, req.gvcnClassName);
+        const inClass = await this.studentService.isStudentInClass(targetStudent, req.gvcnClassName);
         if (!inClass) {
           return res.status(403).json({
             success: false,
@@ -415,14 +383,14 @@ export class ConductRecordController {
       // username người ghi nhận lấy từ JWT (trusted) — TUYỆT ĐỐI không lấy từ body
       const recordedBy = req.user?.username ?? null;
 
-      const created = await ConductRecordService.createRecord(body, recordedBy);
+      const created = await this.conductRecordService.createRecord(body, recordedBy);
       return res.status(201).json({
         success: true,
         message: 'Đã ghi nhận thành công!',
         data: created,
       });
     } catch (err) {
-      return ConductRecordController.handleError(res, err, '[ConductRecordController.createRecord]');
+      return this.handleError(res, err, '[ConductRecordController.createRecord]');
     }
   }
 
@@ -445,7 +413,7 @@ export class ConductRecordController {
    * Response 404: không tìm thấy bản ghi
    * Response 500: lỗi hệ thống
    */
-  static async deleteRecord(req, res) {
+  async deleteRecord(req, res) {
     try {
       const role = req.user?.role;
 
@@ -469,7 +437,7 @@ export class ConductRecordController {
         }
 
         // Đọc bản ghi trước để so sánh lớp (null nếu không tồn tại → 404 bên dưới)
-        const record = await ConductRecordService.findRecordById(req.params.id);
+        const record = await this.conductRecordService.findRecordById(req.params.id);
         if (!record) {
           return res.status(404).json({
             success: false,
@@ -487,13 +455,13 @@ export class ConductRecordController {
         }
       }
 
-      await ConductRecordService.deleteRecord(req.params.id);
+      await this.conductRecordService.deleteRecord(req.params.id);
       return res.json({
         success: true,
         message: 'Đã xóa bản ghi thành công!',
       });
     } catch (err) {
-      return ConductRecordController.handleError(res, err, '[ConductRecordController.deleteRecord]');
+      return this.handleError(res, err, '[ConductRecordController.deleteRecord]');
     }
   }
 
@@ -505,7 +473,7 @@ export class ConductRecordController {
    * @param {string} context - Nhãn log (tên method) để truy vết
    * @returns {import('express').Response} Phản hồi JSON đã gửi
    */
-  static handleError(res, err, context = '[ConductRecordController]') {
+  handleError(res, err, context = '[ConductRecordController]') {
     // Lỗi nghiệp vụ có mã do Service ném ra
     if (err?.code === 'NOT_FOUND') {
       return res.status(404).json({ success: false, message: err.message, code: err.code });
