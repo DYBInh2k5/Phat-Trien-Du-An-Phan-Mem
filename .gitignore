@@ -32,3 +32,11 @@ Thumbs.db
 .neon
 .vercel
 
+# Playwright Test Artifacts
+test-results/
+playwright-report/
+members/member5_Modules_QA/playwright-report/
+scratch/
+
+
+

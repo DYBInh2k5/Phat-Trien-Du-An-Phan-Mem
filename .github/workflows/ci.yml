@@ -1,0 +1,210 @@
+# ==============================================================================
+# DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+# ==============================================================================
+# Tệp: .github/workflows/ci.yml
+# Vai trò: Đường ống Tích hợp Liên tục (Continuous Integration Pipeline)
+# Kiến trúc: Tầng DevOps / CI-CD (GitHub Actions)
+# Tác giả: Nguyễn Minh Quốc Bảo (Member 5 - QA/QC Testing Lead)
+# Ngày tạo: 29/11/2026
+# Jira: KAN-156 (PBI-39) — Thiết lập CI/CD GitHub Actions & Release Tag v1.0.0
+# Mô tả:
+#   - Kích hoạt khi push hoặc mở Pull Request vào nhánh main.
+#   - Chạy song song 3 nhóm kiểm thử độc lập để phản hồi nhanh:
+#       (1) Unit Test Backend Node.js   — node --test
+#       (2) QA Automation Suite member5 — unitTestingSuite.test.js
+#       (3) Frontend Vitest + Vite build
+#   - Chạy bộ kiểm thử E2E Cypress trên trình duyệt headless sau khi build xong.
+#   - Kiểm tra Docker Compose build để bảo đảm image luôn đóng gói được.
+# ==============================================================================
+
+name: HTQLLH Continuous Integration (CI)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+# Hủy các lần chạy cũ cùng nhánh để tiết kiệm thời gian runner
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # JOB 1: Kiểm thử Backend Node.js (Express + PostgreSQL repositories)
+  # ---------------------------------------------------------------------------
+  backend-tests:
+    name: Backend Unit Tests (Node.js)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: members/member3_Backend_DB/school-management-nodejs
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js Environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: members/member3_Backend_DB/school-management-nodejs/package-lock.json
+
+      - name: Install Backend Dependencies
+        run: npm ci
+
+      - name: Run Backend Test Suite
+        run: npm test
+
+  # ---------------------------------------------------------------------------
+  # JOB 2: Bộ kiểm thử tự động QA của member5 (214+ ca, chạy thuần Node.js)
+  # ---------------------------------------------------------------------------
+  qa-automation-suite:
+    name: QA Automation Suite (Member 5)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js Environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install Root Dependencies
+        run: npm ci
+
+      - name: Run QA Unit Testing Suite
+        run: node -e "import('./members/member5_Modules_QA/tests/unitTestingSuite.test.js').then(m => { const r = m.runSystemUnitTests(); if (r.failed > 0) process.exit(1); });"
+
+      - name: Verify CI Workflow Contract
+        run: test -f .github/workflows/ci.yml
+
+  # ---------------------------------------------------------------------------
+  # JOB 3: Frontend Vitest + Vite production build
+  # ---------------------------------------------------------------------------
+  frontend-build:
+    name: Frontend Build & Vitest
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: members/member2_Frontend
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js Environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: members/member2_Frontend/package-lock.json
+
+      - name: Install Frontend Dependencies
+        run: npm ci
+
+      - name: Run Frontend Unit Tests (Vitest)
+        run: npm test
+
+      - name: Build Frontend Production Bundle (Vite)
+        run: npm run build
+
+      # Lưu bản build để job Cypress tái sử dụng, tránh build lại lần hai
+      - name: Upload Frontend Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: members/member2_Frontend/dist
+          retention-days: 1
+
+  # ---------------------------------------------------------------------------
+  # JOB 4: Cypress E2E — kiểm thử giao diện thật trên trình duyệt headless
+  # ---------------------------------------------------------------------------
+  e2e-cypress:
+    name: Cypress E2E Tests
+    runs-on: ubuntu-latest
+    needs: frontend-build
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js Environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install Root Dependencies (Cypress)
+        run: npm ci
+
+      - name: Download Frontend Build Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: members/member2_Frontend/dist
+
+      - name: Install Frontend Dependencies (for vite preview)
+        run: npm ci --prefix members/member2_Frontend
+
+      # Chạy Cypress trên Vite preview (bản build tĩnh) để ổn định hơn dev server
+      - name: Run Cypress E2E Suite
+        uses: cypress-io/github-action@v6
+        with:
+          install: false
+          start: npm run preview --prefix members/member2_Frontend
+          wait-on: 'http://localhost:5173'
+          wait-on-timeout: 120
+          browser: chrome
+          headed: false
+        env:
+          CYPRESS_baseUrl: http://localhost:5173
+
+      - name: Upload Cypress Failure Screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cypress-screenshots
+          path: cypress/screenshots
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # JOB 5: Kiểm tra Docker Compose build (bảo đảm luôn đóng gói được image)
+  # ---------------------------------------------------------------------------
+  docker-build:
+    name: Docker Compose Build Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose Configuration
+        run: docker compose config
+
+      - name: Build Docker Images
+        run: docker compose build
+
+  # ---------------------------------------------------------------------------
+  # JOB 6: Cổng tổng hợp — đánh dấu CI xanh/đỏ cho nhánh bảo vệ main
+  # ---------------------------------------------------------------------------
+  ci-summary:
+    name: CI Summary Gate
+    runs-on: ubuntu-latest
+    needs: [backend-tests, qa-automation-suite, frontend-build, e2e-cypress, docker-build]
+    if: always()
+    steps:
+      - name: Evaluate Pipeline Result
+        run: |
+          echo "Backend tests : ${{ needs.backend-tests.result }}"
+          echo "QA suite      : ${{ needs.qa-automation-suite.result }}"
+          echo "Frontend build: ${{ needs.frontend-build.result }}"
+          echo "Cypress E2E   : ${{ needs.e2e-cypress.result }}"
+          echo "Docker build  : ${{ needs.docker-build.result }}"
+          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            echo "❌ Đường ống CI thất bại — chặn hợp nhất vào nhánh main."
+            exit 1
+          fi
+          echo "✅ Toàn bộ đường ống CI đạt — sẵn sàng nghiệm thu."

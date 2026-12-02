@@ -40,6 +40,9 @@ import { CommunicationController } from './src/controllers/CommunicationControll
 import { SettingsController } from './src/controllers/SettingsController.js';
 import { ClosureController } from './src/controllers/ClosureController.js';
 import { NotificationController } from './src/controllers/NotificationController.js';
+// Sprint 6 (member5 bàn giao): lịch thi thật (KAN-166) & nhật ký rèn luyện (KAN-177)
+import { ExamController } from './src/controllers/ExamController.js';
+import { ConductRecordController } from './src/controllers/ConductRecordController.js';
 import { AuditLogger } from './src/utils/AuditLogger.js';
 import { authenticateToken } from './src/middleware/authMiddleware.js';
 import { resolveGvcnClass } from './src/middleware/dataAccessMiddleware.js';
@@ -158,6 +161,24 @@ app.post('/api/auth/reset-password', resetPasswordLimiter, AuthController.resetP
 // Auth - restore session (protected)
 app.get('/api/auth/me',      authenticateToken, AuthController.me);
 app.put('/api/auth/profile', authenticateToken, AuthController.updateProfile);
+// KAN-166: đổi mật khẩu khi đã đăng nhập (xác thực mật khẩu cũ, tăng token_version)
+app.post('/api/auth/change-password', authenticateToken, AuthController.changePassword);
+
+// ─── KAN-166 / PBI-49: Lịch thi thật (thay mảng EXAMS hardcode ở StudentExamsPage) ───
+// Thứ tự: route cụ thể (:id) đặt sau route gốc để Express không nhầm tham số.
+app.get('/api/exams',         authenticateToken, ExamController.getExams);
+app.get('/api/exams/:id',     authenticateToken, ExamController.getExamById);
+app.post('/api/exams',        authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), ExamController.createExam);
+app.put('/api/exams/:id',     authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), ExamController.updateExam);
+app.delete('/api/exams/:id',  authenticateToken, authorizeRoles('BGH'), ExamController.deleteExam);
+
+// ─── KAN-177 / PBI-60: Nhật ký khen thưởng / vi phạm (căn cứ hạnh kiểm TT22) ───
+// resolveGvcnClass để controller biết lớp chủ nhiệm mà giới hạn phạm vi (BOLA safe).
+// Route /student/:studentCode PHẢI đứng trước /:id tương ứng về mặt đọc hiểu.
+app.get('/api/conduct-records',                    authenticateToken, resolveGvcnClass, ConductRecordController.getRecords);
+app.get('/api/conduct-records/student/:studentCode', authenticateToken, resolveGvcnClass, ConductRecordController.getStudentRecords);
+app.post('/api/conduct-records',                   authenticateToken, resolveGvcnClass, authorizeRoles('BGH', 'GVCN', 'GV'), ConductRecordController.createRecord);
+app.delete('/api/conduct-records/:id',             authenticateToken, resolveGvcnClass, authorizeRoles('BGH', 'GVCN', 'GV'), ConductRecordController.deleteRecord);
 
 // Students Routes
 app.get('/api/students',           authenticateToken, resolveGvcnClass, StudentController.getStudentsPaginated);

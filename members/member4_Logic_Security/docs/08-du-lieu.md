@@ -115,48 +115,30 @@ erDiagram
 | GPA nhiều kỳ                  | Tính động từ `grade_books` mỗi lần xem tổng kết                  | Cột `students.gpa` chỉ phản ánh kỳ hiện hành              |
 | Ngày tháng                    | Cột `VARCHAR` dạng `YYYY-MM-DD`, so sánh chuỗi đúng thứ tự       | Không có kiểu `DATE` thật                                 |
 
-## 8.4. Đề xuất nâng cấp schema (khi nhóm cho phép)
+## 8.4. Đề xuất nâng cấp Schema v2 Enterprise (Chuẩn hóa 3NF, Khóa UUIDv7 & 26 Bảng)
 
-```mermaid
-erDiagram
-    USERS ||--o{ REFRESH_TOKENS : "user_id"
-    USERS ||--o| STUDENTS : "user_id (thay quy ước username)"
-    USERS ||--o{ SCHOOL_CLASSES : "gvcn_user_id (thay so họ tên)"
-    SCHOOL_CLASSES ||--o{ GRADE_LOCKS : "class_id"
-    USERS ||--o{ AUDIT_LOGS : "actor_id"
+Đề xuất chính thức được Member 4 hoàn thiện vào ngày 30/11/2026:
+- Tệp định nghĩa schema: [`db/schema.v2.sql`](../db/schema.v2.sql) (đã đồng bộ tại [`database/schema.v2.sql`](../../../database/schema.v2.sql)).
+- Sơ đồ trực quan 26 bảng: [`HTQLLH_ERD.drawio`](./HTQLLH_ERD.drawio).
+- Tài liệu ERD tổng hợp: [`database/ERD.md`](../../../database/ERD.md).
 
-    REFRESH_TOKENS {
-        uuid jti PK
-        int user_id FK
-        uuid session_id
-        timestamp expires_at
-        timestamp used_at
-        timestamp revoked_at
-    }
-    GRADE_LOCKS {
-        int id PK
-        int class_id FK
-        varchar semester
-        varchar school_year
-        int locked_by
-        timestamp locked_at
-        text unlock_reason
-    }
-    AUDIT_LOGS {
-        bigint id PK
-        int actor_id FK
-        varchar action
-        varchar entity
-        varchar entity_id
-        jsonb before
-        jsonb after
-        timestamp created_at
-    }
-```
+### Kiến Trúc 7 Phân Hệ Dữ Liệu Schema v2:
+1. **Định danh & Phân quyền**: `users` (UUIDv7, bcrypt), `user_roles` (M:N tài khoản ↔ vai trò: ADMIN, BGH, GV, HS, PH).
+2. **Hồ sơ đối tượng**: `teachers` (1-1 với users), `students` (`student_code` bất biến, `national_id` 12 số), `guardians` (phụ huynh), `student_guardians` (M:N 1 PH nhiều con, quan hệ cha/mẹ/người giám hộ).
+3. **Niên giám & Tổ chức**: `school_years` (`2025-2026`), `semesters` (`HK1`, `HK2`), `subjects` (đánh giá SCORE/COMMENT theo Thông tư 22), `assessment_components` (TX hệ số 1, GK 2, CK 3), `grade_subjects` (phân bổ số tiết).
+4. **Lớp học & Phân công**: `classes` (khối 10-12), `homeroom_assignments` (GVCN đương nhiệm), `enrollments` (HS theo năm học), `teaching_assignments` (phân công GV bộ môn theo lớp/kỳ).
+5. **Sổ điểm & Đánh giá 1NF**: `gradebooks` (State Machine: `DRAFT` $\to$ `SUBMITTED` $\to$ `APPROVED` $\to$ `LOCKED`), `score_entries` (mỗi đầu điểm 1 dòng có `sequence_no`), `subject_term_results` (snapshot bất biến khi khóa sổ), `student_term_results` (học lực, hạnh kiểm HK/CN).
+6. **Chuyên cần & Đơn nghỉ**: `leave_requests` (đơn phép trực tuyến), `attendance_records` (điểm danh theo buổi Sáng/Chiều, liên kết đơn nghỉ).
+7. **Học phí, Cảnh báo & An ninh**: `tuition_invoices` & `tuition_payments` (tách hóa đơn và nhật ký đóng tiền), `system_alerts` & `alert_recipients` (cảnh báo học tập/nghỉ học), `audit_logs` (Append-Only Trigger chặn UPDATE/DELETE/TRUNCATE).
 
-Kèm theo: `UNIQUE (student_id, subject_name, semester, school_year) WHERE status <> 'DELETED'` trên `grade_books`,
-cột `users.is_active`, bảng `conduct_records`. Nhờ kiến trúc phân tầng, các thay đổi này chủ yếu nằm ở **repository** và
-`session-store`, service gần như giữ nguyên.
+### Hệ Thống 8 Database Views Nghiệp Vụ:
+- `v_active_users`, `v_active_students`, `v_active_classes`: Lọc bản ghi chưa xóa mềm.
+- `v_user_active_roles`: Quyền hạn đang hiệu lực.
+- `v_user_accessible_students`: Cơ chế BOLA bảo vệ dữ liệu học sinh của phụ huynh và học sinh.
+- `v_current_homerooms`: Tra cứu GVCN lớp tức thì.
+- `v_student_current_class`: Lớp học hiện tại của học sinh theo năm học active.
+- `v_subject_semester_averages` & `v_subject_year_averages`: Tự động tính ĐTBmhk và ĐTBmcn theo chuẩn Thông tư 22 bằng SQL View.
+- `v_tuition_balances`: Tự động tính dư nợ, tổng tiền đóng và trạng thái thanh toán (PAID, PARTIAL, UNPAID).
 
 ## 8.5. Ánh xạ tên: DB ⇄ code ⇄ API
 

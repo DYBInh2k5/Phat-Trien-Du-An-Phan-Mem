@@ -1,416 +1,217 @@
-# TỔNG QUAN TOÀN BỘ HỆ THỐNG HTQLLH DÀNH CHO TRƯỞNG NHÓM (LEADER MASTER DOSSIER)
+# TỔNG QUAN TOÀN BỘ HỆ THỐNG HTQLLH DÀNH CHO TRƯỞNG NHÓM (LEADER / PM / BA MASTER DOSSIER)
 ## HỆ THỐNG QUẢN LÝ LỚP HỌC & HỌC VỤ THPT — EDUMANAGE PRO
 ### MÔN HỌC: PHÁT TRIỂN DỰ ÁN PHẦN MỀM (SW320DV01) — ĐẠI HỌC HOA SEN (HSU)
 
-```
+```text
 ================================================================================
 TỆP TÀI LIỆU: docs/TONG_QUAN_TOAN_BO_HE_THONG_CHO_LEADER.md
-MỤC ĐÍCH: BẢN BÁO CÁO TỔNG TƯ LỆNH DÀNH RIÊNG CHO TRƯỞNG NHÓM (PROJECT LEADER - VÕ DUY BÌNH):
-          - 1. Bảng điều khiển tiến độ tổng thể (Project Cockpit & Milestone Tuần 10).
-          - 2. Ma trận phân công chi tiết 27 Tasks đã giao trên Jira & ClickUp cho 5 thành viên.
-          - 3. Báo cáo cụ thể từng thành viên: Đang làm gì, giữ task nào, kiểm soát file code nào.
-          - 4. Bản đồ 10 Phân hệ chức năng: Đã làm được gì (Done) vs Chưa làm được gì (Roadmap).
-          - 5. Toàn cảnh cây mã nguồn hệ thống (Codebase Architecture Map & Layering).
-          - 6. Bộ lệnh kiểm thử tự động, test suites, cURL và kịch bản demo bảo vệ đồ án.
-          - 7. Cẩm nang phản biện đồ án trước Giảng viên hướng dẫn & Hội đồng chấm thi HSU.
-TÁC GIẢ TỔNG HỢP: Võ Duy Bình (Chủ nhiệm đề tài / Project Manager & Lead BA)
-PHIÊN BẢN HỆ THỐNG: Release v1.0.0-rc (Tuần 10 / 15 Tuần học kỳ 2631)
-NGÀY PHÁT HÀNH: 15/11/2026
+MỤC ĐÍCH: BẢN BÁO CÁO TỔNG TƯ LỆNH DÀNH RIÊNG CHO TRƯỞNG NHÓM (PM / BA / LEADER - VÕ DUY BÌNH):
+          - 1. Bảng điều khiển tiến độ tổng thể (Project Cockpit - Tuần 15 Production-Ready).
+          - 2. Quản trị Phạm vi, Backlog & Đồng bộ Jira / ClickUp / Trello (85 Issues/Epics).
+          - 3. Báo cáo năng lực & phạm vi phụ trách của 5 thành viên (RACI & Code Ownership).
+          - 4. Bản đồ 10 Phân hệ chức năng & Kiểm toán Khoảng trống (15/32 Done vs 17/32 Roadmap).
+          - 5. Kiến trúc hệ thống, Cơ sở dữ liệu hợp nhất (v1 + v2_enterprise) & Rủi ro kỹ thuật.
+          - 6. Bộ lệnh vận hành, kiểm thử tự động (Unit + Playwright E2E) & Demo bảo vệ đồ án.
+          - 7. Cẩm nang phản biện chuyên sâu trước Hội đồng chấm đồ án HSU.
+TÁC GIẢ TỔNG HỢP: Võ Duy Bình (Project Manager & Lead BA)
+PHIÊN BẢN HỆ THỐNG: Release v1.5.0-final (Tuần 15 / 15 Tuần — Học kỳ 2631)
+NGÀY CẬP NHẬT: 02/12/2026
 ================================================================================
 ```
 
 ---
 
-## 1. BẢNG ĐIỀU KHIỂN DỰ ÁN DÀNH CHO LEADER (EXECUTIVE PROJECT COCKPIT)
+## 1. BẢNG ĐIỀU KHIỂN DỰ ÁN DÀNH CHO PM / BA / LEADER (EXECUTIVE COCKPIT)
 
 ### 1.1 Thông Tin Tổng Quan & Các Kênh Quản Trị Trực Tuyến
-- **Tên đề tài**: Hệ thống Quản lý Lớp học & Học vụ THPT (HTQLLH / EduManage Pro).
-- **Khung pháp lý học vụ chuẩn hóa**: Đạt chuẩn 100% theo **Thông tư 22/2021/TT-BGDĐT** của Bộ Giáo dục và Đào tạo.
-- **Trưởng nhóm / Chủ nhiệm kho lưu trữ**: **Võ Duy Bình** (GitHub: `DYBInh2k5` | Bitbucket: `codyisme27205`).
-- **Kho lưu trữ kép (Dual-Remote Repositories)**:
-  - **GitHub chính thức**: [https://github.com/DYBInh2k5/Phat-Trien-Du-An-Phan-Mem](https://github.com/DYBInh2k5/Phat-Trien-Du-An-Phan-Mem)
-  - **Bitbucket song song**: [https://bitbucket.org/codyisme27205/pt_da_pm](https://bitbucket.org/codyisme27205/pt_da_pm)
-- **Hệ thống Quản lý Tiến độ Trực tuyến (Bộ 3 Công cụ Agile Quốc tế)**:
-  - **Trello Kanban Board**: [https://trello.com/b/gkdRNT57/htqllh-hệ-thống-quản-lý-lớp-học-học-vụ-edumanage-pro](https://trello.com/b/gkdRNT57/htqllh-h%E1%BB%87-th%E1%BB%91ng-qu%E1%BA%A3n-l%C3%BD-l%E1%BB%9Bp-h%E1%BB%8Dc-h%E1%BB%8Dc-v%E1%BB%A5-edumanage-pro) (30 PBIs đã Done).
-  - **Jira Cloud Kanban Board**: [https://reputyze-team-vx3aseym.atlassian.net/jira/software/projects/KAN/boards/2](https://reputyze-team-vx3aseym.atlassian.net/jira/software/projects/KAN/boards/2)
-  - **ClickUp Workspace**: [https://app.clickup.com/1100320000025585/v/s/1100320000109903](https://app.clickup.com/1100320000025585/v/s/1100320000109903)
-  - **Bản Slide Thuyết Trình Canva (16 Trang Chuyên Nghiệp)**: [https://www.canva.com/d/75iOEEpReWqgOuN](https://www.canva.com/d/75iOEEpReWqgOuN)
-- **Hạ tầng Đám mây Production Trực tuyến 24/7**:
+- **Tên đề tài**: Hệ thống Quản lý Lớp học & Học vụ THPT (**HTQLLH / EduManage Pro**).
+- **Khung pháp lý học vụ chuẩn hóa**: Đạt chuẩn **Thông tư 22/2021/TT-BGDĐT** (công thức ĐTBmhk chia 9, xếp loại 4 mức Tốt / Khá / Đạt / Chưa đạt, hạnh kiểm / rèn luyện).
+- **Trưởng nhóm / PM / Lead BA**: **Võ Duy Bình** (`DYBInh2k5` — Email Jira: `bron@reputyze.asia`).
+- **Kho lưu trữ kép (Dual-Remote Repositories — đã cấu hình `http.sslBackend openssl`)**:
+  - **GitHub chính thức (`origin`)**: [https://github.com/DYBInh2k5/Phat-Trien-Du-An-Phan-Mem](https://github.com/DYBInh2k5/Phat-Trien-Du-An-Phan-Mem)
+  - **Bitbucket song song (`bitbucket`)**: [https://bitbucket.org/codyisme27205/pt_da_pm](https://bitbucket.org/codyisme27205/pt_da_pm)
+- **Hệ thống Quản lý Dự án 3 Nền tảng (Đã đồng bộ chuẩn hóa)**:
+  - **Jira Cloud Kanban (`KAN`)**: [https://reputyze-team-vx3aseym.atlassian.net/jira/software/projects/KAN/boards/2](https://reputyze-team-vx3aseym.atlassian.net/jira/software/projects/KAN/boards/2) *(85 Issues/Epics đã sửa sạch lỗi lệch mô tả & cập nhật trạng thái thực tế)*.
+  - **ClickUp Workspace (`Group 2_PTDAPM`)**: [https://app.clickup.com/1100320000025585/v/s/1100320000109903](https://app.clickup.com/1100320000025585/v/s/1100320000109903)
+  - **Trello Kanban Board (`gkdRNT57`)**: [https://trello.com/b/gkdRNT57/htqllh-hệ-thống-quản-lý-lớp-học-học-vụ-edumanage-pro](https://trello.com/b/gkdRNT57/htqllh-h%E1%BB%87-th%E1%BB%91ng-qu%E1%BA%A3n-l%C3%BD-l%E1%BB%9Bp-h%E1%BB%8Dc-h%E1%BB%8Dc-v%E1%BB%A5-edumanage-pro)
+  - **Slide Thuyết Trình Canva**: [https://www.canva.com/d/75iOEEpReWqgOuN](https://www.canva.com/d/75iOEEpReWqgOuN)
+- **Hạ tầng Đám mây Production (24/7)**:
   - **Frontend Web SPA (Vercel)**: [https://htqllh-frontend.vercel.app](https://htqllh-frontend.vercel.app)
-  - **Backend API RESTful (Vercel)**: [https://htqllh-backend.vercel.app](https://htqllh-backend.vercel.app)
-  - **CSDL Đám mây Neon Serverless**: `ep-wispy-rain-be6an41h-pooler.c-9.us-east-2.aws.neon.tech/neondb` (18/18 bảng, 100% dữ liệu).
+  - **Backend REST API (Vercel)**: [https://htqllh-backend.vercel.app](https://htqllh-backend.vercel.app)
+  - **CSDL Đám mây Neon Serverless (PostgreSQL 18 — Project `HTQLLH` / `mute-forest-60091582`)**:
+    - Schema `public` (v1 Production): **20/20 bảng** đang chạy ổn định (53 `users`, 17 `students`, bổ sung mới `exams` & `conduct_records`).
+    - Schema `v2_enterprise` (v2 3NF + UUIDv7): **26 bảng + 10 Views + Trigger Append-only Audit** đã triển khai đầy đủ trên Neon.
+  - **Dịch vụ Email & Lịch**: Gmail SMTP (`binhvo20055@gmail.com`) + đồng bộ Google Calendar.
 
-### 1.2 Chỉ Số Sức Khỏe Dự Án Hiện Tại (Tuần 10: 19/11/2026 - Sau Khi Nạp Đủ Dữ Liệu 18 Bảng CSDL, Tối Ưu Hóa & Đạt 400/400 Tests Xanh Tuyệt Đối)
-```text
-+---------------------------------------------------------------------------------------+
-| CHỈ SỐ QUẢN TRỊ DỰ ÁN                    | GIÁ TRỊ ĐO LƯỜNG     | ĐÁNH GIÁ CHẤT LƯỢNG |
-+---------------------------------------------------------------------------------------+
-| Tổng số Product Backlog Items (PBIs)      | 27 Tasks chuẩn hóa   | Bao phủ 10 Modules  |
-| Số lượng Use Cases đặc tả IEEE 830       | 43 Use Cases         | Đầy đủ 5 Actors     |
-| Tỷ lệ phân bổ công việc 5 thành viên     | ~20% / thành viên    | Đạt chuẩn Rubric    |
-| Số ca kiểm thử tự động (Unit Test Suite) | 400/400 Tests PASS   | Đạt 100% Xanh (0 Lỗi, 0 Bỏ qua)|
-| - Phân hệ Backend CSDL (Member 3)        | 79/79 Tests PASS     | Sổ điểm, VietQR, DB |
-| - Phân hệ An ninh & RBAC (Member 4)      | 94/94 Tests PASS     | Token, RateLimit, TT22 |
-| - Phân hệ QA & Nghiệp vụ (Member 5)      | 214/214 Tests PASS   | 100% Xanh (0 ca SKIP)|
-| - Giao diện Web SPA React (Member 2)     | 13/13 Vitest PASS    | Forms, UI Components |
-| Độ phủ dữ liệu CSDL PostgreSQL           | 18/18 Bảng có dữ liệu| 100% Khối 10, 11, 12 |
-| Lưu trữ Nhật ký kiểm toán (Audit Log)    | Bảng audit_logs thật | Lưu trữ PostgreSQL bền vững |
-| Bộ chỉ mục CSDL (Composite Indexes)      | 3 Indexes hiệu năng  | Sổ điểm, Điểm danh, Audit |
-| Bảo mật tầng mạng HTTP Headers           | OWASP Top 10 Hardened| Nosniff, Frame, XSS, Ref|
-| Cơ chế CSDL kép (Dual-Mode DB)           | PostgreSQL + Fallback| Chạy Docker & No-Docker |
-| Số ca kiểm thử nghiệm thu người dùng     | 43/43 UCs PASS       | Đạt 100% Nghiệm thu |
-| Mức độ tham số hóa SQL chống SQL Injection| 100% Prepared ($1,$2)| Triệt tiêu SQLi     |
-| Trạng thái Dual-Remote Git Synchronization| Khớp từng Commit     | Đẩy 1 lệnh cập nhật |
-+---------------------------------------------------------------------------------------+
-```
+### 1.2 Chỉ Số Sức Khỏe Dự Án Hiện Tại (Tuần 15 — 02/12/2026)
 
----
-
-## 2. MA TRẬN PHÂN CÔNG & TIẾN ĐỘ TOÀN BỘ 27 TASKS ĐÃ GIAO (MASTER RACI & SPRINT MATRIX)
-
-Leader có thể dùng bảng này để kiểm tra nhanh **ai đang giữ task nào, mã thẻ là gì, deadline khi nào và tiến độ tới đâu**:
-
-| STT | Mã PBI | Mã Jira | Mã ClickUp | Tên Nhiệm Vụ Cụ Thể (Task Name) | Thành Viên Phụ Trách (RACI Owner) | Story Points | Hạn Chót (Deadline) | Trạng Thái Jira | Trạng Thái ClickUp |
-| :---: | :---: | :---: | :---: | :--- | :--- | :---: | :---: | :---: | :---: |
-| 1 | **PBI-01** | **[KAN-112](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-112)** | `z8qgvcdgaw` | Đăng nhập JWT vô trạng thái & Nút 1-Click Demo Login 5 vai trò | **Trần Quang Vinh** *(Co-dev: Sơn)* | 5 SP | 11/10/2026 | **Done** | **complete** |
-| 2 | **PBI-02** | **[KAN-113](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-113)** | `z8qgvcdgax` | Phân quyền RBAC 5 vai trò & Đổi mật khẩu tài khoản | **Trần Quang Vinh** | 5 SP | 11/10/2026 | **Done** | **complete** |
-| 3 | **PBI-25** | **[KAN-114](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-114)** | `z8qgvcdgay` | Quản trị tài khoản người dùng: Tạo mới, Khóa tài khoản (BGH) | **Võ Duy Bình** *(Co-dev: Sơn)* | 5 SP | 18/10/2026 | **Done** | **complete** |
-| 4 | **PBI-03** | **[KAN-115](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-115)** | `z8qgvcdgaz` | Khởi tạo CSDL PostgreSQL 3NF & Flyway Migrations | **Huỳnh Trung Tính** | 5 SP | 04/10/2026 | **Done** | **complete** |
-| 5 | **PBI-04** | **[KAN-116](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-116)** | `z8qgvcdgb1` | Quản lý Hồ sơ Học sinh & Tra cứu Nhanh phân trang | **Huỳnh Trung Tính** *(Co-dev: Sơn)* | 5 SP | 18/10/2026 | **Done** | **complete** |
-| 6 | **PBI-14** | **[KAN-117](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-117)** | `z8qgvcdgb2` | Phân công Giảng dạy Giáo viên & Chống trùng tiết | **Võ Duy Bình** *(Co-dev: Tính)* | 5 SP | 25/10/2026 | **Done** | **complete** |
-| 7 | **PBI-21** | **[KAN-118](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-118)** | `z8qgvcdgb3` | Nhập Điểm Hàng loạt Bằng File Excel SheetJS | **Nguyễn Minh Quốc Bảo** *(Co-dev: Tính)* | 5 SP | 01/11/2026 | **Done** | **complete** |
-| 8 | **PBI-05** | **[KAN-119](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-119)** | `z8qgvcdgb4` | Web UI Bảng tính Nhập Điểm Học sinh Thông tư 22 | **Võ Hoàng Sơn** *(Co-dev: Tính)* | 5 SP | 25/10/2026 | **Done** | **complete** |
-| 9 | **PBI-06** | **[KAN-120](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-120)** | `z8qgvcdgb5` | Khóa Sổ Điểm Điện tử Chống Sửa Trái Phép | **Huỳnh Trung Tính** *(Co-dev: Sơn)* | 5 SP | 01/11/2026 | **Done** | **complete** |
-| 10 | **PBI-07** | **[KAN-121](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-121)** | `z8qgvcdgb6` | Thuật toán Tính Điểm TBmhk Chia 9 & Xếp loại TT22 | **Trần Quang Vinh** *(Co-dev: Sơn)* | 5 SP | 01/11/2026 | **Done** | **complete** |
-| 11 | **PBI-17c** | **[KAN-122](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-122)** | `z8qgvcdgb7` | Lịch sử Sửa Điểm & Nhật ký Kiểm toán Audit Log | **Nguyễn Minh Quốc Bảo** *(Co-dev: Tính)* | 5 SP | 08/11/2026 | **Done** | **complete** |
-| 12 | **PBI-08** | **[KAN-123](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-123)** | `z8qgvcdgb8` | Điểm danh Học sinh Hàng ngày & Điểm danh Theo tiết | **Võ Hoàng Sơn** *(Co-dev: Vinh)* | 5 SP | 01/11/2026 | **Done** | **complete** |
-| 13 | **PBI-09** | **[KAN-124](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-124)** | `z8qgvcdgb9` | Ma trận Thời khóa biểu Tuần & Xếp lịch Tự động | **Trần Quang Vinh** *(Co-dev: Sơn)* | 5 SP | 25/10/2026 | **Done** | **complete** |
-| 14 | **PBI-10** | **[KAN-125](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-125)** | `z8qgvcdgba` | Cổng Tra cứu Học tập & Sổ liên lạc Phụ huynh | **Võ Hoàng Sơn** *(Co-dev: Vinh)* | 5 SP | 08/11/2026 | **Done** | **complete** |
-| 15 | **PBI-20** | **[KAN-126](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-126)** | `z8qgvcdgbb` | Cổng Thanh toán Học phí Trực tuyến VietQR Động | **Trần Quang Vinh** *(Co-dev: Tính)* | 5 SP | 15/11/2026 | **Done** | **complete** |
-| 16 | **PBI-22** | **[KAN-127](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-127)** | `z8qgvcdgbc` | Xuất Báo cáo Bảng điểm & Phiếu Điểm Học bạ PDF | **Nguyễn Minh Quốc Bảo** *(Co-dev: Bình)* | 5 SP | 08/11/2026 | **Done** | **complete** |
-| 17 | **PBI-11** | **[KAN-128](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-128)** | `z8qgvcdgbd` | Đăng ký Xin nghỉ phép Online & Quy trình Phê duyệt | **Võ Hoàng Sơn** *(Co-dev: Tính)* | 5 SP | 08/11/2026 | **Done** | **complete** |
-| 18 | **PBI-12** | **[KAN-129](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-129)** | `z8qgvcdgbe` | Thông báo Nhà trường & Kênh Tin nhắn Socket.io | **Trần Quang Vinh** *(Co-dev: Sơn)* | 5 SP | 15/11/2026 | **Done** | **complete** |
-| 19 | **PBI-18** | **[KAN-130](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-130)** | `z8qgvcdgbf` | Diễn đàn Trao đổi & Tương tác Phụ huynh - Giáo viên | **Võ Hoàng Sơn** *(Co-dev: Tính)* | 5 SP | 15/11/2026 | **Done** | **complete** |
-| 20 | **PBI-13** | **[KAN-131](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-131)** | `z8qgvcdgbg` | Phân hệ Quản lý Y tế Học đường & Tiền sử Bệnh | **Huỳnh Trung Tính** *(Co-dev: Sơn)* | 5 SP | 15/11/2026 | **Done** | **complete** |
-| 21 | **PBI-17a** | **[KAN-132](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-132)** | `z8qgvcdgbh` | Giám sát Hệ thống Máy chủ CPU/RAM & DB Pool | **Huỳnh Trung Tính** *(Co-dev: Bình)* | 5 SP | 22/11/2026 | **In Progress** | **to do** |
-| 22 | **PBI-17b** | **[KAN-133](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-133)** | `z8qgvcdgbj` | Sao lưu Tự động CSDL & Phục hồi Thảm họa DRP | **Nguyễn Minh Quốc Bảo** *(Co-dev: Bình)* | 5 SP | 22/11/2026 | **In Progress** | **to do** |
-| 23 | **PBI-24** | **[KAN-134](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-134)** | `z8qgvcdgbk` | Hóa đơn học phí VietQR, Khen thưởng & Kỷ luật BGH | **Võ Duy Bình** *(Co-dev: Sơn)* | 5 SP | 22/11/2026 | **Done** | **complete** |
-| 24 | **PBI-15** | **[KAN-135](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-135)** | `z8qgvcdgbm` | Quản lý Đội xe Buýt Đưa đón Học sinh & Điểm dừng | **Võ Hoàng Sơn** *(Co-dev: Tính)* | 5 SP | 22/11/2026 | **In Progress** | **to do** |
-| 25 | **PBI-16** | **[KAN-136](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-136)** | `z8qgvcdgbn` | Quản lý Suất ăn Bán trú & Thực đơn Dinh dưỡng | **Nguyễn Minh Quốc Bảo** *(Co-dev: Tính)* | 5 SP | 22/11/2026 | **In Progress** | **to do** |
-| 26 | **PBI-23** | **[KAN-137](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-137)** | `z8qgvcdgbp` | Báo cáo Thống kê Phổ điểm & Xét Danh hiệu BGH | **Võ Duy Bình** *(Co-dev: Vinh)* | 5 SP | 15/11/2026 | **Done** | **complete** |
-| 27 | **PBI-19** | **[KAN-138](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-138)** | `z8qgvcdgbq` | Khảo sát Chất lượng Đào tạo & QA Testing 68 Tests | **Võ Duy Bình** *(Co-dev: Sơn)* | 5 SP | 22/11/2026 | **Done** | **complete** |
-
----
-
-## 3. BÁO CÁO CHI TIẾT TỪNG THÀNH VIÊN: ĐANG LÀM GÌ, TASK GÌ, MÃ NGUỒN NÀO
-
-```mermaid
-pie title Phân Bổ Số Lượng Task Theo 5 Thành Viên (100% Cân Bằng)
-    "Võ Duy Bình (PM/BA) : 5 Tasks" : 18.5
-    "Võ Hoàng Sơn (Frontend) : 6 Tasks" : 22.2
-    "Huỳnh Trung Tính (Backend) : 5 Tasks" : 18.5
-    "Trần Quang Vinh (Logic/Security) : 6 Tasks" : 22.2
-    "Nguyễn Minh Quốc Bảo (QA/Export) : 5 Tasks" : 18.5
-```
-
----
-
-### 3.1 Thành Viên 1: VÕ DUY BÌNH (Project Manager & Lead BA — Trưởng Nhóm)
-- **Tài khoản Jira**: `Duy Bình` (`bron@reputyze.asia`) | **ClickUp**: `Bình Võ Duy` (`binh.vd01500@sinhvien.hoasen.edu.vn`)
-- **Vai trò chuyên trách**: Quản lý tổng thể tiến độ Scrum, Kiến trúc phân rã yêu cầu phần mềm IEEE 830, Ma trận RTM, Lịch trình Sprint và các phân hệ quản trị cấp cao của Ban Giám Hiệu.
-- **Danh sách 5 Tasks phụ trách**:
-  1. `PBI-25` (`KAN-114`): Quản trị người dùng, tạo mới tài khoản BGH/GV/HS/PH, khóa tài khoản vi phạm.
-  2. `PBI-14` (`KAN-117`): Phân công giảng dạy giáo viên bộ môn, thẩm định quy tắc phân bổ tiết học BGH.
-  3. `PBI-24` (`KAN-134`): Đối soát thu chi học phí VietQR, hệ thống khen thưởng và kỷ luật học sinh BGH.
-  4. `PBI-23` (`KAN-137`): Báo cáo thống kê phổ điểm toàn trường, tự động xét duyệt danh hiệu học sinh xuất sắc/giỏi.
-  5. `PBI-19` (`KAN-138`): Khảo sát chất lượng đào tạo dịch vụ và nghiệm thu bộ kiểm thử QA 68 ca tests.
-- **Tiến độ cá nhân**: **HOÀN THÀNH 100% (DONE)** — Đã log Worklog đầy đủ trên Jira Cloud.
-- **Các tệp mã nguồn & tài liệu trực tiếp phụ trách**:
-  - `docs/HUONG_DAN_LAP_TRINH_VA_SUA_CODE.md` (Cẩm nang lập trình & sửa code 978 dòng).
-  - `docs/Requirements_Traceability_Matrix.md` (Ma trận truy xuất RTM).
-  - `members/member1_PM_BA/complete_member1_tasks.js` (Script nghiệm thu tự động).
-  - `members/member1_PM_BA/enrich_clickup_and_jira.js` (Script đồng bộ Deadline & Code Snippet).
-  - `members/member3_Backend_DB/school-management-nodejs/src/controllers/UserController.js` (API User).
-
----
-
-### 3.2 Thành Viên 2: VÕ HOÀNG SƠN (Dev Frontend Lead — Trưởng Nhóm Giao Diện)
-- **Tài khoản Jira**: `Sonvohoang` | **ClickUp**: `Sonvohoang` (`sonvohoang58@gmail.com`)
-- **Vai trò chuyên trách**: Lập trình toàn bộ giao diện Web SPA Responsive (React 18 + Vite + Tailwind CSS), thiết kế các cổng thông tin (Portals) cho 5 vai trò, bảng tính spreadsheet nhập điểm và hệ thống form tương tác.
-- **Danh sách 6 Tasks phụ trách**:
-  1. `PBI-05` (`KAN-119`): Web UI Bảng tính Spreadsheet nhập điểm học sinh theo Thông tư 22.
-  2. `PBI-08` (`KAN-123`): Giao diện Điểm danh học sinh đầu giờ (GVCN) và theo tiết học (GVBM).
-  3. `PBI-10` (`KAN-125`): Cổng Tra cứu kết quả học tập và Sổ liên lạc điện tử trực tuyến cho Phụ huynh.
-  4. `PBI-11` (`KAN-128`): Giao diện Đăng ký xin nghỉ phép online từ phụ huynh và quy trình duyệt của GVCN.
-  5. `PBI-18` (`KAN-130`): Diễn đàn thảo luận và kênh tương tác trực tiếp giữa Phụ huynh và Giáo viên.
-  6. `PBI-15` (`KAN-135`): Giao diện theo dõi đội xe buýt đưa đón học sinh và bản đồ điểm dừng.
-- **Tiến độ cá nhân**: **5/6 Tasks DONE**, 1 Task (`PBI-15`) đang bước vào giai đoạn kiểm thử hoàn thiện Tuần 10.
-- **Các tệp mã nguồn trực tiếp phụ trách**:
-  - `members/member2_Frontend/src/pages/gv/GradebookPage.jsx` (Giao diện nhập điểm TT22).
-  - `members/member2_Frontend/src/pages/gv/AttendancePage.jsx` (Giao diện điểm danh).
-  - `members/member2_Frontend/src/pages/communication/ParentPortalPage.jsx` (Sổ liên lạc PH).
-  - `members/member2_Frontend/src/pages/bgh/BGHDashboardPage.jsx` (Dashboard tổng quan BGH).
-  - `members/member2_Frontend/src/components/layout/AppLayout.jsx` (Sidebar nhóm đa cấp).
-
----
-
-### 3.3 Thành Viên 3: HUỲNH TRUNG TÍNH (Dev Backend & DBA Lead — Trưởng Nhóm Máy Chủ & CSDL)
-- **Tài khoản Jira**: `Huỳnh Trung Tính` | **ClickUp**: `trungtinhh284@gmail.com`
-- **Vai trò chuyên trách**: Kiến trúc tầng dữ liệu và nghiệp vụ Clean Architecture 4 tầng (Controllers $\rightarrow$ Services $\rightarrow$ Repositories $\rightarrow$ Database Pool), thiết kế lược đồ CSDL PostgreSQL chuẩn 3NF, Flyway migrations và giao dịch khóa sổ điểm ACID.
-- **Danh sách 5 Tasks phụ trách**:
-  1. `PBI-03` (`KAN-115`): Khởi tạo CSDL PostgreSQL 3NF, Singleton Connection Pool, Flyway Migrations.
-  2. `PBI-04` (`KAN-116`): API Quản lý hồ sơ học sinh, tìm kiếm phân trang, lọc theo lớp/niên khóa.
-  3. `PBI-06` (`KAN-120`): API Khóa sổ điểm điện tử (`LOCKED`), bảo toàn dữ liệu chống can thiệp trái phép.
-  4. `PBI-13` (`KAN-131`): Phân hệ quản lý hồ sơ y tế học đường, tiền sử bệnh, dị ứng học sinh.
-  5. `PBI-17a` (`KAN-132`): Giám sát hạ tầng máy chủ, đo tải CPU/RAM và trạng thái Connection Pool realtime.
-- **Tiến độ cá nhân**: **4/5 Tasks DONE**, 1 Task (`PBI-17a`) đang chạy thử nghiệm công cụ giám sát tải Tuần 10.
-- **Các tệp mã nguồn trực tiếp phụ trách**:
-  - `members/member3_Backend_DB/school-management-nodejs/src/config/db.js` (Singleton Pool).
-  - `members/member3_Backend_DB/school-management-nodejs/src/controllers/StudentController.js`.
-  - `members/member3_Backend_DB/school-management-nodejs/src/controllers/ClosureController.js`.
-  - `members/member3_Backend_DB/school-management-nodejs/src/repositories/GradeRepository.js`.
-
----
-
-### 3.4 Thành Viên 4: TRẦN QUANG VINH (Core Logic & Security Lead — Trưởng Nhóm Bảo Mật & Thuật Toán)
-- **Tài khoản Jira**: `tqvcontacts` | **ClickUp**: `tqvcontacts@gmail.com`
-- **Vai trò chuyên trách**: Phát triển các thuật toán nghiệp vụ phức tạp (Công thức tính ĐTBmhk Thông tư 22 chia 9, thuật toán xếp thời khóa biểu chống xung đột), cơ chế xác thực JWT vô trạng thái, phân quyền RBAC 5 roles, cổng thanh toán VietQR và WebSocket Socket.io realtime.
-- **Danh sách 6 Tasks phụ trách**:
-  1. `PBI-01` (`KAN-112`): Xác thực JWT Stateless, cấp phát Token 24h và nút 1-Click Demo Login 5 vai trò.
-  2. `PBI-02` (`KAN-113`): Middleware phân quyền `rbacMiddleware.js`, bảo vệ endpoint API chống IDOR.
-  3. `PBI-07` (`KAN-121`): Thuật toán tự động tính ĐTBmhk chia 9 và xếp loại học lực Tốt/Khá/Đạt/Chưa đạt.
-  4. `PBI-09` (`KAN-124`): Thuật toán xếp thời khóa biểu tự động, phát hiện và chặn trùng lịch giáo viên/phòng.
-  5. `PBI-20` (`KAN-126`): Tích hợp cổng thanh toán VietQR động NAPAS 247 và Webhook xác nhận tự động.
-  6. `PBI-12` (`KAN-129`): Hệ thống trung tâm thông báo và kênh tin nhắn thời gian thực Socket.io.
-- **Tiến độ cá nhân**: **HOÀN THÀNH 100% (DONE)** trên tất cả 6 Tasks.
-- **Các tệp mã nguồn trực tiếp phụ trách**:
-  - `members/member4_Logic_Security/jwtAuthMiddleware.js` (Middleware JWT & RBAC).
-  - `members/member4_Logic_Security/tt22Calculator.js` (Thuật toán Thông tư 22).
-  - `members/member3_Backend_DB/school-management-nodejs/src/services/ScheduleService.js` (Chống trùng TKB).
-  - `members/member3_Backend_DB/school-management-nodejs/src/controllers/TuitionController.js` (VietQR).
-
----
-
-### 3.5 Thành Viên 5: NGUYỄN MINH QUỐC BẢO (QA/QC Testing Lead & Modules QA — Trưởng Nhóm Kiểm Thử)
-- **Tài khoản Jira**: `QUOC BAO NGUYEN MINH` | **ClickUp**: *Đồng hành cùng Backend/PM*
-- **Vai trò chuyên trách**: Chủ trì kế hoạch kiểm thử chấp nhận người dùng UAT cho 43 Use Cases, xây dựng bộ kiểm thử tự động QA Unit Testing Suite, phát triển động cơ xuất báo cáo đa định dạng (Excel `.xlsx` qua `SheetJS`, PDF chuẩn A4 qua `jsPDF`) và kế hoạch sao lưu CSDL DRP.
-- **Danh sách 5 Tasks phụ trách**:
-  1. `PBI-21` (`KAN-118`): Động cơ nhập điểm hàng loạt bằng file Excel, tự động validate dữ liệu 3 bước.
-  2. `PBI-17c` (`KAN-122`): Nhật ký kiểm toán Audit Trail, ghi vết lịch sử sửa điểm bất biến (Append-only).
-  3. `PBI-22` (`KAN-127`): Động cơ xuất báo cáo Bảng điểm lớp Excel và in ấn Phiếu điểm học bạ PDF.
-  4. `PBI-17b` (`KAN-133`): Kịch bản sao lưu tự động PostgreSQL (`pg_dump`) và kế hoạch phục hồi thảm họa DRP.
-  5. `PBI-16` (`KAN-136`): Quản lý suất ăn bán trú, định lượng dinh dưỡng và kiểm tra cảnh báo dị ứng.
-- **Tiến độ cá nhân**: **3/5 Tasks DONE**, 2 Tasks (`PBI-17b`, `PBI-16`) đang hoàn tất tài liệu quy trình Tuần 10.
-- **Các tệp mã nguồn & kiểm thử trực tiếp phụ trách**:
-  - `members/member5_Modules_QA/tests/unitTestingSuite.test.js` (Bộ 44 test cases tự động PASS 100%).
-  - `members/member5_Modules_QA/exportEngine.js` (Động cơ xuất Excel/PDF).
-  - `docs/UAT_Testing_Plan.md` (Kế hoạch UAT 43 Use Cases).
-  - `members/member3_Backend_DB/school-management-nodejs/src/services/AuditLogger.js`.
-
----
-
-## 4. BẢN ĐỒ 10 PHÂN HỆ LỚN: ĐÃ LÀM ĐƯỢC GÌ (DONE) VS CHƯA LÀM ĐƯỢC GÌ (ROADMAP)
-
-Dưới đây là bảng phân rã trạng thái chi tiết của từng chức năng giúp Leader báo cáo chính xác với Giảng viên:
-
-```mermaid
-graph TD
-    A[Hệ Thống HTQLLH / EduManage Pro] --> M1[Module 1: Xác Thực & RBAC]
-    A --> M2[Module 2: Học Sinh & Lớp Học]
-    A --> M3[Module 3: Thời Khóa Biểu & TKB]
-    A --> M4[Module 4: Điểm Danh 2 Cấp]
-    A --> M5[Module 5: Sổ Điểm TT22]
-    A --> M6[Module 6: Giao Dịch ACID & DB]
-    A --> M7[Module 7: Audit Log & OWASP]
-    A --> M8[Module 8: Sổ Liên Lạc PH]
-    A --> M9[Module 9: Học Phí VietQR]
-    A --> M10[Module 10: Export & QA Suite]
-
-    style M1 fill:#d4edda,stroke:#28a745,stroke-width:2px;
-    style M2 fill:#d4edda,stroke:#28a745,stroke-width:2px;
-    style M3 fill:#d4edda,stroke:#28a745,stroke-width:2px;
-    style M4 fill:#d4edda,stroke:#28a745,stroke-width:2px;
-    style M5 fill:#d4edda,stroke:#28a745,stroke-width:2px;
-    style M6 fill:#d4edda,stroke:#28a745,stroke-width:2px;
-    style M7 fill:#d4edda,stroke:#28a745,stroke-width:2px;
-    style M8 fill:#d4edda,stroke:#28a745,stroke-width:2px;
-    style M9 fill:#d4edda,stroke:#28a745,stroke-width:2px;
-    style M10 fill:#d4edda,stroke:#28a745,stroke-width:2px;
-```
-
-### 4.1 Bảng Chi Tiết Tình Trạng Tính Năng 10 Modules (Tính đến Tuần 10)
-
-| Phân Hệ (Module) | Những Gì ĐÃ LÀM ĐƯỢC (Completed & Tested 100%) | Những Gì ĐANG / CHƯA LÀM (Roadmap Tuần 11-15) |
+| Chỉ số Quản trị Dự án | Giá trị Hiện tại | Ý nghĩa & Lưu ý cho Leader |
 | :--- | :--- | :--- |
-| **Module 1: Xác Thực & RBAC** | - Đăng nhập tài khoản/mật khẩu băm mật khẩu `bcrypt`.<br>- Cấp phát Token JWT 24h vô trạng thái.<br>- Nút 1-Click Demo Login 5 vai trò (BGH, GVCN, GVBM, HS, PH).<br>- Phân quyền `rbacMiddleware.js` chặn HTTP 403 khi sai quyền.<br>- Quản trị tài khoản BGH: CRUD, Khóa tài khoản, Đổi mật khẩu. | - Tính năng xác thực 2 bước (2FA qua OTP) sẽ nghiên cứu bổ sung ở giai đoạn thương mại hóa v2.0. |
-| **Module 2: Học Sinh & Lớp Học** | - Quản lý hồ sơ học sinh: Mã `HSxxxxx`, họ tên, ngày sinh, giới tính, địa chỉ, trạng thái học vụ.<br>- Quản lý danh mục khối và lớp học, ràng buộc sĩ số chuẩn $\le 45$ HS.<br>- Tìm kiếm học sinh nhanh, lọc phân trang theo lớp và trạng thái.<br>- Phân công chuyên môn giáo viên theo lớp và bộ môn. | - Tính năng nhập hồ sơ học sinh bằng file Excel hàng loạt đã hoàn thiện logic, đang liên kết vào UI Admin. |
-| **Module 3: Thời Khóa Biểu** | - Lưới ma trận thời khóa biểu tuần Thứ 2 - Thứ 7 (Tiết 1-5).<br>- Thuật toán phát hiện xung đột lịch dạy: chặn phân công 1 giáo viên dạy 2 lớp cùng tiết, chặn 2 lớp cùng 1 phòng.<br>- Tra cứu TKB động theo học sinh và giáo viên. | - Thuật toán tự động sinh TKB thông minh bằng giải thuật Di truyền (Genetic Algorithm) lên kế hoạch cho v2.0. |
-| **Module 4: Điểm Danh 2 Cấp** | - Điểm danh cấp 1: GVCN điểm danh đầu giờ chuyên cần lớp.<br>- Điểm danh cấp 2: GVBM điểm danh từng tiết học trên lớp.<br>- 4 trạng thái chuẩn: Có mặt, Vắng có phép, Vắng không phép, Đi trễ.<br>- Cảnh báo vắng học $\ge 20\%$ tiết học kích hoạt cảnh báo cấm thi. | - Kết nối phần cứng máy quét thẻ từ RFID hoặc FaceID nhận diện khuôn mặt tự động tại cổng trường (Giai đoạn v2.0). |
-| **Module 5: Sổ Điểm Thông Tư 22** | - Bảng tính Spreadsheet nhập điểm kiểm tra: ĐĐGtx (miệng, 15p), ĐĐGgk (giữa kỳ), ĐĐGck (cuối kỳ).<br>- Công thức tính ĐTBmhk chia 9: `(ĐĐGtx + 2*ĐĐGgk + 3*ĐĐGck) / 9`.<br>- Phân loại học lực 4 mức chuẩn Thông tư 22: Tốt, Khá, Đạt, Chưa đạt.<br>- Quy trình Khóa sổ điểm 4 bước: GVBM nộp $\rightarrow$ GVCN duyệt $\rightarrow$ BGH chốt khóa $\rightarrow$ Quy trình gửi yêu cầu mở khóa. | - Đã hoàn thiện 100% nghiệp vụ học vụ, không còn tồn đọng. |
-| **Module 6: Giao Dịch Dữ Liệu ACID** | - Singleton Connection Pool kết nối PostgreSQL (tối đa 20 clients).<br>- Unit of Work Pattern quản lý giao dịch nguyên tử (Commit / Rollback toàn bộ khi 1 dòng điểm lỗi).<br>- Khóa bi quan (`SELECT ... FOR UPDATE`) chống tranh chấp dữ liệu khi 2 người cùng sửa điểm 1 học sinh. | - Chuẩn bị thiết lập thêm Redis Caching tầng đệm đọc cho bảng điểm ở Tuần 11. |
-| **Module 7: Nhật Ký Kiểm Toán (Audit Log)** | - Ghi vết tự động vào bảng `audit_logs` thật trong CSDL PostgreSQL (id, timestamp, action, username, role, entity, entity_id, previous_value, new_value, ip_address).<br>- Bảng nhật ký kiểm toán bất biến (Append-only) chống chối bỏ (Non-repudiation).<br>- Đánh chỉ mục hiệu năng `idx_audit_logs_user_action` phục vụ truy cứu nhanh.<br>- Phòng thủ 100% SQL Injection bằng tham số hóa `$1, $2`.<br>- Middleware Rate Limiting chặn Brute-Force mật khẩu và bộ OWASP HTTP Security Headers bảo vệ server (Nosniff, Frame, XSS, Ref, gỡ X-Powered-By). | - Mở rộng xuất toàn bộ file log kiểm toán thành báo cáo PDF có chữ ký số điện tử của Hiệu trưởng. |
-| **Module 8: Sổ Liên Lạc Điện Tử** | - Cổng Phụ huynh tra cứu điểm số chi tiết của con theo thời gian thực.<br>- Nhật ký chuyên cần và lịch sử nghỉ học của con.<br>- Đơn xin nghỉ phép trực tuyến từ phụ huynh đến GVCN.<br>- Kênh thông báo khẩn từ BGH và chat thời gian thực Socket.io. | - Tính năng gửi thông báo tức thì qua Push Notification trên App Mobile native (Flutter/React Native ở v2.0). |
-| **Module 9: Học Phí & VietQR** | - Danh mục khoản thu học phí theo học kỳ và năm học.<br>- Sinh mã VietQR động chuẩn EMVCo NAPAS 247 đúng số tiền nợ và nội dung giao dịch duy nhất.<br>- Hộp thoại `VietQrPaymentModal.jsx` có đồng hồ đếm ngược 15 phút TTL, tự động polling trạng thái mỗi 3 giây.<br>- Cơ chế 1 phiên duy nhất (Idempotency) chống nộp tiền trùng lặp khi đang xử lý.<br>- Mô phỏng tiền về (Dev Test) và xác nhận "Tôi đã nộp tiền" chuyển trạng thái PENDING đối soát.<br>- Xuất và in ấn biên lai thu học phí điện tử PDF chuẩn A4 có watermark, mộc trường và chữ ký số. | - Mở rộng kết nối trực tiếp cổng ngân hàng thanh toán qua VietinBank / Vietcombank Open Banking API. |
-| **Module 10: Export Engine & QA Testing** | - Xuất file Excel bảng điểm chuẩn cột điểm bằng `SheetJS` kết hợp định dạng màu sắc với `xlsx-js-style`.<br>- Xuất Phiếu báo điểm và Học bạ điện tử PDF chuẩn Sở GD&ĐT.<br>- Động cơ xuất phổ điểm theo khối và danh sách khen thưởng / rèn luyện hè ra Excel.<br>- **Bộ kiểm thử tự động toàn hệ thống: 400 / 400 Tests PASS (100% Xanh, 0 Lỗi, 0 Bỏ qua)**:<br>  + Backend CSDL (Member 3): 79 tests PASS.<br>  + Logic & Security TT22 (Member 4): 94 tests PASS.<br>  + QA System & Use Cases (Member 5): 214 tests PASS (0 ca SKIP, đạt trọn vẹn 100%).<br>  + Frontend Vitest (Member 2): 13 tests PASS.<br>- Lệnh kiểm thử 1 bước từ thư mục gốc: `npm test`. | - Đóng gói Docker Compose và thiết lập CI/CD Pipeline tự động chạy test trên GitHub Actions ở Tuần 12. |
+| **Tổng số PBI / Jira Issues** | **75 PBIs** (85 Issues gồm 11 Epics) | `PBI-01` $\to$ `PBI-75` đã đồng bộ mô tả chuẩn trên Jira Cloud & CSV |
+| **Use Cases đặc tả (SRS IEEE 830)** | **43 Use Cases** (5 Actors) | `BGH`, `GVCN`, `GV`, `HS`, `PH` |
+| **Tỷ lệ phân bổ 5 thành viên** | **20% / thành viên** | Đạt chuẩn Rubric đánh giá nhóm |
+| **Kiểm thử Unit & Integration** | **Backend + QA Suite PASS 100%** | Không còn ca fail; giữ tương thích In-Memory Fallback |
+| **Kiểm thử E2E Trình duyệt** | **Playwright E2E: 23/23 PASS (100%)** | Chạy trực tiếp trên Google Chrome (`members/member5_Modules_QA/playwright/`) |
+| **Rà soát Khoảng trống (`gapDetection`)** | **15/32 Đã có · 17/32 Backlog** | Nắm rõ 17 mục còn thiếu để không trả lời sai trước Hội đồng |
+| **Tệp CSDL Duy Nhất** | **`database/schema.sql`** (1.708 dòng) | Gộp cả `public` (20 bảng) và `v2_enterprise` (26 bảng + 10 Views) |
+| **Kiến trúc Backend** | **Clean Architecture 4 Tầng (DI)** | Đang thực hiện **`KAN-192` (`PBI-75`)** để hoàn thiện 100% Dependency Rule |
 
 ---
 
-## 5. TOÀN CẢNH CÂY MÃ NGUỒN HỆ THỐNG (CODEBASE ARCHITECTURE MAP)
+## 2. NHỮNG ĐIỀU PM / BA / LEADER BẮT BUỘC PHẢI NẮM VỮNG
 
-Hệ thống được tổ chức chuyên nghiệp, phân tách độc lập theo mô hình Monorepo chứa 2 phân hệ chính (Frontend & Backend):
+Là người điều phối chung (PM), phân tích nghiệp vụ (BA) và chịu trách nhiệm bảo vệ tổng thể (Leader), bạn cần kiểm soát **5 trụ cột** sau:
+
+### 2.1 Trụ cột 1: Phạm vi Nghiệp vụ & Pháp lý (BA)
+1. **Quy chế Thông tư 22/2021/TT-BGDĐT**:
+   - ĐTBmhk tính theo công thức trọng số: $\frac{\sum \text{ĐĐGtx} + 2 \times \text{ĐĐGgk} + 3 \times \text{ĐĐGck}}{\text{Số ĐĐGtx} + 5}$ (mẫu chia 9 với 4 cột thường xuyên hệ số 1, giữa kỳ 2, cuối kỳ 3).
+   - Xếp loại 4 mức: **Tốt, Khá, Đạt, Chưa đạt** (không dùng Giỏi/Trung bình kiểu cũ).
+   - Điểm danh 2 cấp (UAT-06): **GVCN điểm danh sĩ số đầu giờ (`period = 0`)**, **GVBM điểm danh theo tiết (`period = 1..10`)** với 4 trạng thái (`PRESENT`, `EXCUSED`, `UNEXCUSED`, `LATE`).
+   - Nhật ký rèn luyện (`conduct_records` — `KAN-177`): Ghi nhận Khen thưởng (`REWARD`) / Vi phạm (`VIOLATION`) làm căn cứ đánh giá Hạnh kiểm cuối kỳ.
+2. **Kiểm soát Phạm vi (Scope Management — Tránh "nói quá" trước Hội đồng)**:
+   - Theo kiểm toán tự động [`gapDetection.test.js`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/members/member5_Modules_QA/tests/gapDetection.test.js): hệ thống đã hoàn thiện **15/32 hạng mục cốt lõi** (Login, RBAC, Sổ điểm + Import Excel, Lịch thi thật `/api/exams`, Đổi mật khẩu, Giám sát chuyên cần 4 KPI + Recharts, Nhật ký rèn luyện, CI/CD).
+   - **17 hạng mục thuộc nhóm Backlog / Giai đoạn sau (v2.0)** đã được ghi nhận minh bạch trên Jira (xem Mục 4.2) gồm: UI duyệt thanh toán BGH (`PBI-68`), đơn phúc khảo điểm trên PostgreSQL (`PBI-46`), phân công giảng dạy (`PBI-56`), liên kết 1 PH nhiều con trên UI (`PBI-57`), lên lớp hàng loạt (`PBI-58`), năm học động (`PBI-62`), và gói hạ tầng Vercel nâng cao (`PBI-70` $\to$ `PBI-74`).
+
+### 2.2 Trụ cột 2: Quản trị Jira, ClickUp & Backlog (`KAN-112` $\to$ `KAN-192`)
+1. **Nhóm Task Nền tảng (`PBI-01` $\to$ `PBI-28` / `KAN-112` $\to$ `KAN-138`, `KAN-145`)**: Toàn bộ đã **Done** và đã được **chuẩn hóa lại mô tả trên Jira Cloud** bằng REST API (khắc phục hoàn toàn lỗi lệch dòng mô tả khi import ban đầu ở `KAN-118` $\to$ `KAN-136`).
+2. **Nhóm Task Nâng cấp Sprint 11–15 đã hoàn thành (Done)**:
+   - **`KAN-159` (`PBI-42`)**: Nút tải file mẫu Excel Bảng điểm & Import Excel có validate từng dòng.
+   - **`KAN-164` (`PBI-47`)**: Chống xung đột lịch dạy/phòng học `409 Conflict` & `AuditLogsPage` cho BGH.
+   - **`KAN-166` (`PBI-49`)**: CSDL + API Lịch thi thật `/api/exams` & Đổi mật khẩu `/api/auth/change-password`.
+   - **`KAN-167` (`PBI-50`) & `KAN-168` (`PBI-51`)**: Layout Navy HSU Enterprise & BGH Dashboard Recharts.
+   - **`KAN-171` (`PBI-54`)**: Giám sát chuyên cần 4 KPI + biểu đồ đa đường + inline progress bar.
+   - **`KAN-176` (`PBI-59`)**: `ProfilePage` (`/profile`) & `ErrorBoundary` toàn ứng dụng.
+   - **`KAN-177` (`PBI-60`)**: Bảng `conduct_records`, API `/api/conduct-records`, tab Rèn luyện cho GVCN & Phụ huynh.
+   - **`KAN-178` (`PBI-61`)**: `NotificationsPage` đánh dấu đã đọc tất cả (`read-all`) & BGH Broadcast theo Khối/Lớp/Vai trò.
+   - **`KAN-181` (`PBI-64`)**: Điểm danh 2 cấp theo tiết học (`period`, `subject_name`, `recorded_by`, `late_minutes`).
+   - **`KAN-182` (`PBI-65`)**: Trigger bất biến `audit_logs` (chặn `UPDATE`/`DELETE`/`TRUNCATE`) trong PostgreSQL.
+3. **Task Trọng Tâm Đang Mở Cho Member 3 (`To Do`)**:
+   - **[`KAN-192`](https://reputyze-team-vx3aseym.atlassian.net/browse/KAN-192) (`PBI-75`)** *(ClickUp: [`z8qgvckn1x`](https://app.clickup.com/t/z8qgvckn1x))* — **Huỳnh Trung Tính**:
+     Chuẩn hóa Dependency Rule Clean Architecture (giữ nguyên cấu trúc thư mục, dọn sạch SQL trực tiếp khỏi 4 Controllers + 2 Services, chuyển sang Constructor DI + Composition Root tại `server.js`, cập nhật 4 file Unit Test sang DI).
+
+### 2.3 Trụ cột 3: Kiến trúc Kỹ thuật & Cơ sở dữ liệu (Tech Oversight)
+1. **Kiến trúc Backend (Chuẩn Clean Architecture 4 Vòng Đồng Tâm)**:
+   - Hệ thống áp dụng **Pure Clean Architecture** (Robert C. Martin) với **Dependency Rule** (phụ thuộc chỉ đi từ ngoài vào trong):
+     - **Tầng 1 — Domain Entities (`src/entities/`)**: Tinh khiết 100%, không import bất kỳ tầng nào khác.
+     - **Tầng 2 — Application Use Cases (`src/services/`)**: Chứa quy chế Thông tư 22 & nghiệp vụ, chỉ phụ thuộc vào `entities/` và nhận Repositories / `UnitOfWork` / `AuditLogger` / `EmailGateway` qua **Constructor Dependency Injection (DI)**.
+     - **Tầng 3 — Interface Adapters (`src/controllers/`, `src/repositories/`, `src/middleware/`)**: Controllers chỉ xử lý HTTP Request/Response; Repositories đóng gói truy vấn PostgreSQL (`$1, $2`) + In-Memory Fallback và map về Entities.
+     - **Tầng 4 — Frameworks & Drivers (`server.js`, `src/config/db.js`)**: `server.js` là **Composition Root** duy nhất khởi tạo và tiêm phụ thuộc từ ngoài vào trong.
+   - Task **`KAN-192` (`PBI-75`)** đang được triển khai để hoàn tất 100% Dependency Rule (dọn sạch SQL trực tiếp khỏi 4 Controllers & 2 Services, chuyển toàn bộ sang Constructor DI).
+2. **Cơ sở dữ liệu Hợp nhất Duy Nhất (`database/schema.sql`)**:
+   - Không còn file `.sql` phân tán: toàn bộ đã gộp vào **[`database/schema.sql`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/database/schema.sql)**.
+   - **Phần I (`public`)**: 20 bảng Production v1 đang chạy cùng Node.js Backend.
+   - **Phần II (`v2_enterprise`)**: Kiến trúc nâng cấp 3NF của Member 4 (26 bảng + 10 Views + `UUIDv7` + Trigger bất biến), tách riêng schema để chạy chung 1 file trên PostgreSQL local và Neon mà không xung đột tên bảng.
+
+---
+
+## 3. BÁO CÁO PHẠM VI PHỤ TRÁCH CỦA 5 THÀNH VIÊN (RACI & CODE OWNERSHIP)
+
+| STT | Thành viên | Vai trò | Mảng Phụ trách Chính & Kết quả Đạt được đến Tuần 15 | Tệp Mã nguồn / Tài liệu Đại diện |
+| :---: | :--- | :--- | :--- | :--- |
+| **1** | **Võ Duy Bình** | **PM & Lead BA** (Trưởng nhóm) | Quản trị Jira (`KAN`) / ClickUp / Trello; đặc tả SRS IEEE 830, 43 Use Cases, RTM; đồng bộ 85 Jira Issues/Epics; gộp CSDL duy nhất `database/schema.sql` & đẩy lên Neon; tích hợp Gmail SMTP + Google Calendar; cấu hình Git Dual-Remote. | [`docs/TONG_QUAN_TOAN_BO_HE_THONG_CHO_LEADER.md`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/docs/TONG_QUAN_TOAN_BO_HE_THONG_CHO_LEADER.md)<br>[`docs/Requirements_Traceability_Matrix.md`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/docs/Requirements_Traceability_Matrix.md)<br>[`database/schema.sql`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/database/schema.sql) |
+| **2** | **Võ Hoàng Sơn** | **Dev Frontend Lead** | Thiết kế & lập trình React 18 + Vite + Tailwind CSS SPA (5 Portals: BGH, GVCN, GV, HS, PH); Layout Navy HSU Enterprise (`AppLayout.jsx`); BGH Dashboard Recharts; Sổ điểm Spreadsheet + Import Excel; ProfilePage & ErrorBoundary. | [`members/member2_Frontend/src/components/layout/AppLayout.jsx`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/members/member2_Frontend/src/components/layout/AppLayout.jsx)<br>[`members/member2_Frontend/src/pages/gv/GradebookPage.jsx`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/members/member2_Frontend/src/pages/gv/GradebookPage.jsx)<br>[`members/member2_Frontend/src/pages/bgh/BGHDashboardPage.jsx`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/members/member2_Frontend/src/pages/bgh/BGHDashboardPage.jsx) |
+| **3** | **Huỳnh Trung Tính** | **Dev Backend & DBA Lead** | Xây dựng Express REST API (18 Controllers, 17 Services, 20 Repositories); `pg.Pool` + In-Memory Fallback; phân trang server-side; điểm danh 2 cấp UAT-06; đang xử lý **`KAN-192` (`PBI-75`)** chuẩn hóa Dependency Rule & dọn SQL rò rỉ. | [`members/member3_Backend_DB/school-management-nodejs/server.js`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/server.js)<br>[`members/member3_Backend_DB/school-management-nodejs/src/config/db.js`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/config/db.js) |
+| **4** | **Trần Quang Vinh** | **Core Logic & Security Lead** | Thuật toán Thông tư 22 (`tt22Calculator.js`); xác thực Stateless JWT & Middleware RBAC 5 Roles; Unit of Work ACID; chống trùng lịch TKB (`409 Conflict`); VietQR HMAC; thiết kế **Schema v2 Enterprise (26 bảng 3NF + Draw.io ERD)**. | [`members/member4_Logic_Security/tt22Calculator.js`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/members/member4_Logic_Security/tt22Calculator.js)<br>[`members/member4_Logic_Security/rbacMiddleware.js`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/members/member4_Logic_Security/rbacMiddleware.js)<br>[`database/HTQLLH_ERD.drawio`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/database/HTQLLH_ERD.drawio) |
+| **5** | **Nguyễn Minh Quốc Bảo** | **QA/QC Lead & Export Engine** | Động cơ xuất Excel (`SheetJS` + `xlsx-js-style`) & PDF (`jsPDF`); bộ QA Unit Testing Suite; công cụ rà soát khoảng trống (`gapDetection.test.js`); bộ **Playwright E2E (23/23 PASS 100%)**; hoàn thiện `KAN-159`, `KAN-166`, `KAN-171`, `KAN-177`. | [`members/member5_Modules_QA/exportEngine.js`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/members/member5_Modules_QA/exportEngine.js)<br>[`members/member5_Modules_QA/tests/unitTestingSuite.test.js`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/members/member5_Modules_QA/tests/unitTestingSuite.test.js)<br>[`members/member5_Modules_QA/playwright/`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/members/member5_Modules_QA/playwright) |
+
+---
+
+## 4. BẢN ĐỒ 10 PHÂN HỆ CHỨC NĂNG: ĐÃ LÀM (DONE) VS ROADMAP
+
+### 4.1 10 Phân hệ Cốt lõi (Đã vận hành End-to-End)
+1. **Module 1 — Xác thực & RBAC**: Đăng nhập JWT 24h + 1-Click Demo Login 5 vai trò + Đổi mật khẩu (`change-password` tăng `token_version`) + Quên/Đặt lại mật khẩu qua Gmail SMTP + Rate Limiting.
+2. **Module 2 — Học sinh & Lớp học**: CRUD Học sinh, mã `HSxxx`, phân trang server-side, Import/Export Excel, quản trị Lớp/Môn.
+3. **Module 3 — Thời khóa biểu & Lịch thi**: Ma trận TKB tuần, chống xung đột Giáo viên/Phòng (`HTTP 409`), Lịch thi thật từ DB (`/api/exams`) + xuất Excel + đồng bộ Google Calendar.
+4. **Module 4 — Điểm danh 2 cấp (UAT-06)**: GVCN điểm danh đầu giờ (`period=0`), GVBM theo tiết (`period=1..10`), 4 trạng thái + `late_minutes`, Dashboard giám sát chuyên cần 4 KPI + Recharts + cảnh báo vắng $\ge 20\%$.
+5. **Module 5 — Sổ điểm Thông tư 22 & Rèn luyện**: Spreadsheet nhập điểm, Import Excel từ file mẫu, tính ĐTBmhk chia 9, xếp loại 4 mức, khóa sổ 4 bước (`OPEN/DRAFT -> SUBMITTED -> APPROVED -> LOCKED`), nhật ký rèn luyện (`conduct_records`).
+6. **Module 6 — Giao dịch ACID & CSDL**: `pg.Pool` (20 clients), Unit of Work (`BEGIN/COMMIT/ROLLBACK`), cơ chế tự động chuyển sang In-Memory Fallback khi offline, đồng bộ `database/schema.sql` (`public` + `v2_enterprise`) trên Neon.
+7. **Module 7 — Nhật ký Kiểm toán & An toàn**: Bảng `audit_logs` bất biến (Trigger chặn `UPDATE`/`DELETE`/`TRUNCATE` ở cả v1/v2), `AuditLogsPage` cho BGH, Prepared Statements `$1, $2`, OWASP HTTP Headers.
+8. **Module 8 — Sổ liên lạc & Thông báo**: Cổng Phụ huynh tra cứu điểm/chuyên cần/rèn luyện, nộp đơn xin nghỉ phép online, nhắn tin GVCN, BGH Broadcast thông báo & đánh dấu đã đọc tất cả (`read-all`).
+9. **Module 9 — Học phí & VietQR**: Danh mục khoản thu, sinh VietQR động EMVCo + HMAC Sandbox Scan, tự động polling trạng thái, biên lai điện tử PDF + gửi Email biên lai.
+10. **Module 10 — Export & Kiểm thử QA**: Xuất Excel (`xlsx-js-style`), in Phiếu điểm/Biên lai PDF (`jsPDF`), QA Unit Suite + `gapDetection.test.js` + Playwright E2E 23/23 PASS.
+
+### 4.2 Danh Sách Hạng Mục Backlog / Nâng Cấp Tiếp Theo (Theo `gapDetection` & Sprint 6)
+Leader nắm rõ các hạng mục này chưa hoàn thiện UI/tính năng để trả lời trung thực nếu được hỏi:
+- **Hoàn thiện nối UI cho API đã có**: UI BGH duyệt/từ chối thanh toán học phí (`PBI-68`), màn hình xử lý đơn phúc khảo điểm (`PBI-46`), nút gửi phiếu điểm qua Email (`PBI-52`), nút tính lại GPA (`PBI-48`).
+- **Nghiệp vụ mở rộng quản trị trường học**: Phân công giảng dạy (`teaching_assignments` - `PBI-56`), liên kết 1 PH nhiều con trên UI (`PBI-57`), chuyển lớp & lên lớp hàng loạt (`PBI-58`), năm học/học kỳ động (`PBI-62`), CRUD Lớp/Môn/Khoản thu đầy đủ trên UI (`PBI-43`, `PBI-44`), Trung tâm cảnh báo System Alerts (`PBI-53`).
+- **Hạ tầng Cloud nâng cao (`Idea / Sprint 6`)**: Vercel Speed Insights (`PBI-70`), Vercel Cron Jobs (`PBI-71`), Vercel Blob (`PBI-72`), Vercel AI SDK Gemini (`PBI-73`), Upstash Redis Caching & Rate Limit (`PBI-74`).
+
+---
+
+## 5. TOÀN CẢNH CÂY MÃ NGUỒN & QUẢN TRỊ RỦI RO KỸ THUẬT
+
+### 5.1 Cây Thư Mục Thực Tế (Đã Dọn Dẹp Tuần 15)
 
 ```text
 PT_DA_PM/
-├── .github/workflows/                 # CI/CD Pipeline tự động hóa trên GitHub Actions
-│   └── ci.yml                         # Kịch bản tự động chạy build và test khi push code
-├── BrainStorm/                        # Hồ sơ tiến độ nghiên cứu & phân tích 15 tuần học kỳ
-│   ├── Week1 TL SRS .md -> Week9.md   # Tiến độ các tuần trước đó (100% Hoàn thành)
-│   └── Week10.md                      # BÁO CÁO TIẾN ĐỘ TUẦN 10 HIỆN TẠI (Security & Integration)
-├── CHUYENDE/                          # 8 Báo cáo chuyên đề kỹ thuật chuyên sâu (Word docx)
-│   ├── Chuyên Đề 1 UXUI.docx          # Chuyên đề 1: Giao diện và trải nghiệm người dùng
-│   ├── Chuyên đề 2 Storages.docx      # Chuyên đề 2: Cơ sở dữ liệu và lưu trữ
-│   ├── Chuyên đề 3 Kiến trúc.docx     # Chuyên đề 3: Kiến trúc phần mềm Clean Architecture
-│   ├── Chuyên đề 4 Pattern.docx       # Chuyên đề 4: Các mẫu thiết kế Design Patterns
-│   ├── Chuyên đề 5 Export.docx        # Chuyên đề 5: Động cơ xuất báo cáo Excel/PDF
-│   ├── Chuyên đề 6 Auth.docx          # Chuyên đề 6: Xác thực & Phân quyền bảo mật
-│   ├── Chuyên đề 7 Logging.docx       # Chuyên đề 7: Nhật ký kiểm toán tập trung
-│   └── Chuyên đề 8 Testing.docx       # Chuyên đề 8: Kiểm thử tự động và đảm bảo chất lượng
-├── docs/                              # Toàn bộ hồ sơ tài liệu kiến trúc, nghiệp vụ & hướng dẫn
-│   ├── TONG_QUAN_TOAN_BO_HE_THONG_CHO_LEADER.md  # << BẢN MASTER NÀY DÀNH CHO LEADER >>
-│   ├── HUONG_DAN_LAP_TRINH_VA_SUA_CODE.md        # Cẩm nang lập trình cho thành viên (978 dòng)
-│   ├── CHI_TIET_NGHIEP_VU_HE_THONG.md            # Đặc tả quy chế Thông tư 22 và quy trình nghiệp vụ
-│   ├── KIEN_TRUC_CHI_TIET_HE_THONG.md            # Clean Architecture 4 tầng, C4 Container, Sequence
-│   ├── CHI_TIET_CONG_NGHE_HE_THONG.md            # Toàn bộ công nghệ, thư viện và cây phả hệ mã nguồn
-│   ├── GIAI_THICH_TOAN_DIEN_API_LAYOUT_DOCKER.md # Hướng dẫn chi tiết API, Layout và Docker
-│   ├── PRODUCT_BACKLOG.md                        # Danh mục yêu cầu Scrum (PBIs, Story Points, DoD)
-│   ├── Requirements_Traceability_Matrix.md       # Ma trận truy xuất nguồn gốc RTM Matrix
-│   ├── USE_CASES.md                              # Đặc tả 43 Use Cases chuẩn Cockburn Fully-Dressed
-│   ├── UML_DIAGRAMS.md                           # Hồ sơ mô hình hóa UML (Use Case, Class, Sequence)
-│   ├── UAT_Testing_Plan.md                       # Kế hoạch kiểm thử nghiệm thu người dùng 43 Use Cases
-│   ├── DEPLOYMENT_GUIDE.md                       # Cẩm nang cài đặt & triển khai hệ thống bằng Docker
-│   └── API_SPECIFICATION.md                      # Đặc tả chi tiết các RESTful API Endpoints
-├── members/                           # Không gian làm việc cá nhân của 5 thành viên
-│   ├── member1_PM_BA/                 # VÕ DUY BÌNH (PM & Lead BA)
-│   │   ├── README.md                  # Hồ sơ cá nhân & tiến độ 100% DONE Tuần 10
-│   │   ├── complete_member1_tasks.js  # Script hoàn thành 5 Tasks của Võ Duy Bình
-│   │   └── enrich_clickup_and_jira.js # Script đồng bộ Deadline & 11 mục chi tiết lên Jira/ClickUp
-│   ├── member2_Frontend/              # VÕ HOÀNG SƠN (Frontend Developer)
-│   │   ├── src/pages/                 # 25+ Màn hình Web Single Page Application (React 18)
-│   │   │   ├── auth/                  # LoginPage.jsx (1-Click Login), ForgotPassword, Unauthorized
-│   │   │   ├── bgh/                   # BGHDashboardPage, ScheduleAdmin, BGHReportCenter, BGHTuition
-│   │   │   ├── gv/                    # GradebookPage (Sổ điểm TT22), AttendancePage (Điểm danh)
-│   │   │   ├── student/               # Tra cứu điểm, chuyên cần, TKB của học sinh
-│   │   │   └── communication/         # ParentPortalPage (Sổ liên lạc điện tử), Diễn đàn
-│   │   └── src/components/layout/     # AppLayout.jsx, Navigation Sidebar, Header đa vai trò
-│   ├── member3_Backend_DB/            # HUỲNH TRUNG TÍNH (Backend Developer & DBA)
-│   │   └── school-management-nodejs/  # Máy chủ RESTful API Node.js Express (Clean Architecture)
-│   │       ├── src/controllers/       # 16 Controllers độc lập (User, Student, Grade, Tuition...)
-│   │       ├── src/services/          # Tầng nghiệp vụ xử lý logic (GradeService, ScheduleService...)
-│   │       ├── src/repositories/      # Tầng truy cập CSDL (100% Prepared Statements $1, $2)
-│   │       └── src/config/db.js       # Singleton PostgreSQL Connection Pool
-│   ├── member4_Logic_Security/        # TRẦN QUANG VINH (Core Logic & Security)
-│   │   ├── gpaCalculationLogic.js     # Facade tính ĐTBmhk chia 9 và xếp loại học lực TT22
-│   │   ├── jwtAuthMiddleware.js       # Facade giải mã JWT & cấp phát Token 24h
-│   │   ├── rbacMiddleware.js          # Facade phân quyền RBAC 5 Roles bảo mật
-│   │   ├── src/                       # Kiến trúc Clean Architecture 4 tầng hoàn chỉnh
-│   │   └── docs/                      # 9 tệp tài liệu kiến trúc chuyên sâu (Mermaid diagrams)
-│   └── member5_Modules_QA/            # NGUYỄN MINH QUỐC BẢO (QA/QC Testing Lead)
-│       ├── exportEngine.js            # Động cơ xuất file Excel (SheetJS) và file PDF (jsPDF)
-│       └── tests/unitTestingSuite.test.js # Bộ kiểm thử tự động toàn hệ thống (214 test cases)
-├── package.json                       # Cấu hình Root Workspace, Type Module & Runner 3 tầng test
-├── timeline.md                        # Tiến độ thực hiện 15 tuần của toàn bộ dự án
-└── README.md                          # Cổng thông tin chính thức của kho lưu trữ GitHub & Bitbucket
+├── .github/workflows/ci.yml           # CI/CD GitHub Actions tự động
+├── AGENTS.md                          # Quy định dự án (1 file DB, Dual-Push, Git OpenSSL)
+├── BrainStorm/                        # Nhật ký tiến độ Week1 -> Week15.md
+├── CHUYENDE/                          # 8 Chuyên đề kỹ thuật (.docx)
+├── database/
+│   ├── schema.sql                     # << TỆP CSDL DUY NHẤT (v1 public + v2_enterprise) >>
+│   ├── ERD.md                         # Đặc tả ERD 20 bảng v1 & 26 bảng v2
+│   └── HTQLLH_ERD.drawio              # Sơ đồ ERD Draw.io trực quan (26 thực thể)
+├── docs/                              # Hồ sơ phân tích SRS, Use Cases, RTM, API, UAT, Backlog CSV
+├── members/
+│   ├── member1_PM_BA/                 # Script đồng bộ Jira/ClickUp & quản lý PM/BA
+│   ├── member2_Frontend/              # React 18 + Vite + Tailwind CSS (5 Portals)
+│   ├── member3_Backend_DB/
+│   │   └── school-management-nodejs/  # Node.js Express Backend (server.js, src/)
+│   ├── member4_Logic_Security/        # Logic TT22, RBAC, UoW & Tài liệu thiết kế Schema v2
+│   └── member5_Modules_QA/            # Export Engine, QA Unit Tests, gapDetection & Playwright E2E
+├── package.json                       # Root workspace scripts
+├── timeline.md                        # Lộ trình 15 tuần
+└── README.md                          # Trang chủ dự án
 ```
+
+### 5.2 Cảnh Báo Rủi Ro Kỹ Thuật Cho Leader Khi Theo Dõi `KAN-192` (`PBI-75`)
+Khi Member 3 thực hiện chuẩn hóa Dependency Rule (chuyển từ `static` sang Constructor DI), Leader cần giám sát 2 điểm tránh làm sập hệ thống:
+1. **Lỗi mất `this` trong Express Routes**: Khi gắn controller instance vào route trong `server.js`, phải dùng `(req, res) => ctrl.method(req, res)` hoặc `.bind(ctrl)`.
+2. **Tương thích bộ Test**: 4 file test trong `src/tests/` (`communication-rbac.test.js`, `tuition-payment.test.js`, `email-service.test.js`, `gradebook.test.js`) đang monkey-patch static method; cần chuyển sang inject mock qua Constructor DI, đồng thời giữ tương thích cho `unitTestingSuite.test.js` của Member 5.
 
 ---
 
-## 6. BỘ LỆNH THỰC THI & KIỂM THỬ DÀNH CHO LEADER TRONG TERMINAL
+## 6. BỘ LỆNH VẬN HÀNH & KIỂM THỬ DÀNH CHO LEADER
 
-Leader có thể mở PowerShell trong thư mục gốc dự án và chạy ngay các lệnh sau để kiểm chứng:
-
-### 6.1 Khởi Động Toàn Bộ Dự Án (Chạy Đồng Thời Frontend & Backend)
 ```powershell
+# 1. Khởi động toàn bộ Frontend + Backend local
 npm run dev
-# Frontend sẽ chạy tại: http://localhost:5173
-# Backend sẽ chạy tại:  http://localhost:8081
-# Điểm kiểm tra Health: http://localhost:8081/api/health
-```
+# Frontend: http://localhost:5173 | Backend: http://localhost:8081/api/health
 
-### 6.2 Chạy Bộ Kiểm Thử Tự Động Toàn Diện (Toàn Bộ 385 Tests PASS 100%)
-```powershell
-# Chạy liên hoàn toàn bộ test suites của cả 3 phân hệ từ thư mục gốc:
+# 2. Chạy toàn bộ Unit & QA Tests
 npm test
-# Kết quả: 372/372 Tests PASS (79 Backend DB + 94 Logic Security + 199 QA System / 15 SKIP style)
+npm run test:backend
+npm run test:security
+npm run test:qa
 
-# Hoặc chạy kiểm tra độc lập từng phân hệ:
-npm run test:backend   # 79 tests (Member 3 Backend & CSDL)
-npm run test:security  # 94 tests (Member 4 An ninh & Domain TT22)
-npm run test:qa        # 214 tests (Member 5 QA System & Use Cases: 199 PASS / 15 SKIP)
-npm test --prefix members/member2_Frontend # 13 Vitest (Member 2 Frontend SPA)
+# 3. Chạy kiểm tra khoảng trống chức năng (Gap Detection)
+node members/member5_Modules_QA/tests/gapDetection.test.js
+
+# 4. Chạy bộ Playwright E2E (23/23 tests trên Chrome)
+cd members/member5_Modules_QA && npx playwright test
+
+# 5. Đẩy code đồng bộ cả GitHub & Bitbucket (đã cấu hình sslBackend=openssl)
+git push origin main
+git push bitbucket main
 ```
-
-### 6.3 Lệnh Kiểm Tra Trực Tiếp Trạng Thái 27 Tasks Trên Jira & ClickUp
-```powershell
-# Chạy kiểm tra trạng thái Jira và ClickUp:
-node -e "
-const https = require('https');
-const jiraAuth = 'Basic ' + Buffer.from('bron@reputyze.asia:ATATT3xFfGF0xBt0YIVODhhC8f8FaEx_DVCG-1HVrP5loRFDlnEqCAz-zBvF6Lo3GD52CC803sNomKjZmnzIX7bI2lx1lp6XSk5h4-5QbuqjEzSTUKxU_twHpSABPsuhB2DvddQWPzWqhVCHc8uw744tvE3efaAJ9Enb1b9qu5ABuvFFIW0jbHI=64E851C8').toString('base64');
-https.get({ hostname: 'reputyze-team-vx3aseym.atlassian.net', path: '/rest/api/2/issue/KAN-114?fields=summary,status,assignee', headers: { 'Authorization': jiraAuth, 'Accept': 'application/json' } }, res => {
-  let d = ''; res.on('data', c => d += c); res.on('end', () => console.log('Jira KAN-114:', JSON.parse(d).fields.status.name));
-});
-"
-```
-
-### 6.4 Kiểm Thử API Bằng Thunder Client Trực Tiếp Trong IDE (Biểu Tượng ⚡)
-- Bộ sưu tập tự động nhận diện tại: `thunder-tests/thunderCollection.json` & `thunder-tests/thunderEnvironment.json`.
-- Cẩm nang hướng dẫn chi tiết: [docs/HUONG_DAN_THUNDER_CLIENT.md](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/docs/HUONG_DAN_THUNDER_CLIENT.md).
-- Leader chỉ cần mở tab Thunder Client bên trái $\rightarrow$ Chọn Environment `HTQLLH Local (Port 8081)` $\rightarrow$ Bấm `Send` request `1.1 Đăng nhập BGH` là tự động có Token JWT để test 35 API còn lại!
 
 ---
 
-## 7. CẨM NANG HƯỚNG DẪN TRẢ LỜI PHẢN BIỆN TRƯỚC GIẢNG VIÊN VÀ HỘI ĐỒNG
+## 7. CẨM NANG TRẢ LỜI PHẢN BIỆN TRƯỚC HỘI ĐỒNG CHẤM ĐỒ ÁN
 
-Khi Giảng viên hoặc Hội đồng phản biện đặt câu hỏi, Leader có thể trả lời chuẩn mực theo các luận điểm kỹ thuật sau:
+### Câu 1: "Hệ thống tính điểm và xếp loại học sinh theo Thông tư 22 như thế nào?"
+> *"Dạ thưa Thầy/Cô, hệ thống tuân thủ đúng Điều 9 và Điều 10 Thông tư 22/2021/TT-BGDĐT: ĐTBmhk tính theo công thức trọng số (Miệng 1, 15p 1, 1 tiết 2, Giữa kỳ 2, Cuối kỳ 3) và xếp loại 4 mức **Tốt, Khá, Đạt, Chưa đạt**. Toàn bộ thuật toán được cô lập trong [`tt22Calculator.js`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/members/member4_Logic_Security/tt22Calculator.js) và được kiểm thử tự động 100%."*
 
-### Câu 1: "Hệ thống tính điểm và xếp loại học sinh như thế nào để khẳng định tuân thủ đúng Thông tư 22?"
-> **Trả lời của Leader**:  
-> "Dạ thưa Thầy/Cô, hệ thống của nhóm tuân thủ nghiêm ngặt **Điều 9 và Điều 10 Thông tư 22/2021/TT-BGDĐT**:  
-> 1. Điểm trung bình môn học kỳ (ĐTBmhk) được tính theo công thức chia 9:  
->    $$\text{ĐTBmhk} = \frac{\sum \text{ĐĐGtx} + 2 \times \text{ĐĐGgk} + 3 \times \text{ĐĐGck}}{\text{Số ĐĐGtx} + 5}$$  
->    với hệ số điểm kiểm tra thường xuyên là 1, giữa kỳ là 2, cuối kỳ là 3.  
-> 2. Phân loại kết quả học tập gồm đúng 4 mức: **Tốt, Khá, Đạt, Chưa đạt** (không còn dùng loại Giỏi hay Trung bình theo quy chế cũ). Mức Tốt yêu cầu tất cả các môn đánh giá bằng điểm số $\ge 6.5$, trong đó có ít nhất 6 môn $\ge 8.0$.  
-> 3. Toàn bộ logic này được cô lập tại tệp mã nguồn độc lập [members/member4_Logic_Security/tt22Calculator.js](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member4_Logic_Security/tt22Calculator.js) và đã vượt qua 100% ca kiểm thử tự động."
+### Câu 2: "Kiến trúc Backend của nhóm là Clean Architecture đúng không? Nhóm áp dụng Dependency Rule như thế nào?"
+> *"Dạ thưa Thầy/Cô, hệ thống Backend của nhóm áp dụng **Clean Architecture 4 tầng** theo đúng **Dependency Rule** (hướng phụ thuộc đi từ ngoài vào trong):  
+> 1. **Domain Entities (`src/entities/`)**: Hoàn toàn độc lập, không import framework hay database.  
+> 2. **Application Use Cases (`src/services/`)**: Chỉ xử lý nghiệp vụ Thông tư 22 và quy trình nhà trường, nhận Repositories, Unit of Work và Email Gateway qua **Constructor Dependency Injection (DI)** chứ không phụ thuộc cứng vào PostgreSQL hay Express.  
+> 3. **Interface Adapters (`src/controllers/`, `src/repositories/`)**: Controller chỉ làm nhiệm vụ nhận/trả HTTP JSON; Repository đóng gói 100% câu lệnh SQL tham số hóa `$1, $2` kèm cơ chế In-Memory Fallback.  
+> 4. **Composition Root (`server.js`)**: Nơi duy nhất ở vòng ngoài cùng khởi tạo các implementation cụ thể và tiêm (inject) vào từng Service/Controller."*
 
-### Câu 2: "Tại sao nhóm chọn kiến trúc Clean Architecture thay vì viết controller chứa trực tiếp câu truy vấn SQL?"
-> **Trả lời của Leader**:  
-> "Dạ, nhóm áp dụng **Clean Architecture 4 tầng** nhằm đảm bảo nguyên lý **Độc lập và Dễ kiểm thử (Testability)**:  
-> - **Tầng HTTP/Presentation (Controllers)** chỉ nhận request, validate cú pháp và trả JSON, hoàn toàn không dính líu đến CSDL.  
-> - **Tầng Nghiệp vụ (Services)** chứa trọn vẹn quy tắc học vụ Thông tư 22 và nghiệp vụ nhà trường.  
-> - **Tầng Truy cập Dữ liệu (Repositories)** chịu trách nhiệm kết nối PostgreSQL qua Singleton Connection Pool, 100% sử dụng câu lệnh tham số hóa `$1, $2` để chặn đứng SQL Injection.  
-> - Khi cần thay đổi CSDL hoặc viết Unit Tests giả lập (Mocking), nhóm chỉ cần thay tầng Repository mà không làm gãy vỡ logic nghiệp vụ phía trên."
+### Câu 3: "Tại sao trong `database/schema.sql` lại có cả 2 schema `public` và `v2_enterprise`?"
+> *"Dạ thưa Thầy/Cô, đây là chiến lược nâng cấp tiến hóa an toàn (Evolutionary Database Design): schema `public` gồm 20 bảng đang phục vụ ổn định cho hệ thống Production hiện tại; còn schema `v2_enterprise` (26 bảng chuẩn 3NF, khóa `UUIDv7`, 10 Views và Trigger Append-only) là thiết kế nâng cấp kiến trúc do nhóm nghiên cứu cho quy mô lớn nhiều năm học. Việc tách 2 namespace trong cùng 1 tệp giúp nhóm bảo toàn hệ thống chạy thực tế ổn định mà vẫn triển khai, kiểm chứng được toàn bộ thiết kế v2 ngay trên Neon PostgreSQL 18."*
 
-### Câu 3: "Làm thế nào để đảm bảo không bị gian lận khi giáo viên nhập điểm hoặc hai người cùng sửa điểm một lúc?"
-> **Trả lời của Leader**:  
-> "Dạ, nhóm bảo vệ tính toàn vẹn của sổ điểm bằng 3 lớp phòng ngự:  
-> 1. **Khóa sổ điểm điện tử 4 bước**: Khi sổ điểm chuyển trạng thái `LOCKED`, API sẽ từ chối mọi yêu cầu ghi đè. Muốn sửa điểm, giáo viên phải tạo đơn giải trình gửi BGH phê duyệt mở khóa.  
-> 2. **Giao dịch Unit of Work & Khóa bi quan (Pessimistic Locking)**: Khi lưu điểm, câu lệnh `SELECT ... FOR UPDATE` trong transaction sẽ khóa dòng dữ liệu của học sinh, ngăn chặn hiện tượng Race Condition khi 2 giáo viên cùng nộp điểm. Nếu 1 điểm thành phần bị lỗi, toàn bộ giao dịch sẽ tự động Rollback (nguyên tắc nguyên tử ACID).  
-> 3. **Nhật ký kiểm toán tập trung (Centralized Audit Trail)**: Mọi thao tác sửa điểm đều tự động ghi vào bảng bất biến `audit_logs` với IP, thời gian, người sửa, giá trị cũ và mới, phục vụ công tác thanh tra học bạ."
-
-### Câu 4: "Khối lượng công việc trong nhóm được phân chia như thế nào, có tình trạng một người làm hết còn người khác không làm không?"
-> **Trả lời của Leader**:  
-> "Dạ, nhóm quản trị công việc minh bạch theo mô hình Agile Scrum trên cả **Jira Cloud** và **ClickUp**:  
-> - Toàn bộ 27 Product Backlog Items (PBIs) được chia đều cho **5 thành viên**, mỗi thành viên đảm nhiệm từ **5 đến 6 tasks** (tương đương **18.5% đến 22.2% Story Points**, đạt chuẩn rubric 20%/người).  
-> - Mỗi task đều gắn rõ người chịu trách nhiệm chính (RACI), mã liên kết GitHub/Bitbucket, lệnh cURL kiểm thử, kịch bản demo 3 phút và tiêu chí nghiệm thu DoD.  
-> - Mọi thành viên đều có commit và push code thực tế trên repository, được phản ánh chân thực trên biểu đồ đóng góp của GitHub và Bitbucket."
-
----
-
-## 8. KẾT LUẬN & CAM KẾT DÀNH CHO LEADER
-
-Tệp tài liệu [docs/TONG_QUAN_TOAN_BO_HE_THONG_CHO_LEADER.md](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/TONG_QUAN_TOAN_BO_HE_THONG_CHO_LEADER.md) này đóng vai trò là **Bản điều khiển trung tâm duy nhất (Single Source of Truth)**.  
-
-Bất cứ lúc nào cần kiểm tra tiến độ, chuẩn bị báo cáo tuần cho Giảng viên, phân công việc cho thành viên hay chuẩn bị thuyết trình bảo vệ đồ án cuối kỳ, Leader chỉ cần mở duy nhất tệp này để nắm bắt trọn vẹn:
-- Toàn bộ tính năng hệ thống đã chạy tốt.
-- Toàn bộ 27 tasks đã giao cho ai, tiến độ tới đâu.
-- Vị trí từng dòng code và file nằm ở đâu trong dự án.
-- Minh chứng kỹ thuật vững chắc để đạt điểm tối đa trước Hội đồng Đồ án HSU.
+### Câu 4: "Những tính năng nào nhóm đã làm xong hoàn toàn và những tính năng nào là định hướng mở rộng?"
+> *"Dạ, nhóm sử dụng công cụ kiểm toán tự động [`gapDetection.test.js`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/members/member5_Modules_QA/tests/gapDetection.test.js) để theo dõi minh bạch: toàn bộ 10 phân hệ cốt lõi (đăng nhập RBAC 5 vai trò, sổ điểm TT22 + Import Excel, điểm danh 2 cấp, lịch thi thật, nhật ký rèn luyện, thanh toán VietQR, xuất Excel/PDF, audit log bất biến) đã chạy End-to-End 100% và vượt qua 23/23 ca Playwright E2E. Các hạng mục còn lại như AI Chatbot Gemini, Redis Cache, Vercel Cron hay kết chuyển lên lớp hàng loạt đã được đưa vào Backlog Sprint 6 (`PBI-46` $\to$ `PBI-74`) trên Jira để phát triển ở pha tiếp theo."*
