@@ -54,7 +54,7 @@ NGÀY CẬP NHẬT: 02/12/2026
 | **Kiểm thử E2E Trình duyệt** | **Playwright E2E: 23/23 PASS (100%)** | Chạy trực tiếp trên Google Chrome (`members/member5_Modules_QA/playwright/`) |
 | **Rà soát Khoảng trống (`gapDetection`)** | **15/32 Đã có · 17/32 Backlog** | Nắm rõ 17 mục còn thiếu để không trả lời sai trước Hội đồng |
 | **Tệp CSDL Duy Nhất** | **`database/schema.sql`** (1.708 dòng) | Gộp cả `public` (20 bảng) và `v2_enterprise` (26 bảng + 10 Views) |
-| **Kiến trúc Backend** | **Pragmatic Layered $\to$ Clean DI** | Đang có Task **`KAN-192` (`PBI-75`)** giao Member 3 chuẩn hóa Dependency Rule |
+| **Kiến trúc Backend** | **Clean Architecture 4 Tầng (DI)** | Đang thực hiện **`KAN-192` (`PBI-75`)** để hoàn thiện 100% Dependency Rule |
 
 ---
 
@@ -90,9 +90,13 @@ Là người điều phối chung (PM), phân tích nghiệp vụ (BA) và chị
      Chuẩn hóa Dependency Rule Clean Architecture (giữ nguyên cấu trúc thư mục, dọn sạch SQL trực tiếp khỏi 4 Controllers + 2 Services, chuyển sang Constructor DI + Composition Root tại `server.js`, cập nhật 4 file Unit Test sang DI).
 
 ### 2.3 Trụ cột 3: Kiến trúc Kỹ thuật & Cơ sở dữ liệu (Tech Oversight)
-1. **Kiến trúc Backend thực tế**:
-   - Đang vận hành theo **Pragmatic Layered Architecture** (`Router` $\to$ `Controller` $\to$ `Service` $\to$ `Repository` $\to$ `PostgreSQL / In-Memory Fallback`) kết hợp **Unit of Work (ACID)** và **Singleton `pg.Pool`**.
-   - Leader cần nắm: lý do thực tế nhóm chưa dùng DI Container nặng như `InversifyJS` là để giữ Serverless Vercel nhẹ và chạy nhanh, nhưng vẫn có task `KAN-192` để dọn sạch các chỗ Controller/Service gọi thẳng `querySafe` nhằm tuân thủ **Dependency Rule**.
+1. **Kiến trúc Backend (Chuẩn Clean Architecture 4 Vòng Đồng Tâm)**:
+   - Hệ thống áp dụng **Pure Clean Architecture** (Robert C. Martin) với **Dependency Rule** (phụ thuộc chỉ đi từ ngoài vào trong):
+     - **Tầng 1 — Domain Entities (`src/entities/`)**: Tinh khiết 100%, không import bất kỳ tầng nào khác.
+     - **Tầng 2 — Application Use Cases (`src/services/`)**: Chứa quy chế Thông tư 22 & nghiệp vụ, chỉ phụ thuộc vào `entities/` và nhận Repositories / `UnitOfWork` / `AuditLogger` / `EmailGateway` qua **Constructor Dependency Injection (DI)**.
+     - **Tầng 3 — Interface Adapters (`src/controllers/`, `src/repositories/`, `src/middleware/`)**: Controllers chỉ xử lý HTTP Request/Response; Repositories đóng gói truy vấn PostgreSQL (`$1, $2`) + In-Memory Fallback và map về Entities.
+     - **Tầng 4 — Frameworks & Drivers (`server.js`, `src/config/db.js`)**: `server.js` là **Composition Root** duy nhất khởi tạo và tiêm phụ thuộc từ ngoài vào trong.
+   - Task **`KAN-192` (`PBI-75`)** đang được triển khai để hoàn tất 100% Dependency Rule (dọn sạch SQL trực tiếp khỏi 4 Controllers & 2 Services, chuyển toàn bộ sang Constructor DI).
 2. **Cơ sở dữ liệu Hợp nhất Duy Nhất (`database/schema.sql`)**:
    - Không còn file `.sql` phân tán: toàn bộ đã gộp vào **[`database/schema.sql`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/database/schema.sql)**.
    - **Phần I (`public`)**: 20 bảng Production v1 đang chạy cùng Node.js Backend.
@@ -199,8 +203,12 @@ git push bitbucket main
 ### Câu 1: "Hệ thống tính điểm và xếp loại học sinh theo Thông tư 22 như thế nào?"
 > *"Dạ thưa Thầy/Cô, hệ thống tuân thủ đúng Điều 9 và Điều 10 Thông tư 22/2021/TT-BGDĐT: ĐTBmhk tính theo công thức trọng số (Miệng 1, 15p 1, 1 tiết 2, Giữa kỳ 2, Cuối kỳ 3) và xếp loại 4 mức **Tốt, Khá, Đạt, Chưa đạt**. Toàn bộ thuật toán được cô lập trong [`tt22Calculator.js`](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/members/member4_Logic_Security/tt22Calculator.js) và được kiểm thử tự động 100%."*
 
-### Câu 2: "Kiến trúc Backend của nhóm hiện tại là Clean Architecture hay Layered Architecture?"
-> *"Dạ thưa Thầy/Cô, hệ thống Backend của nhóm được xây dựng theo **Kiến trúc Phân tầng Thực dụng (Pragmatic Layered Architecture) lấy cảm hứng từ Clean Architecture**: tách biệt Router $\to$ Controller (HTTP) $\to$ Service (nghiệp vụ TT22) $\to$ Repository (truy vấn SQL tham số hóa `$1, $2` + In-Memory Fallback) $\to$ Unit of Work (ACID). Nhóm chủ động không cài DI Container cồng kềnh để phù hợp với Node.js Serverless trên Vercel, đồng thời nhóm cũng đã rà soát kỹ và mở task `KAN-192` (`PBI-75`) để loại bỏ nốt các điểm rò rỉ SQL ở Controller nhằm tuân thủ chặt chẽ Dependency Rule."*
+### Câu 2: "Kiến trúc Backend của nhóm là Clean Architecture đúng không? Nhóm áp dụng Dependency Rule như thế nào?"
+> *"Dạ thưa Thầy/Cô, hệ thống Backend của nhóm áp dụng **Clean Architecture 4 tầng** theo đúng **Dependency Rule** (hướng phụ thuộc đi từ ngoài vào trong):  
+> 1. **Domain Entities (`src/entities/`)**: Hoàn toàn độc lập, không import framework hay database.  
+> 2. **Application Use Cases (`src/services/`)**: Chỉ xử lý nghiệp vụ Thông tư 22 và quy trình nhà trường, nhận Repositories, Unit of Work và Email Gateway qua **Constructor Dependency Injection (DI)** chứ không phụ thuộc cứng vào PostgreSQL hay Express.  
+> 3. **Interface Adapters (`src/controllers/`, `src/repositories/`)**: Controller chỉ làm nhiệm vụ nhận/trả HTTP JSON; Repository đóng gói 100% câu lệnh SQL tham số hóa `$1, $2` kèm cơ chế In-Memory Fallback.  
+> 4. **Composition Root (`server.js`)**: Nơi duy nhất ở vòng ngoài cùng khởi tạo các implementation cụ thể và tiêm (inject) vào từng Service/Controller."*
 
 ### Câu 3: "Tại sao trong `database/schema.sql` lại có cả 2 schema `public` và `v2_enterprise`?"
 > *"Dạ thưa Thầy/Cô, đây là chiến lược nâng cấp tiến hóa an toàn (Evolutionary Database Design): schema `public` gồm 20 bảng đang phục vụ ổn định cho hệ thống Production hiện tại; còn schema `v2_enterprise` (26 bảng chuẩn 3NF, khóa `UUIDv7`, 10 Views và Trigger Append-only) là thiết kế nâng cấp kiến trúc do nhóm nghiên cứu cho quy mô lớn nhiều năm học. Việc tách 2 namespace trong cùng 1 tệp giúp nhóm bảo toàn hệ thống chạy thực tế ổn định mà vẫn triển khai, kiểm chứng được toàn bộ thiết kế v2 ngay trên Neon PostgreSQL 18."*
