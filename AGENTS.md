@@ -4,6 +4,8 @@
 - Đồng bộ thông tin hoàn thành vào `timeline.md` và `README.md`.
 - Đảm bảo commit và push code/tài liệu lên **cả 2 remote GitHub (`origin`: `DYBInh2k5/Phat-Trien-Du-An-Phan-Mem`) và Bitbucket (`bitbucket`: `codyisme27205/pt_da_pm`)** sau mỗi lần hoàn thành công việc hoặc mỗi tuần.
 - **Đồng bộ Quản lý Dự án 3 nền tảng**: Mọi task/PBI tạo mới hoặc cập nhật trạng thái/assignee BẮT BUỘC phải đồng bộ đầy đủ lên cả 3 công cụ: **Jira Cloud (`KAN`)**, **ClickUp (`Group 2_PTDAPM`)**, và **Trello (`gkdRNT57`)**, đồng thời cập nhật vào `docs/jira_import_product_backlog.csv`.
+- **Tệp CSDL Duy Nhất**: Toàn bộ lược đồ CSDL (v1 `public` + v2 `v2_enterprise`) được quản lý tập trung tại **1 tệp duy nhất `database/schema.sql`**; không tạo thêm file `.sql` phân tán.
+- **Cấu hình Git TLS trên Windows**: Đã cấu hình `git config --global http.sslBackend openssl` để tránh lỗi `schannel: SEC_E_UNTRUSTED_ROOT` khi push lên GitHub và Bitbucket.
 
 # Quy định Bắt buộc Chú thích Mã nguồn (Code Commenting & Documentation Rule)
 
