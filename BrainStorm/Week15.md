@@ -207,7 +207,8 @@ Trong giai đoạn nghiệm thu cuối kỳ Tuần 15, thành viên **Member 4 (
    - Bảo vệ kiểm toán cấp database bằng Trigger **Append-only `audit_logs`** (chặn tuyệt đối `UPDATE`, `DELETE`, `TRUNCATE`).
    - Xây dựng **8 Database Views nghiệp vụ** tính toán ĐTBmhk/ĐTBmcn chuẩn Thông tư 22, BOLA và dư nợ học phí.
 2. **Tài Nguyên Lưu Trữ Dự Án**:
-   - Tệp mã nguồn SQL DDL: [`database/schema.v2.sql`](../database/schema.v2.sql) và [`members/member4_Logic_Security/db/schema.v2.sql`](../members/member4_Logic_Security/db/schema.v2.sql).
+   - Tệp SQL Hợp Nhất Chạy Local Postgres (All-in-One): [`database/schema.sql`](../database/schema.sql) (gộp đầy đủ Phần I `public` 20 bảng Production + cột bổ sung `db.js` và Phần II `v2_enterprise` 26 bảng 3NF + 10 Views + UUIDv7, giữ nguyên các file cũ).
+   - Tệp mã nguồn SQL DDL v2 gốc: [`database/schema.v2.sql`](../database/schema.v2.sql) và [`members/member4_Logic_Security/db/schema.v2.sql`](../members/member4_Logic_Security/db/schema.v2.sql).
    - Tệp sơ đồ trực quan Draw.io: [`database/HTQLLH_ERD.drawio`](../database/HTQLLH_ERD.drawio) và [`members/member4_Logic_Security/docs/HTQLLH_ERD.drawio`](../members/member4_Logic_Security/docs/HTQLLH_ERD.drawio).
    - Tài liệu đặc tả ERD: [`database/ERD.md`](../database/ERD.md).
    - Tài liệu kỹ thuật Member 4: [`members/member4_Logic_Security/docs/08-du-lieu.md`](../members/member4_Logic_Security/docs/08-du-lieu.md).
