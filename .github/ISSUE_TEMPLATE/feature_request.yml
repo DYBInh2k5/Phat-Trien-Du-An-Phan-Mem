@@ -1,0 +1,25 @@
+name: ✨ Đề xuất Tính năng / PBI mới
+description: Đề xuất tính năng mới, cải tiến UI/UX hoặc nâng cấp kiến trúc
+title: "[Enhancement] "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: pbi
+    attributes:
+      label: Mã PBI / Jira (nếu đã tạo trên Jira/ClickUp/Trello)
+      placeholder: "Ví dụ: PBI-75 / KAN-192"
+  - type: textarea
+    id: summary
+    attributes:
+      label: Mục tiêu & Mô tả tính năng
+      description: Tính năng này giải quyết vấn đề gì cho Học sinh / Giáo viên / BGH?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Tiêu chí nghiệm thu (Acceptance Criteria)
+      placeholder: |
+        - [ ] API endpoint...
+        - [ ] Giao diện React...
+        - [ ] Unit Test / E2E Test...

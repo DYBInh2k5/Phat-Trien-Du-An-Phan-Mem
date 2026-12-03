@@ -1,0 +1,39 @@
+# ==============================================================================
+# DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+# ==============================================================================
+# Tệp: .github/dependabot.yml
+# Mục đích: Tự động kiểm tra và đề xuất PR cập nhật bảo mật cho các gói npm
+#           (Root, Frontend, Backend, Logic/Security) và GitHub Actions.
+# ==============================================================================
+
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: "npm"
+    directory: "/members/member2_Frontend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: "npm"
+    directory: "/members/member3_Backend_DB/school-management-nodejs"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: "npm"
+    directory: "/members/member4_Logic_Security"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3

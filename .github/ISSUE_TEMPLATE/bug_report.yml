@@ -1,0 +1,43 @@
+name: 🐛 Báo cáo Lỗi (Bug Report)
+description: Ghi nhận lỗi giao diện, API, CSDL hoặc kiểm thử trong hệ thống HTQLLH
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cảm ơn bạn đã báo lỗi! Vui lòng điền đầy đủ thông tin bên dưới để nhóm dễ tái hiện và xử lý.
+  - type: dropdown
+    id: module
+    attributes:
+      label: Phân hệ bị ảnh hưởng
+      options:
+        - Frontend (React / Tailwind)
+        - Backend (Node.js / Express)
+        - Database (PostgreSQL / Schema)
+        - QA / Testing (Vitest / Cypress / Node Test)
+        - DevOps / CI-CD
+    validations:
+      required: true
+  - type: input
+    id: pbi
+    attributes:
+      label: Mã PBI / Jira liên quan (nếu có)
+      placeholder: "Ví dụ: PBI-68 / KAN-185"
+  - type: textarea
+    id: description
+    attributes:
+      label: Mô tả lỗi
+      description: Mô tả rõ lỗi đang gặp phải và kết quả mong đợi.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Các bước tái hiện
+      placeholder: |
+        1. Đăng nhập với vai trò...
+        2. Mở trang...
+        3. Bấm nút...
+    validations:
+      required: true
