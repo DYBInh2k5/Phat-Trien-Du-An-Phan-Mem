@@ -827,16 +827,16 @@ export default function BGHTuitionPage() {
               <table className="w-full border-collapse text-[13px]" style={{ fontVariantNumeric:'tabular-nums' }}>
                 <thead>
                   <tr className="bg-[#f8fafc] border-b border-[#cbd5e1]">
-                    {['Mã HS','Lớp','Khoản thu','Hạn nộp','Phải nộp','Đã nộp','Trạng thái','Thao tác'].map(h => (
+                    {['Mã HS','Họ tên','Lớp','Khoản thu','Hạn nộp','Phải nộp','Đã nộp','Trạng thái','Thao tác'].map(h => (
                       <th key={h} className="px-4 py-2.5 text-left text-[11px] text-[#475569] font-semibold uppercase tracking-wide whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {loading ? (
-                    [...Array(5)].map((_,i) => <SkeletonRow key={i} cols={8}/>)
+                    [...Array(5)].map((_,i) => <SkeletonRow key={i} cols={9}/>)
                   ) : filtered.length === 0 ? (
-                    <tr><td colSpan={8} className="px-4 py-10 text-center text-[#94a3b8]">
+                    <tr><td colSpan={9} className="px-4 py-10 text-center text-[#94a3b8]">
                       <span className="material-symbols-outlined text-[32px] block mb-2">receipt_long</span>
                       {records.length === 0 ? 'Chưa có dữ liệu học phí' : 'Không tìm thấy khoản thu nào khớp bộ lọc'}
                     </td></tr>
@@ -847,6 +847,7 @@ export default function BGHTuitionPage() {
                     return (
                       <tr key={r.id??idx} className="border-b border-[#f1f5f9] hover:bg-[#f8fafc] transition-colors group">
                         <td className="px-4 py-2 font-mono text-[#2563eb] font-semibold whitespace-nowrap">{r.student_code||r.studentCode||'—'}</td>
+                        <td className="px-4 py-2 whitespace-nowrap text-[#0f172a]">{r.student_name||r.studentName||'—'}</td>
                         <td className="px-4 py-2 whitespace-nowrap">{r.class_name||r.className||'—'}</td>
                         <td className="px-4 py-2 max-w-[180px] truncate" title={r.item_name||r.itemName||''}>{r.item_name||r.itemName||'—'}</td>
                         <td className="px-4 py-2 text-[#64748b] whitespace-nowrap text-[11px]">{fmtDate(r.due_date||r.dueDate)}</td>
