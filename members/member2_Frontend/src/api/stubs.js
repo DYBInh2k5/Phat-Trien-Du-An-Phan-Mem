@@ -988,3 +988,47 @@ export const recalculateStudentGPA = async (studentId) => {
   }
   return data;
 };
+
+// ── G13: Đối soát thanh toán VietQR dành cho BGH (PBI-68 / KAN-185) ─────────
+
+/**
+ * Lấy danh sách giao dịch chờ đối soát (BGH duyệt/từ chối thủ công).
+ * GET /api/tuition/payments/pending
+ * @returns {Promise<Array<{ id, orderCode, tuitionId, studentCode, amount, note, createdAt, status }>>}
+ */
+export const fetchPendingPayments = async () => {
+  const data = await apiClient('/tuition/payments/pending');
+  if (!data?.success) throw new Error(data?.message || 'Không thể tải danh sách chờ duyệt');
+  return data.data ?? [];
+};
+
+/**
+ * BGH duyệt một giao dịch thanh toán.
+ * POST /api/tuition/payments/:id/approve
+ * @param {string|number} paymentId - ID giao dịch
+ * @returns {Promise<Object>} giao dịch sau khi duyệt
+ */
+export const approveTuitionPayment = async (paymentId) => {
+  const data = await apiClient(`/tuition/payments/${encodeURIComponent(paymentId)}/approve`, {
+    method: 'POST',
+    body: {},
+  });
+  if (!data?.success) throw new Error(data?.message || 'Duyệt giao dịch thất bại');
+  return data.data ?? data;
+};
+
+/**
+ * BGH từ chối một giao dịch thanh toán.
+ * POST /api/tuition/payments/:id/reject
+ * @param {string|number} paymentId - ID giao dịch
+ * @param {string} [reason] - Lý do từ chối
+ * @returns {Promise<Object>} giao dịch sau khi từ chối
+ */
+export const rejectTuitionPayment = async (paymentId, reason = '') => {
+  const data = await apiClient(`/tuition/payments/${encodeURIComponent(paymentId)}/reject`, {
+    method: 'POST',
+    body: { reason },
+  });
+  if (!data?.success) throw new Error(data?.message || 'Từ chối giao dịch thất bại');
+  return data.data ?? data;
+};
