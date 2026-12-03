@@ -31,10 +31,9 @@ import {
   createConductRecord,
   deleteConductRecord,
 } from '../../api/stubs.js';
-// Đường dẫn cho Quick Actions được lấy từ hằng số ROUTES thật của dự án
-// (khai báo tại src/constants/routes.js và được đăng ký trong src/routes/AppRouter.jsx),
-// tuyệt đối không hard-code chuỗi path để tránh lệch router.
 import { ROUTES } from '../../constants/routes.js';
+import KpiCardSparkline, { makeSparkData } from '../../components/shared/KpiCardSparkline.jsx';
+import { useSemester } from '../../context/SemesterContext.jsx';
 
 // ─── Hằng số nghiệp vụ ────────────────────────────────────────────────────────
 
@@ -445,6 +444,7 @@ function fmtPoints(delta) {
 
 export default function GVCNDashboardPage() {
   const navigate = useNavigate();
+  const { label: semesterLabel } = useSemester();
 
   // ── State ─────────────────────────────────────────────────────────────────
   const [data,    setData]    = useState(null);
@@ -746,8 +746,8 @@ export default function GVCNDashboardPage() {
           </h1>
           <p className="text-body-sm text-[#64748b] mt-0.5">
             {classInfo
-              ? `Giáo viên chủ nhiệm: ${classInfo.gvcnName} · Niên khóa 2024–2025`
-              : 'Niên khóa 2024–2025'}
+              ? `Giáo viên chủ nhiệm: ${classInfo.gvcnName} · ${semesterLabel || 'Niên khóa 2024–2025'}`
+              : semesterLabel || 'Niên khóa 2024–2025'}
           </p>
         </div>
 
@@ -808,48 +808,50 @@ export default function GVCNDashboardPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* Sĩ số */}
-              <div className="bg-white p-5 rounded-xl border border-[#e2e8f0] shadow-xs space-y-1">
-                <span className="text-label-sm font-semibold text-[#64748b]">Sĩ số Lớp Chủ Nhiệm</span>
-                <p className="text-headline-lg font-bold text-[#0f172a]">{totalStudents} Học sinh</p>
-                <p className="text-label-sm text-[#16a34a]">
-                  Nam: {students.filter(s => s.gender === 'Nam').length} ·
-                  Nữ: {students.filter(s => s.gender === 'Nữ').length}
-                </p>
-              </div>
-
-              {/* Chuyên cần hôm nay */}
-              <div className="bg-white p-5 rounded-xl border border-[#e2e8f0] shadow-xs space-y-1">
-                <span className="text-label-sm font-semibold text-[#64748b]">Tỷ lệ Chuyên cần Hôm nay</span>
-                <p className={`text-headline-lg font-bold ${attPct != null && attPct < 80 ? 'text-[#c2410c]' : 'text-[#16a34a]'}`}>
-                  {attPct != null ? `${attPct}%` : '—'}
-                </p>
-                <p className="text-label-sm text-[#475569]">
-                  {attendance && attendance.total > 0
-                    ? `Có mặt ${attendance.present}/${attendance.total} học sinh`
-                    : 'Chưa điểm danh hôm nay'}
-                </p>
-              </div>
-
-              {/* Đơn nghỉ chờ duyệt */}
-              <div className="bg-white p-5 rounded-xl border border-[#e2e8f0] shadow-xs space-y-1">
-                <span className="text-label-sm font-semibold text-[#64748b]">Đơn Xin Nghỉ Học Chờ Duyệt</span>
-                <p className={`text-headline-lg font-bold ${pendingCount > 0 ? 'text-[#c2410c]' : 'text-[#16a34a]'}`}>
-                  {pendingCount} Đơn
-                </p>
-                <p className={`text-label-sm ${pendingCount > 0 ? 'text-[#c2410c]' : 'text-[#16a34a]'}`}>
-                  {pendingCount > 0 ? 'Cần xử lý trong ngày' : 'Không có đơn chờ'}
-                </p>
-              </div>
-
-              {/* Hạnh kiểm */}
-              <div className="bg-white p-5 rounded-xl border border-[#e2e8f0] shadow-xs space-y-1">
-                <span className="text-label-sm font-semibold text-[#64748b]">Đánh Giá Hạnh Kiểm Lớp</span>
-                <p className="text-headline-lg font-bold text-[#2563eb]">{conductPct}% Giỏi</p>
-                <p className="text-label-sm text-[#2563eb]">
-                  {conductSummary.map((c) => `${c.count} ${c.rank}`).join(' · ') || '—'}
-                </p>
-              </div>
+              <KpiCardSparkline
+                label="Sĩ số Lớp Chủ Nhiệm"
+                value={`${totalStudents} HS`}
+                icon="groups"
+                iconBg="bg-[#eff4ff]"
+                iconColor="text-[#2563eb]"
+                delta={`Nam ${students.filter(s=>s.gender==='Nam').length} · Nữ ${students.filter(s=>s.gender==='Nữ').length}`}
+                deltaPositive={true}
+                sparkData={makeSparkData(totalStudents, 1)}
+                sparkColor="#2563eb"
+              />
+              <KpiCardSparkline
+                label="Chuyên cần Hôm nay"
+                value={attPct != null ? `${attPct}%` : '—'}
+                icon="how_to_reg"
+                iconBg={attPct != null && attPct < 80 ? 'bg-[#fff7ed]' : 'bg-[#f0fdf4]'}
+                iconColor={attPct != null && attPct < 80 ? 'text-[#c2410c]' : 'text-[#15803d]'}
+                delta={attendance && attendance.total > 0 ? `${attendance.present}/${attendance.total} HS` : undefined}
+                deltaPositive={attPct == null || attPct >= 80}
+                sparkData={makeSparkData(attPct ?? 90, 2)}
+                sparkColor={attPct != null && attPct < 80 ? '#f97316' : '#16a34a'}
+              />
+              <KpiCardSparkline
+                label="Đơn Nghỉ Chờ Duyệt"
+                value={`${pendingCount} Đơn`}
+                icon="assignment_turned_in"
+                iconBg={pendingCount > 0 ? 'bg-[#fef2f2]' : 'bg-[#f0fdf4]'}
+                iconColor={pendingCount > 0 ? 'text-[#b91c1c]' : 'text-[#15803d]'}
+                delta={pendingCount > 0 ? 'Cần xử lý' : 'Không có đơn'}
+                deltaPositive={pendingCount === 0}
+                sparkData={makeSparkData(pendingCount, 1)}
+                sparkColor={pendingCount > 0 ? '#dc2626' : '#16a34a'}
+              />
+              <KpiCardSparkline
+                label="Hạnh Kiểm Giỏi"
+                value={`${conductPct}%`}
+                icon="workspace_premium"
+                iconBg="bg-[#eff4ff]"
+                iconColor="text-[#2563eb]"
+                delta="+2.1%"
+                deltaPositive={true}
+                sparkData={makeSparkData(conductPct, 3)}
+                sparkColor="#2563eb"
+              />
             </div>
           )}
 
