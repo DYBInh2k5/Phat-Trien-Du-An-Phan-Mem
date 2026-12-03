@@ -1,0 +1,13 @@
+# ==============================================================================
+# DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+# ==============================================================================
+# Tệp: .github/CODEOWNERS
+# Mục đích: Tự động gán người review khi mở Pull Request vào nhánh main.
+# ==============================================================================
+
+* @DYBInh2k5
+/.github/ @DYBInh2k5
+/database/ @DYBInh2k5
+/members/member1_UXUI_Frontend/ @DYBInh2k5
+/members/member3_Backend_DB/ @DYBInh2k5
+/members/member5_Modules_QA/ @DYBInh2k5
