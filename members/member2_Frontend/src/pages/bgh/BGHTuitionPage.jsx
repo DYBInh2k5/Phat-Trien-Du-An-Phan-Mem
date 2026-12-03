@@ -579,13 +579,21 @@ export default function BGHTuitionPage() {
     setPayingRecordId(record.id);
     try {
       const session = await checkoutTuition(record.id, record.student_code || record.studentCode || 'HS001');
-      setCheckoutData(session); setIsPaymentModalOpen(true);
+      // Lưu cả id bản ghi gốc vào checkoutData để handlePaymentSuccess tìm đúng
+      setCheckoutData({ ...session, _originalRecordId: record.id });
+      setIsPaymentModalOpen(true);
     } catch (err) { alert(err.message || 'Không thể tạo mã VietQR.'); }
     finally { setPayingRecordId(null); }
   };
   const handlePaymentSuccess = () => {
+    // Match theo _originalRecordId (chắc chắn đúng) hoặc fallback tuitionId/id
+    const targetId = checkoutData?._originalRecordId
+      ?? checkoutData?.tuitionId
+      ?? checkoutData?.id;
     setRecords(prev => prev.map(r =>
-      r.id === checkoutData?.tuitionId ? { ...r, status: 'paid', amount_paid: r.amount_due } : r
+      r.id === targetId
+        ? { ...r, status: 'paid', amount_paid: r.amount_due || r.amountDue, amountPaid: r.amount_due || r.amountDue }
+        : r
     ));
     showToast('Thanh toán VietQR thành công!');
   };
@@ -654,7 +662,14 @@ export default function BGHTuitionPage() {
   const kpi = useMemo(() => {
     const total = records.reduce((s,r) => s + parseFloat(r.amount_due||r.amountDue||0), 0);
     const paid  = records.reduce((s,r) => s + parseFloat(r.amount_paid||r.amountPaid||0), 0);
-    return { total, paid, debt: total-paid, rate: total>0 ? Math.round((paid/total)*100) : 0 };
+    // Đếm số học sinh đã thanh toán: dùng cùng logic isPaid với bảng
+    const paidCount   = records.filter(r => {
+      const due  = parseFloat(r.amount_due||r.amountDue||0);
+      const p    = parseFloat(r.amount_paid||r.amountPaid||0);
+      return r.status === 'paid' || (due > 0 && p >= due);
+    }).length;
+    const unpaidCount = records.length - paidCount;
+    return { total, paid, debt: total-paid, rate: total>0 ? Math.round((paid/total)*100) : 0, paidCount, unpaidCount };
   }, [records]);
 
   const filtered = useMemo(() => records.filter(r => {
@@ -747,8 +762,8 @@ export default function BGHTuitionPage() {
           ) : (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <KpiCard icon="account_balance_wallet" label="Tổng học phí" value={fmtCurrency(kpi.total)} sub={`${records.length} khoản`} color="#0f172a"/>
-              <KpiCard icon="paid"      label="Đã thu"    value={fmtCurrency(kpi.paid)}  sub={`${records.filter(r=>r.status==='paid').length} HS đã nộp`} color="#15803d"/>
-              <KpiCard icon="money_off" label="Còn nợ"    value={fmtCurrency(kpi.debt)}  sub={`${records.filter(r=>r.status!=='paid').length} HS chưa nộp`} color={kpi.debt>0?'#b91c1c':'#15803d'}/>
+              <KpiCard icon="paid"      label="Đã thu"    value={fmtCurrency(kpi.paid)}  sub={`${kpi.paidCount} HS đã nộp`} color="#15803d"/>
+              <KpiCard icon="money_off" label="Còn nợ"    value={fmtCurrency(kpi.debt)}  sub={`${kpi.unpaidCount} HS chưa nộp`} color={kpi.debt>0?'#b91c1c':'#15803d'}/>
               <KpiCard icon="percent"   label="Tỷ lệ thu" value={`${kpi.rate}%`}          sub={kpi.rate>=90?'Đạt chỉ tiêu':'Chưa đạt 90%'} color={kpi.rate>=90?'#15803d':'#c2410c'}/>
             </div>
           )}
