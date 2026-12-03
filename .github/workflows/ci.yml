@@ -77,6 +77,10 @@ jobs:
       - name: Install Root Dependencies
         run: npm ci
 
+      # Cài phụ thuộc Backend để AuditLogger (db.js -> pg, dotenv) chạy được khi QA Suite import
+      - name: Install Backend Dependencies (for AuditLogger import)
+        run: npm ci --prefix members/member3_Backend_DB/school-management-nodejs
+
       - name: Run QA Unit Testing Suite
         run: node -e "import('./members/member5_Modules_QA/tests/unitTestingSuite.test.js').then(m => { const r = m.runSystemUnitTests(); if (r.failed > 0) process.exit(1); });"
 
@@ -121,10 +125,10 @@ jobs:
           retention-days: 1
 
   # ---------------------------------------------------------------------------
-  # JOB 4: Cypress E2E — kiểm thử giao diện thật trên trình duyệt headless
+  # JOB 4: Playwright E2E — kiểm thử giao diện thật trên trình duyệt headless
   # ---------------------------------------------------------------------------
-  e2e-cypress:
-    name: Cypress E2E Tests
+  e2e-playwright:
+    name: Playwright E2E Tests
     runs-on: ubuntu-latest
     needs: frontend-build
     steps:
@@ -138,7 +142,7 @@ jobs:
           cache: 'npm'
           cache-dependency-path: package-lock.json
 
-      - name: Install Root Dependencies (Cypress)
+      - name: Install Root Dependencies (Playwright)
         run: npm ci
 
       - name: Download Frontend Build Artifact
@@ -150,25 +154,18 @@ jobs:
       - name: Install Frontend Dependencies (for vite preview)
         run: npm ci --prefix members/member2_Frontend
 
-      # Chạy Cypress trên Vite preview (bản build tĩnh) để ổn định hơn dev server
-      - name: Run Cypress E2E Suite
-        uses: cypress-io/github-action@v6
-        with:
-          install: false
-          start: npm run preview --prefix members/member2_Frontend
-          wait-on: 'http://localhost:5173'
-          wait-on-timeout: 120
-          browser: chrome
-          headed: false
-        env:
-          CYPRESS_baseUrl: http://localhost:5173
+      - name: Install Playwright Chromium Browser
+        run: npx playwright install --with-deps chromium
 
-      - name: Upload Cypress Failure Screenshots
+      - name: Run Playwright E2E Suite
+        run: npm run test:playwright
+
+      - name: Upload Playwright Report on Failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: cypress-screenshots
-          path: cypress/screenshots
+          name: playwright-report
+          path: members/member5_Modules_QA/playwright-report
           retention-days: 7
 
   # ---------------------------------------------------------------------------
@@ -193,16 +190,16 @@ jobs:
   ci-summary:
     name: CI Summary Gate
     runs-on: ubuntu-latest
-    needs: [backend-tests, qa-automation-suite, frontend-build, e2e-cypress, docker-build]
+    needs: [backend-tests, qa-automation-suite, frontend-build, e2e-playwright, docker-build]
     if: always()
     steps:
       - name: Evaluate Pipeline Result
         run: |
-          echo "Backend tests : ${{ needs.backend-tests.result }}"
-          echo "QA suite      : ${{ needs.qa-automation-suite.result }}"
-          echo "Frontend build: ${{ needs.frontend-build.result }}"
-          echo "Cypress E2E   : ${{ needs.e2e-cypress.result }}"
-          echo "Docker build  : ${{ needs.docker-build.result }}"
+          echo "Backend tests  : ${{ needs.backend-tests.result }}"
+          echo "QA suite       : ${{ needs.qa-automation-suite.result }}"
+          echo "Frontend build : ${{ needs.frontend-build.result }}"
+          echo "Playwright E2E : ${{ needs.e2e-playwright.result }}"
+          echo "Docker build   : ${{ needs.docker-build.result }}"
           if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "true" ]; then
             echo "❌ Đường ống CI thất bại — chặn hợp nhất vào nhánh main."
             exit 1
