@@ -944,3 +944,47 @@ export const deleteConductRecord = async (id) => {
   if (!data?.success) throw new Error(data?.message || 'Xoá bản ghi rèn luyện thất bại');
   return true;
 };
+
+// ── G16: Gửi phiếu điểm qua Gmail SMTP (PBI-52 / KAN-169) ──────────────────
+
+/**
+ * Gửi phiếu điểm học sinh qua email Gmail SMTP.
+ * Chỉ BGH và GVCN có quyền gọi (server kiểm tra authorizeRoles).
+ *
+ * @param {{ className, semester, schoolYear, emails? }} payload
+ *   - className:  tên lớp (vd: '10A1')
+ *   - semester:   học kỳ (vd: 'HK1')
+ *   - schoolYear: năm học (vd: '2024-2025')
+ *   - emails:     mảng email nhận (nếu không truyền, server tự lấy từ CSDL phụ huynh)
+ * @returns {{ success, sentCount, failed? }}
+ * @throws {Error} khi server phản hồi lỗi
+ */
+export const sendGradebookReportEmail = async ({ className, semester, schoolYear, emails }) => {
+  const data = await apiClient('/gradebook/send-report-email', {
+    method: 'POST',
+    body: { className, semester, schoolYear, emails: emails ?? [] },
+  });
+  if (!data?.success) throw new Error(data?.message || 'Gửi phiếu điểm thất bại');
+  return data;
+};
+
+// ── G17: Tính lại GPA học sinh (PBI-48 / KAN-165) ───────────────────────────
+
+/**
+ * Kích hoạt tính lại điểm trung bình (GPA) và danh hiệu học lực cho một học sinh.
+ * Backend dùng toàn bộ bảng điểm hiện tại theo Thông tư 22 để tính.
+ *
+ * @param {string|number} studentId - Mã học sinh (student_code hoặc id số nguyên)
+ * @returns {{ success, data: { gpa, academicRank } }}
+ * @throws {Error} khi server phản hồi lỗi
+ */
+export const recalculateStudentGPA = async (studentId) => {
+  const data = await apiClient(`/students/${encodeURIComponent(studentId)}/calculate-gpa`, {
+    method: 'POST',
+    body: {},
+  });
+  if (!data?.success && data?.gpa === undefined) {
+    throw new Error(data?.message || 'Tính lại GPA thất bại');
+  }
+  return data;
+};
