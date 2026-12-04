@@ -231,16 +231,32 @@ export class GradeBookRepository {
       : queryStrict;
 
     if (gb.id) {
-      // UPDATE theo id — câu lệnh tham số hóa ($1..$9) chống SQL Injection
-      const res = await executeQuery(
-        `UPDATE grade_books SET score_oral = $1, score_15m = $2, score_1hour = $3,
+      // PBI-36: UPDATE theo id kèm Optimistic Locking nếu client truyền version
+      const hasExpectedVersion = gb.version !== undefined && gb.version !== null;
+      const params = [
+        gb.scoreOral, gb.score15m, gb.score1Hour, gb.scoreMidTerm, gb.scoreFinalTerm,
+        gb.averageScore, gb.gradeLetter, gb.status || 'APPROVED', gb.id,
+      ];
+      let sql = `UPDATE grade_books SET score_oral = $1, score_15m = $2, score_1hour = $3,
             score_mid_term = $4, score_final_term = $5, average_score = $6,
-            grade_letter = $7, status = $8
-         WHERE id = $9 RETURNING *`,
-        [gb.scoreOral, gb.score15m, gb.score1Hour, gb.scoreMidTerm, gb.scoreFinalTerm,
-         gb.averageScore, gb.gradeLetter, gb.status || 'APPROVED', gb.id]
-      );
-      if (res && res.rows && res.rows.length > 0) return res.rows[0];
+            grade_letter = $7, status = $8, version = version + 1
+         WHERE id = $9 AND deleted_at IS NULL`;
+      if (hasExpectedVersion) {
+        params.push(parseInt(gb.version, 10));
+        sql += ` AND version = $${params.length}`;
+      }
+      sql += ' RETURNING *';
+
+      const res = await executeQuery(sql, params);
+      if (res && res.rows) {
+        if (res.rows.length > 0) return res.rows[0];
+        if (hasExpectedVersion) {
+          const conflictErr = new Error('Bảng điểm đã được giáo viên khác cập nhật trước đó (xung đột phiên bản). Vui lòng tải lại.');
+          conflictErr.code = 'OPTIMISTIC_LOCK_CONFLICT';
+          conflictErr.statusCode = 409;
+          throw conflictErr;
+        }
+      }
       return gb;
     }
 

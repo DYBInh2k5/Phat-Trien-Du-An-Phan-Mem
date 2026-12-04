@@ -76,8 +76,15 @@ CREATE TABLE IF NOT EXISTS students (
   academic_rank VARCHAR(30),
   conduct_rank VARCHAR(30) DEFAULT 'Tốt',
   avatar VARCHAR(255),
-  status VARCHAR(20) DEFAULT 'ACTIVE'
+  status VARCHAR(20) DEFAULT 'ACTIVE',
+  -- PBI-36: Cột Xóa mềm (Soft Delete) & Khóa lạc quan (Optimistic Locking)
+  deleted_at TIMESTAMPTZ DEFAULT NULL,
+  version INT NOT NULL DEFAULT 1
 );
+
+-- Bổ sung cột PBI-36 an toàn nếu bảng students đã tồn tại từ trước
+ALTER TABLE students ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ DEFAULT NULL;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
 
 -- 6. Bảng Sổ Điểm Điện Tử TT22 (grade_books)
 CREATE TABLE IF NOT EXISTS grade_books (
@@ -100,8 +107,15 @@ CREATE TABLE IF NOT EXISTS grade_books (
   grade_letter VARCHAR(20) DEFAULT 'Chưa xếp loại',
   teacher_name VARCHAR(100),
   status VARCHAR(20) DEFAULT 'APPROVED',
+  -- PBI-36: Cột Xóa mềm (Soft Delete) & Khóa lạc quan (Optimistic Locking)
+  deleted_at TIMESTAMPTZ DEFAULT NULL,
+  version INT NOT NULL DEFAULT 1,
   CONSTRAINT uq_grade_books_unique UNIQUE (student_code, subject_name, class_name, semester, school_year)
 );
+
+-- Bổ sung cột PBI-36 an toàn nếu bảng grade_books đã tồn tại từ trước
+ALTER TABLE grade_books ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ DEFAULT NULL;
+ALTER TABLE grade_books ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
 
 -- 7. Bảng Điểm Danh Chuyên Cần (attendances)
 -- Nâng cấp UAT-06: hỗ trợ điểm danh 2 cấp (GVCN đầu giờ period=0 & GVBM theo tiết period=1..10)
