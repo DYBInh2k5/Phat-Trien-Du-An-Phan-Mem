@@ -19,6 +19,7 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import rateLimit from 'express-rate-limit';
 import { initDatabaseSchema } from './src/config/db.js';
 import { seedDemoData } from './src/seeders/dataInitializer.js';
 
@@ -395,13 +396,25 @@ app.get('/api/tuition/receipt/:paymentId',         authenticateToken, authorizeR
 app.post('/api/tuition/webhook',                   (req, res) => tuitionController.handleWebhook(req, res));
 app.get('/api/tuition/sandbox-scan',               (req, res) => tuitionController.handleSandboxScan(req, res));
 
+// Rate limiter for sensitive write operations
+const sensitiveWriteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // limit each IP to 100 requests per window
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // 8. Classes & Subjects Routes
 app.get('/api/classes',                         (req, res) => classController.getClasses(req, res));
 app.post('/api/classes',                        authenticateToken, requireBGH, (req, res) => classController.createClass(req, res));
+app.put('/api/classes/:id',                     authenticateToken, requireBGH, (req, res) => classController.updateClass(req, res));
+app.delete('/api/classes/:id',                  sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => classController.deleteClass(req, res));
 app.put('/api/classes/:className/homeroom',     authenticateToken, requireBGH, (req, res) => classController.assignHomeroom(req, res));
 app.delete('/api/classes/:className/homeroom',  authenticateToken, requireBGH, (req, res) => classController.removeHomeroom(req, res));
 app.get('/api/subjects',                        (req, res) => subjectController.getSubjects(req, res));
 app.post('/api/subjects',                       authenticateToken, requireBGH, (req, res) => subjectController.createSubject(req, res));
+app.put('/api/subjects/:id',                    authenticateToken, requireBGH, (req, res) => subjectController.updateSubject(req, res));
+app.delete('/api/subjects/:id',                 authenticateToken, requireBGH, (req, res) => subjectController.deleteSubject(req, res));
 
 // 9. Dashboard Routes
 app.get('/api/dashboard/bgh',                       authenticateToken, (req, res) => dashboardController.getBGHDashboard(req, res));

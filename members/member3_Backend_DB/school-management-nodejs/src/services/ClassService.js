@@ -44,7 +44,51 @@ export class ClassService {
    * @returns {Promise<Object>}
    */
   async createClass(data) {
-    return this.classRepo.create(data);
+    if (!data?.className) {
+      const err = new Error('Thiếu tên lớp học (className).');
+      err.status = 400;
+      throw err;
+    }
+    return this.classRepo.create({
+      className: String(data.className).trim(),
+      gradeLevel: Number(data.gradeLevel) || 10,
+      gvcnName: data.gvcnName || null,
+    });
+  }
+
+  /**
+   * Cập nhật thông tin lớp học theo ID hoặc tên lớp (PBI-44)
+   * @async
+   * @param {number|string} id - ID hoặc tên lớp
+   * @param {{ className?: string, gradeLevel?: number, gvcnName?: string|null }} data
+   * @returns {Promise<Object>}
+   * @throws {Error} 404 nếu không tìm thấy lớp
+   */
+  async updateClass(id, data) {
+    const updated = await this.classRepo.update(id, data ?? {});
+    if (!updated) {
+      const err = new Error(`Không tìm thấy lớp học: ${id}`);
+      err.status = 404;
+      throw err;
+    }
+    return updated;
+  }
+
+  /**
+   * Xóa lớp học theo ID hoặc tên lớp (PBI-44)
+   * @async
+   * @param {number|string} id - ID hoặc tên lớp
+   * @returns {Promise<Object>}
+   * @throws {Error} 404 nếu không tìm thấy lớp
+   */
+  async deleteClass(id) {
+    const deleted = await this.classRepo.deleteById(id);
+    if (!deleted) {
+      const err = new Error(`Không tìm thấy lớp học: ${id}`);
+      err.status = 404;
+      throw err;
+    }
+    return deleted;
   }
 
   /**

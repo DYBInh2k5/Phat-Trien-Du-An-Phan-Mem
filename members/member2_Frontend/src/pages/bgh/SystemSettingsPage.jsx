@@ -13,6 +13,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Modal from '../../components/shared/Modal.jsx';
 import DataTable from '../../components/shared/DataTable.jsx';
 import StatusBadge from '../../components/shared/StatusBadge.jsx';
+import ClassesSubjectsTab from '../../components/ClassesSubjectsTab.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import {
   fetchUsers,
@@ -631,8 +632,9 @@ export default function SystemSettingsPage() {
       {/* ── Tab navigation ── */}
       <div className="flex border-b border-[#e2e8f0] gap-0">
         {[
-          { id: 'users',       label: 'Quản lý người dùng',  icon: 'manage_accounts'      },
-          { id: 'permissions', label: 'Phân quyền chi tiết', icon: 'admin_panel_settings' },
+          { id: 'users',            label: 'Quản lý người dùng',   icon: 'manage_accounts'      },
+          { id: 'permissions',      label: 'Phân quyền chi tiết',  icon: 'admin_panel_settings' },
+          { id: 'classes_subjects', label: 'Lớp học & Môn học',    icon: 'school'               },
         ].map((tab) => (
           <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)}
             className={`inline-flex items-center gap-2 px-5 py-3 text-body-sm font-medium border-b-2 transition-colors ${
@@ -662,6 +664,9 @@ export default function SystemSettingsPage() {
           currentPermissions={permissions}
           onPermissionsSaved={handlePermissionsSaved}
         />
+      )}
+      {activeTab === 'classes_subjects' && (
+        <ClassesSubjectsTab />
       )}
 
       {/* ── Add/Edit User Modal ── */}
