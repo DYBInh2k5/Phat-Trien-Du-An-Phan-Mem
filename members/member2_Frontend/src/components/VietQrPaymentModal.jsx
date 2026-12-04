@@ -27,6 +27,7 @@ export default function VietQrPaymentModal({ isOpen, onClose, checkoutData, onSu
     orderCode,
     amount,
     expiresAt,
+    sepayQrUrl,
     qrImageUrl,
     qrDataUrl,
     sandboxScanUrl,
@@ -34,8 +35,8 @@ export default function VietQrPaymentModal({ isOpen, onClose, checkoutData, onSu
     bankInfo = {}
   } = checkoutData;
 
-  // Chế độ hiển thị QR: 'sandbox' (quét bằng Camera điện thoại tự gạch nợ, 0đ) hoặc 'vietqr' (App Ngân hàng thật / SePay)
-  const [qrMode, setQrMode] = useState(sandboxQrImageUrl ? 'sandbox' : 'vietqr');
+  // Mặc định hiển thị mã SePay QR (qr.sepay.vn); chỉ chuyển sang QR Demo Sandbox khi người dùng chủ động chọn
+  const [qrMode, setQrMode] = useState('sepay');
   const [timeLeft, setTimeLeft] = useState(15 * 60);
   const [isClaimed, setIsClaimed] = useState(checkoutData.status === 'PENDING');
   const [isPaid, setIsPaid] = useState(checkoutData.status === 'PAID');
@@ -153,7 +154,7 @@ export default function VietQrPaymentModal({ isOpen, onClose, checkoutData, onSu
         {/* Header Modal */}
         <div className="bg-gradient-to-r from-blue-700 to-indigo-800 text-white p-5 pr-14 flex items-center justify-between">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-blue-200">Chuẩn VietQR NAPAS</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-blue-200">Cổng Thanh Toán SePay QR</span>
             <h3 className="text-lg font-bold">Thanh Toán Học Phí Trực Tuyến</h3>
           </div>
         </div>
@@ -198,9 +199,21 @@ export default function VietQrPaymentModal({ isOpen, onClose, checkoutData, onSu
                 </span>
               </div>
 
-              {/* Bộ chuyển đổi chế độ QR: QR Demo Sandbox (Camera) ↔ VietQR Ngân Hàng (SePay) */}
+              {/* Bộ chuyển đổi chế độ QR: Mặc định SePay QR ↔ QR Demo Sandbox (tùy chọn test) */}
               {sandboxQrImageUrl && (
                 <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setQrMode('sepay')}
+                    className={`py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      qrMode === 'sepay'
+                        ? 'bg-white text-blue-700 shadow-xs border border-blue-100'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-base">account_balance</span>
+                    SePay QR (Ngân hàng)
+                  </button>
                   <button
                     type="button"
                     onClick={() => setQrMode('sandbox')}
@@ -211,19 +224,7 @@ export default function VietQrPaymentModal({ isOpen, onClose, checkoutData, onSu
                     }`}
                   >
                     <span className="material-symbols-outlined text-base">photo_camera</span>
-                    QR Demo (Quét Camera)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setQrMode('vietqr')}
-                    className={`py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                      qrMode === 'vietqr'
-                        ? 'bg-white text-blue-700 shadow-xs border border-blue-100'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-base">account_balance</span>
-                    VietQR Ngân Hàng
+                    QR Demo (Sandbox 0đ)
                   </button>
                 </div>
               )}
@@ -232,8 +233,8 @@ export default function VietQrPaymentModal({ isOpen, onClose, checkoutData, onSu
               <div className="flex flex-col items-center bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
                 <div className="relative bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
                   <img
-                    src={qrMode === 'sandbox' && sandboxQrImageUrl ? sandboxQrImageUrl : (qrDataUrl || qrImageUrl)}
-                    alt={qrMode === 'sandbox' ? 'QR Demo Sandbox' : 'VietQR Học Phí'}
+                    src={qrMode === 'sandbox' && sandboxQrImageUrl ? sandboxQrImageUrl : (sepayQrUrl || qrDataUrl || qrImageUrl)}
+                    alt={qrMode === 'sandbox' ? 'QR Demo Sandbox' : 'SePay QR Học Phí'}
                     className="w-56 h-56 object-contain"
                   />
                   {timeLeft <= 0 && (
@@ -265,14 +266,14 @@ export default function VietQrPaymentModal({ isOpen, onClose, checkoutData, onSu
                     </>
                   ) : (
                     <>
-                      <p className="text-xs text-slate-500">Mở app Smart Banking hoặc MoMo / VNPay để quét mã</p>
+                      <p className="text-xs text-slate-500">Mở app Ngân hàng quét mã SePay QR — Tự động đối soát qua Webhook SePay</p>
                       <a
-                        href={qrDataUrl || qrImageUrl}
-                        download={`VietQR_HocPhi_${orderCode}.png`}
+                        href={sepayQrUrl || qrDataUrl || qrImageUrl}
+                        download={`SePay_QR_HocPhi_${orderCode}.png`}
                         className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800 mt-1"
                       >
                         <span className="material-symbols-outlined text-base">download</span>
-                        Tải ảnh mã QR về máy
+                        Tải ảnh mã SePay QR về máy
                       </a>
                     </>
                   )}
