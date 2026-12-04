@@ -32,6 +32,7 @@ import {
   Legend,
 } from 'recharts';
 import { fetchAttendanceSummary } from '../../api/stubs.js';
+import { exportToExcel } from '../../utils/exportEngine.js';
 
 // ─── Hằng số trình bày ────────────────────────────────────────────────────────
 
@@ -301,11 +302,37 @@ export default function BGHAttendanceMonitorPage() {
     <div className="space-y-6">
 
       {/* ── Page header ── */}
-      <div>
-        <h1 className="text-headline-md font-semibold text-[#0f172a]">Giám sát chuyên cần toàn trường</h1>
-        <p className="text-body-sm text-[#64748b] mt-0.5">
-          Theo dõi tỉ lệ chuyên cần theo lớp, phát hiện sớm nguy cơ học sinh bỏ học
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-headline-md font-semibold text-[#0f172a]">Giám sát chuyên cần toàn trường</h1>
+          <p className="text-body-sm text-[#64748b] mt-0.5">
+            Theo dõi tỉ lệ chuyên cần theo lớp, phát hiện sớm nguy cơ học sinh bỏ học
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={loading || summaries.length === 0}
+          onClick={() => {
+            const headers = ['Lớp', 'Sĩ số / Tổng lượt', 'Có mặt', 'Vắng', 'Đi muộn', 'Tỉ lệ chuyên cần (%)', 'Trạng thái'];
+            const rows = summaries.map((row) => {
+              const c = normalizeSummaryCounts(row);
+              return [
+                row.className || row.class_name || '',
+                c.total,
+                c.present,
+                c.absent,
+                c.late,
+                `${row.tileChuyenCan ?? 0}%`,
+                (row.tileChuyenCan ?? 0) < ATTENDANCE_THRESHOLD ? 'Dưới ngưỡng' : 'Đạt chuẩn',
+              ];
+            });
+            exportToExcel(`BaoCao_ChuyenCan_BGH_${dateFrom}_${dateTo}`, 'Chuyên cần toàn trường', headers, rows);
+          }}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#16a34a] hover:bg-[#15803d] disabled:opacity-50 text-white text-body-sm font-medium shadow-xs transition cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-[18px]">download</span>
+          Xuất Excel Chuyên cần
+        </button>
       </div>
 
       {/* ── Error Banner ── */}

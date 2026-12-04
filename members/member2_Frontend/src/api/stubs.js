@@ -169,6 +169,56 @@ export const fetchSubjects = async () => {
 };
 
 /**
+ * Tạo mới lớp học (PBI-44 - BGH)
+ * @param {{ className: string, gradeLevel: number, gvcnName?: string }} payload
+ */
+export const createClass = async (payload) => {
+  return apiClient('/classes', { method: 'POST', body: payload });
+};
+
+/**
+ * Cập nhật thông tin lớp học theo ID hoặc tên lớp (PBI-44 - BGH)
+ * @param {number|string} id
+ * @param {{ className?: string, gradeLevel?: number, gvcnName?: string }} payload
+ */
+export const updateClass = async (id, payload) => {
+  return apiClient(`/classes/${encodeURIComponent(id)}`, { method: 'PUT', body: payload });
+};
+
+/**
+ * Xóa lớp học theo ID hoặc tên lớp (PBI-44 - BGH)
+ * @param {number|string} id
+ */
+export const deleteClass = async (id) => {
+  return apiClient(`/classes/${encodeURIComponent(id)}`, { method: 'DELETE' });
+};
+
+/**
+ * Tạo mới môn học (PBI-44 - BGH)
+ * @param {{ code: string, name: string, credits?: number }} payload
+ */
+export const createSubject = async (payload) => {
+  return apiClient('/subjects', { method: 'POST', body: payload });
+};
+
+/**
+ * Cập nhật môn học theo ID hoặc mã môn (PBI-44 - BGH)
+ * @param {number|string} id
+ * @param {{ code?: string, name?: string, credits?: number }} payload
+ */
+export const updateSubject = async (id, payload) => {
+  return apiClient(`/subjects/${encodeURIComponent(id)}`, { method: 'PUT', body: payload });
+};
+
+/**
+ * Xóa môn học theo ID hoặc mã môn (PBI-44 - BGH)
+ * @param {number|string} id
+ */
+export const deleteSubject = async (id) => {
+  return apiClient(`/subjects/${encodeURIComponent(id)}`, { method: 'DELETE' });
+};
+
+/**
  * Lấy đồng thời danh sách học sinh và danh sách lớp cho StudentListPage.
  * Nếu user là GVCN, backend tự lọc chỉ trả học sinh lớp chủ nhiệm.
  * @param {string|null} className - lọc thêm từ frontend (optional)

@@ -398,10 +398,14 @@ app.get('/api/tuition/sandbox-scan',               (req, res) => tuitionControll
 // 8. Classes & Subjects Routes
 app.get('/api/classes',                         (req, res) => classController.getClasses(req, res));
 app.post('/api/classes',                        authenticateToken, requireBGH, (req, res) => classController.createClass(req, res));
+app.put('/api/classes/:id',                     authenticateToken, requireBGH, (req, res) => classController.updateClass(req, res));
+app.delete('/api/classes/:id',                  authenticateToken, requireBGH, (req, res) => classController.deleteClass(req, res));
 app.put('/api/classes/:className/homeroom',     authenticateToken, requireBGH, (req, res) => classController.assignHomeroom(req, res));
 app.delete('/api/classes/:className/homeroom',  authenticateToken, requireBGH, (req, res) => classController.removeHomeroom(req, res));
 app.get('/api/subjects',                        (req, res) => subjectController.getSubjects(req, res));
 app.post('/api/subjects',                       authenticateToken, requireBGH, (req, res) => subjectController.createSubject(req, res));
+app.put('/api/subjects/:id',                    authenticateToken, requireBGH, (req, res) => subjectController.updateSubject(req, res));
+app.delete('/api/subjects/:id',                 authenticateToken, requireBGH, (req, res) => subjectController.deleteSubject(req, res));
 
 // 9. Dashboard Routes
 app.get('/api/dashboard/bgh',                       authenticateToken, (req, res) => dashboardController.getBGHDashboard(req, res));
