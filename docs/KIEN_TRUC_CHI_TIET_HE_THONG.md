@@ -7,8 +7,8 @@ DỰ ÁN: HỆ THỐNG QUẢN LÝ LỚP HỌC THPT HSU (SCHOOL MANAGEMENT SYSTEM
 MÃ MÔN HỌC: SW320DV01 — PHÁT TRIỂN DỰ ÁN PHẦN MỀM
 VỊ TRÍ TÀI LIỆU: docs/KIEN_TRUC_CHI_TIET_HE_THONG.md
 TÁC GIẢ: NHÓM DỰ ÁN PHÁT TRIỂN PHẦN MỀM HSU (TRƯỞNG NHÓM: VÕ DUY BÌNH)
-NGÀY LẬP: 27/10/2026
-PHIÊN BẢN: 2.0 (HOÀN THIỆN ĐẶC TẢ KIẾN TRÚC CLEAN ARCHITECTURE & DESIGN PATTERNS)
+NGÀY CẬP NHẬT: 05/12/2026
+PHIÊN BẢN: 3.0 (CLEAN ARCHITECTURE CONSTRUCTOR DI, PBI-36 SOFT DELETE/LOCKING & SEPAY QR)
 ================================================================================
 ```
 
@@ -362,13 +362,12 @@ erDiagram
 
 | Thành Phần Kiến Trúc | Tệp Mã Nguồn Thực Tế Trong Dự Án | Trách Nhiệm Kỹ Thuật |
 | :--- | :--- | :--- |
-| **Server Entrypoint** | [src/server.js](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/server.js) | Khởi tạo Express, nạp Middlewares bảo mật và gắn kết Routers |
-| **Database Pool (Singleton)** | [src/config/db.js](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/config/db.js) | Quản lý kết nối PostgreSQL bằng Connection Pool duy nhất |
+| **Composition Root (Server)** | [server.js](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/server.js) | Composition Root duy nhất khởi tạo & tiêm phụ thuộc (Constructor DI `PBI-75`) |
+| **Domain Entities** | [Tuition.js](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/entities/Tuition.js), [GradeBook.js](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/entities/GradeBook.js) | Tầng 1 thuần túy chứa quy tắc nghiệp vụ cốt lõi (TT22 & Học phí) |
+| **Database Pool (Singleton)** | [src/config/db.js](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/config/db.js) | Quản lý kết nối Neon PostgreSQL 18 bằng Connection Pool duy nhất |
 | **Giao Dịch ACID (Unit of Work)** | [src/utils/UnitOfWork.js](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/UnitOfWork.js) | Điều phối giao dịch `BEGIN`, `COMMIT`, `ROLLBACK` bảo vệ số liệu |
-| **Ghi Vết Kiểm Toán (AuditLogger)**| [src/utils/AuditLogger.js](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/AuditLogger.js) | Lưu vết chỉnh sửa điểm chống tiêu cực và gian lận |
-| **Xác Thực & Phân Quyền RBAC** | [src/middlewares/authMiddleware.js](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/middlewares/authMiddleware.js) | Kiểm tra tính hợp lệ của Token JWT và quyền truy cập Role |
-| **Nghiệp Vụ Sổ Điểm (Service)** | [src/services/GradeBookService.js](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/services/GradeBookService.js) | Tính điểm trung bình môn Thông tư 22, xếp loại học lực |
-| **Kho Dữ Liệu Điểm (Repository)** | [src/repositories/GradeBookRepository.js](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/repositories/GradeBookRepository.js) | Đóng gói câu lệnh SQL tham số hóa chống SQL Injection |
-| **Bộ Điều Khiển Điểm (Controller)**| [src/controllers/GradeBookController.js](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/controllers/GradeBookController.js) | Xử lý yêu cầu HTTP Request và trả về phản hồi chuẩn RESTful JSON |
-| **Tập Lệnh Khởi Tạo CSDL DDL** | [database/schema.sql](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/database/schema.sql) | DDL tạo bảng, khóa chính, khóa ngoại và chỉ mục (Indexes) |
+| **SePay QR Helper** | [src/utils/vietQrHelper.js](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/vietQrHelper.js) | Sinh ảnh **SePay QR** (`https://qr.sepay.vn/img`) + chuỗi EMVCo CRC16 (`PBI-76`) |
+| **Soft Delete & Locking** | [StudentRepository.js](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/repositories/StudentRepository.js), [GradeBookRepository.js](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/repositories/GradeBookRepository.js) | Xóa mềm `deleted_at` + Khóa lạc quan `version` trả `409 Conflict` (`PBI-36`) |
+| **CI/CD & CodeQL Security** | [ci.yml](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/.github/workflows/ci.yml), [codeql.yml](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/.github/workflows/codeql.yml) | Tự động chạy Backend/Frontend/QA/Playwright/Docker & quét bảo mật CodeQL (`PBI-77`) |
+| **Tệp Khởi Tạo CSDL Duy Nhất** | [database/schema.sql](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/database/schema.sql) | Gộp cả `public` (20 bảng + `PBI-36`) và `v2_enterprise` (26 bảng + 10 Views) |
 | **Mô Phỏng Trực Quan Mẫu Thiết Kế**| [docs/pattern_demo.html](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/pattern_demo.html) | Mô phỏng tương tác 3 khối của Repository Pattern trên trình duyệt |

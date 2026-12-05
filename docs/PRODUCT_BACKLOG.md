@@ -156,3 +156,21 @@ Tổng khối lượng công việc toàn bộ dự án đạt: **150 Story Poin
 | **Trần Quang Vinh** | Logic Security (Core Logic & Security Specialist) | PBI-01 (JWT Auth), PBI-02 (RBAC Middleware), PBI-08 (Logic Sổ điểm), PBI-09 (ĐTBmhk Thông tư 22), PBI-10 (Quy trình khóa sổ), PBI-12 (Unit of Work ACID), PBI-13 (Audit Trail), PBI-20 (Logic GPA), PBI-25 (Bảo mật tài khoản), PBI-26 (Helper VietQR EMVCo), PBI-30 (Xác thực SSO) | **30 SP** | **20.0%** |
 | **Nguyễn Minh Quốc Bảo** | Tester (QA/QC Testing Lead) | PBI-05 (QA Điểm danh), PBI-07 (QA Cảnh báo vắng), PBI-13 (QA Audit Trail), PBI-15 (Xuất Excel SheetJS), PBI-16 (Xuất PDF), PBI-19 (Bộ kiểm thử tự động 400 tests), PBI-23 (QA Khen thưởng), PBI-24 (QA Học phí), PBI-26 (QA VietQR CRC16), Kịch bản UAT Plan | **30 SP** | **20.0%** |
 | **TỔNG CỘNG TOÀN DỰ ÁN** | **Toàn thể 5 thành viên nhóm** | **30 Product Backlog Items (PBI-01 → PBI-30 hoàn chỉnh 100%)** | **150 SP** | **100% CÂN BẰNG** |
+
+
+---
+
+## PHẦN 6: MỞ RỘNG SPRINT 6 & TRẠNG THÁI MỚI NHẤT (`PBI-31` → `PBI-77` — CẬP NHẬT 05/12/2026)
+
+Sau giai đoạn nền tảng 30 PBIs (`PBI-01` → `PBI-30`), nhóm đã mở rộng thêm **47 PBIs (`PBI-31` → `PBI-77`)** để hoàn thiện bảo mật, kiến trúc Clean Architecture, trải nghiệm người dùng và hạ tầng đám mây:
+
+- **Các PBIs trọng tâm đã hoàn thành (`Done` trên Jira `KAN`, ClickUp, Trello & GitHub `main`)**:
+  - `PBI-31` → `PBI-35`: Bảo mật RBAC routes, validate điểm 0–10, đánh giá Đ/CĐ, HMAC Webhook & `token_version`, phân trang server-side.
+  - **`PBI-36` (`KAN-153`)**: Soft Delete (`deleted_at`, `restoreById`) & Optimistic Locking (`version`, HTTP `409`) cho `students` và `grade_books` (đã migrate lên Neon).
+  - `PBI-37`, `PBI-38`, `PBI-41`, `PBI-42`: Gmail SMTP thật, Webhook SePay/payOS + Sandbox QR, CRUD Học sinh, Import Excel Sổ điểm (`KAN-159`).
+  - **`PBI-44` (`KAN-161`)**: CRUD Lớp học/Môn học (`ClassesSubjectsTab.jsx`, `PUT/DELETE /api/classes/:id`, `/api/subjects/:id`) & Xuất Excel Chuyên cần BGH/GVCN.
+  - `PBI-47`, `PBI-49`, `PBI-50`, `PBI-51`, `PBI-54`, `PBI-59` → `PBI-61`, `PBI-64`, `PBI-65`: Lịch thi thật `/api/exams`, Layout Navy HSU, Giám sát chuyên cần 4 KPI + Recharts, `ProfilePage`, `conduct_records`, BGH Broadcast, Điểm danh 2 cấp UAT-06, Trigger `audit_logs` bất biến.
+  - **`PBI-75` (`KAN-192`)**: Chuẩn hóa Dependency Rule Clean Architecture (Constructor DI + Composition Root `server.js`).
+  - **`PBI-76` (`KAN-193`)**: Chuyển tạo mã QR thanh toán học phí mặc định sang **SePay QR** (`https://qr.sepay.vn/img`).
+  - **`PBI-77` (`KAN-194`)**: Chuẩn hóa GitHub (Branch Protection, Issues `#10–#16`, Milestones, Discussions `#18`, Wiki, Project Board, CodeQL, Dependabot) & sửa lỗi CI Build Tailwind CSS v3.
+- **Các PBIs đang mở trong Sprint 6 / Backlog v2.0**: Xem chi tiết tại `docs/jira_import_product_backlog.csv` và [GitHub Issues (#10–#16)](https://github.com/DYBInh2k5/Phat-Trien-Du-An-Phan-Mem/issues).

@@ -21,7 +21,7 @@ Kiểm thử các màn hình giao diện React Frontend tại `members/member2_F
 4. **Học sinh**: `StudentGradebookPage.jsx`, `StudentSchedulePage.jsx`, `StudentExamsPage.jsx`, `StudentAttendancePage.jsx`.
 5. **Phụ huynh**: `ParentCommunicationPage.jsx`.
 
-Mỗi kịch bản đối chiếu đồng thời với bộ 214 ca kiểm thử tự động của Member 5 và đặc tả Use Case tương ứng.
+Mỗi kịch bản đối chiếu đồng thời với bộ kiểm thử tự động của hệ thống (**100/100 Backend Unit Tests**, **261/261 QA Automation Suite**, **13/13 Frontend Vitest**, **23/23 Playwright E2E trên Chrome**) và đặc tả Use Case tương ứng.
 
 ---
 
@@ -38,7 +38,7 @@ Mỗi kịch bản đối chiếu đồng thời với bộ 214 ca kiểm thử 
 
 | Mã | Kịch bản | Các bước | Kết quả kỳ vọng | UC | Trạng thái |
 | :--- | :--- | :--- | :--- | :--- | :---: |
-| `UAT-03` | Quản lý lớp & hồ sơ học sinh | Mở `StudentListPage` → thêm lớp → thêm HS → lọc theo lớp/trạng thái | Mã HS dạng `HSxxxxx`; không xóa được lớp còn học sinh; lọc ACTIVE / SUSPENDED / TRANSFERRED đúng | `UC_ADM_01`, `UC_ADM_03` | PASS (thủ công) |
+| `UAT-03` | Quản lý lớp & hồ sơ học sinh | Mở `StudentListPage` / `SystemSettingsPage` (tab Lớp & Môn) → thêm/sửa/xóa lớp & môn → xóa mềm HS | Mã HS dạng `HSxxx`; hỗ trợ CRUD Lớp học & Môn học (`PBI-44`); xóa học sinh dùng Soft Delete (`deleted_at`, `PBI-36`) bảo toàn học bạ | `UC_ADM_01`, `UC_ADM_03` | PASS (auto + thủ công) |
 | `UAT-04` | Phân công giảng dạy & xếp TKB | Mở `ScheduleAdminPage` → phân công GVBM → xếp tiết → thử trùng tiết/phòng | Ma trận Thứ 2–Thứ 7 hiển thị đúng; trùng tiết bị chặn kèm thông báo "Giáo viên [Tên] đã được phân công dạy lớp [Lớp] tiết [Tiết] ngày [Ngày]" | `UC_ADM_04`, `UC_GVBM_01` | PASS (thủ công) |
 
 ### 2.3. Điểm danh & chuyên cần
@@ -70,7 +70,7 @@ Mỗi kịch bản đối chiếu đồng thời với bộ 214 ca kiểm thử 
 | :--- | :--- | :--- | :--- | :--- | :---: |
 | `UAT-13` | Nộp & duyệt đơn xin nghỉ | PH mở `ParentCommunicationPage` → chọn ngày, lý do (Ốm / Việc gia đình / Khác) → gửi; GVCN duyệt | Đơn `PENDING` hiện ngay cho GVCN; duyệt → `APPROVED` và điểm danh các ngày đó thành `EXCUSED`; từ chối → `REJECTED`, điểm danh giữ nguyên | `UC_PAR_04`, `UC_GVCN_03` | PASS (auto — mô phỏng luồng đơn, chưa chạm DB) — Test 20a–20i, 21a–21g |
 | `UAT-14` | PH/HS tra cứu điểm, chuyên cần, TKB | PH đăng nhập bằng mã định danh → xem điểm, chuyên cần, sổ liên lạc; HS xem TKB & lịch thi | Chỉ thấy dữ liệu của chính con em mình; HS thấy TKB Thứ 2–Thứ 7 và lịch thi đã công bố | `UC_PAR_01`, `UC_PAR_02`, `UC_PAR_03`, `UC_STU_01` | PASS (thủ công) |
-| `UAT-15` | Học phí VietQR & biên lai | PH mở tab Học phí → thanh toán → tải biên lai | Trạng thái UNPAID / PARTIAL / PAID đúng; biên lai có số duy nhất + mã tra cứu, tải được PDF; BGH cấu hình mức thu; HS nộp đơn phúc khảo | `UC_PAR_05`, `UC_PAR_06`, `UC_PAR_07`, `UC_ADM_09`, `UC_STU_04` | PASS (auto) — Test 12, 22a–22j, 25a–25e, 38a–38e (VietQR EMVCo/CRC16 thật) |
+| `UAT-15` | Học phí SePay QR & biên lai | PH mở tab Học phí → thanh toán qua **SePay QR** (`qr.sepay.vn`) → tải biên lai | Trạng thái UNPAID / PARTIAL / PAID đúng; mặc định hiển thị SePay QR + hỗ trợ đối soát Webhook SePay/payOS & tải biên lai PDF; HS nộp đơn phúc khảo | `UC_PAR_05`, `UC_PAR_06`, `UC_PAR_07`, `UC_ADM_09`, `UC_STU_04` | PASS (auto) — Backend 100/100 + QA Test 12, 22, 25, 38 |
 
 ---
 

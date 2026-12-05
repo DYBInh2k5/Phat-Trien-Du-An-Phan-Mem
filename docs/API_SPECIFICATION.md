@@ -12,7 +12,7 @@ QA/QC Testing Lead: **Nguyễn Minh Quốc Bảo (Member 5 - Tester)**
 
 ## 1. QUY CHUẨN THIẾT KẾ API (GENERAL CONVENTIONS)
 
-- **Base URL**: `http://localhost:8081/api`
+- **Base URL**: `http://localhost:8081/api` *(Production Vercel: `https://htqllh-backend.vercel.app/api`)*
 - **Định dạng dữ liệu**: `JSON (application/json)`
 - **Mã hóa ký tự**: `UTF-8`
 - **Cơ chế xác thực**: `JSON Web Token (JWT)` gửi qua Header: `Authorization: Bearer <token>`
@@ -23,6 +23,7 @@ QA/QC Testing Lead: **Nguyễn Minh Quốc Bảo (Member 5 - Tester)**
   - `401 Unauthorized`: Chưa xác thực hoặc Token hết hạn.
   - `403 Forbidden`: Người dùng không có quyền truy cập vào endpoint này.
   - `404 Not Found`: Không tìm thấy tài nguyên yêu cầu.
+  - `409 Conflict`: Xung đột dữ liệu (trùng lịch dạy TKB hoặc `OPTIMISTIC_LOCK_CONFLICT` do `version` cũ).
   - `500 Internal Server Error`: Lỗi xử lý nội bộ phía máy chủ.
 
 ---
@@ -242,3 +243,17 @@ QA/QC Testing Lead: **Nguyễn Minh Quốc Bảo (Member 5 - Tester)**
   ]
 }
 ```
+
+---
+
+## 7. CÁC ENDPOINT MỞ RỘNG ĐÃ BỔ SUNG (SPRINT 5–6 — CẬP NHẬT 05/12/2026)
+
+| Phân hệ | Method & Endpoint | Quyền | Mô tả chức năng |
+|---|---|---|---|
+| **Auth & Hồ sơ** | `POST /api/auth/change-password`, `PUT /api/auth/profile` | Authenticated | Đổi mật khẩu (tăng `token_version`), cập nhật Email/SĐT/Avatar (`PBI-59`) |
+| **Học sinh (Soft Delete & Locking)** | `PUT /api/students/:id`, `DELETE /api/students/:id` | `BGH`, `GVCN` | Xóa mềm (`deleted_at`), kiểm tra `version` chống ghi đè trả `409` (`PBI-36`) |
+| **Lớp học & Môn học (CRUD)** | `GET/POST /api/classes`, `PUT/DELETE /api/classes/:id`, `GET/POST /api/subjects`, `PUT/DELETE /api/subjects/:id` | `BGH` (mutation) | Quản trị danh mục Lớp học, Môn học & gán GVCN (`PBI-44`) |
+| **Lịch thi** | `GET/POST/PUT/DELETE /api/exams` | `BGH`, `GV` | Quản lý & tra cứu lịch thi thực tế từ PostgreSQL (`PBI-49`) |
+| **Rèn luyện (TT22)** | `GET/POST/PUT/DELETE /api/conduct-records` | `BGH`, `GVCN`, `PH` (read) | Nhật ký Khen thưởng / Vi phạm làm căn cứ xếp loại Hạnh kiểm (`PBI-60`) |
+| **Thông báo** | `PATCH /api/notifications/read-all`, `POST /api/notifications/broadcast` | Authenticated / `BGH` | Đánh dấu đã đọc tất cả & BGH Broadcast theo Khối/Lớp/Vai trò (`PBI-61`) |
+| **Học phí SePay QR** | `POST /api/tuition/:id/checkout`, `GET /api/tuition/payments/:orderCode/status`, `POST /api/tuition/webhook`, `GET /api/tuition/sandbox-scan` | `BGH`, `PH`, `HS` / Webhook | Sinh mã **SePay QR** (`https://qr.sepay.vn/img`), đối soát Webhook SePay/payOS HMAC-SHA256 & Sandbox (`PBI-76`, `PBI-38`) |
