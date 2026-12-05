@@ -255,10 +255,10 @@ graph TD
     Layer2 --> Layer1
 ```
 
-- **Domain Layer (Cốt lõi)**: Chứa các quy tắc bất biến của Thông tư 22/2021/TT-BGDĐT.
-- **Use Case / Service Layer**: Điều phối các kịch bản nghiệp vụ phức tạp (chốt sổ điểm, xếp TKB, tính toán công nợ).
-- **Interface Adapter Layer**: Đóng gói các bộ điều khiển Controller và tầng truy xuất dữ liệu Repository.
-- **Frameworks & Drivers Layer**: Các công nghệ thực thi bên ngoài (Express, PostgreSQL, React Vite, Vercel Blob, Redis).
+- **Domain Layer (Cốt lõi)**: Chứa các quy tắc bất biến của Thông tư 22/2021/TT-BGDĐT và các thực thể miền tinh khiết (`Tuition.js`, `GradeBook.js`).
+- **Use Case / Service Layer**: Điều phối các kịch bản nghiệp vụ (chốt sổ điểm, xếp TKB, tính toán công nợ), nhận toàn bộ phụ thuộc qua **Constructor Dependency Injection (DI — `PBI-75`)**.
+- **Interface Adapter Layer**: Đóng gói Controllers mỏng và Repositories (`$1, $2` parameterized SQL + In-Memory Fallback).
+- **Composition Root & Frameworks (`server.js`)**: Điểm lắp ráp duy nhất khởi tạo và tiêm phụ thuộc từ ngoài vào trong, vận hành trên Express, Neon PostgreSQL 18, React Vite.
 
 ### 4.2 Hạ Tầng Đám Mây Đa Vùng (Hybrid Serverless Cloud Architecture)
 Hệ thống được vận hành đồng thời trên 2 nền tảng: Môi trường Container cục bộ và Môi trường Đám mây Production:
@@ -296,16 +296,30 @@ Dự án được cấu hình sẵn sàng cho triển khai On-Premise hoặc Clo
 - **Service `backend-api`**: Container Node.js 20 Alpine, port `8081`, tự động kiểm tra trạng thái CSDL (`depends_on` healthcheck).
 - **Service `frontend-spa`**: Multi-stage Dockerfile (Giai đoạn 1: Build Vite $\rightarrow$ Giai đoạn 2: Nginx Alpine siêu nhẹ), port `5173`, tích hợp sẵn reverse proxy định tuyến `/api/` về backend.
 
-### 4.4 Quy Trình Triển Khai Tự Động Hóa (CI/CD Pipeline với GitHub Webhook)
-- **Cơ chế Git Dual-Remote**: Mỗi commit của nhóm được đồng bộ đồng thời lên cả GitHub (`origin`) và Bitbucket (`bitbucket`).
-- **Webhook CI/CD**: Khi nhánh `main` trên GitHub nhận commit mới, Vercel Webhook tự động kích hoạt tiến trình:
-  1. Kiểm tra Monorepo Root Directory (`members/member2_Frontend` hoặc `members/member3_Backend_DB/school-management-nodejs`).
-  2. Tự động cài đặt dependencies và chạy `npm run build`.
-  3. Tự động kiểm tra chất lượng mã nguồn và triển khai lên Production URL trong vòng dưới 25 giây mà không làm gián đoạn hệ thống (Zero-Downtime Deployment).
+### 4.4 Quy Trình Triển Khai Tự Động Hóa & Bảo Vệ Nhánh (`CI/CD`, `CodeQL` & Branch Protection)
+- **Cơ chế Git Dual-Remote**: Mỗi thay đổi sau khi merge vào `main` trên GitHub (`origin`) được đồng bộ sang Bitbucket (`bitbucket`).
+- **Branch Protection & CI Summary Gate (`PBI-77`)**: Nhánh `main` khóa push trực tiếp, bắt buộc mọi thay đổi phải đi qua **Pull Request** và vượt qua **CI Summary Gate (6/6 checks xanh)** cùng quét bảo mật **CodeQL SAST** và **Dependabot**.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Dev as Thành viên nhóm
+    participant Git as GitHub Branch (feat/...)
+    participant CI as GitHub Actions (CI + CodeQL)
+    participant Main as Nhánh main (Protected)
+    participant Vercel as Vercel Production
+
+    Dev->>Git: git push origin feat/...
+    Dev->>Main: Tạo Pull Request vào main
+    Main->>CI: Kích hoạt song song Backend, QA, Frontend, E2E, Docker & CodeQL
+    CI-->>Main: CI Summary Gate (6/6 checks PASS)
+    Dev->>Main: Merge Pull Request
+    Main->>Vercel: Webhook tự động build & deploy Zero-Downtime
+```
 
 ---
 
-## CHƯƠNG V: THIẾT KẾ CƠ SỞ DỮ LIỆU QUAN HỆ (POSTGRESQL MASTER 18 BẢNG CHUẨN 3NF)
+## CHƯƠNG V: THIẾT KẾ CƠ SỞ DỮ LIỆU QUAN HỆ (`public` 20 BẢNG + `v2_enterprise` 26 BẢNG CHUẨN 3NF)
 
 ### 5.1 Mô Hình Thực Thể Quan Hệ (ERD) & Chuẩn Hóa 3NF
 Toàn bộ CSDL được thiết kế đạt chuẩn **Dạng chuẩn 3 (3NF)**, loại bỏ triệt để các phụ thuộc bắc cầu và dư thừa dữ liệu:
@@ -377,6 +391,29 @@ Nhằm chuẩn bị cho quy mô trường học liên cấp và tích hợp dữ
    - `v_user_accessible_students`: Kiểm soát phân quyền BOLA (Broken Object Level Authorization) tức thì ở tầng CSDL, chỉ cho phép tài khoản phụ huynh/học sinh truy xuất đúng dữ liệu thuộc quyền giám hộ.
    - `v_tuition_balances`: Tự động tính toán công nợ và trạng thái thanh toán (`PAID`, `PARTIAL`, `UNPAID`) từ các đợt thu thực tế.
 
+### 5.5 Cơ Chế Xóa Mềm (`Soft Delete`) & Khóa Lạc Quan (`Optimistic Locking` — `PBI-36`)
+- **Xóa mềm (`deleted_at`)**: Hai bảng trọng yếu `students` và `grade_books` trên Neon PostgreSQL đã bổ sung cột `deleted_at TIMESTAMPTZ DEFAULT NULL`. Khi BGH xóa học sinh (`DELETE /api/students/:id`), hệ thống đánh dấu `deleted_at = NOW(), status = 'INACTIVE'` thay vì xóa vật lý, giúp bảo toàn 100% lịch sử học bạ, điểm danh, học phí và hỗ trợ khôi phục (`restoreById`).
+- **Khóa lạc quan (`version`)**: Bổ sung cột `version INT NOT NULL DEFAULT 1`. Mọi thao tác cập nhật có gửi `version` chỉ thành công khi `WHERE version = $expectedVersion` khớp và tự tăng `version + 1`; nếu có người khác đã lưu trước đó, Backend trả **HTTP `409 Conflict` (`OPTIMISTIC_LOCK_CONFLICT`)**.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor GV1 as Giáo viên A
+    actor GV2 as Giáo viên B
+    participant API as Backend API / Repository
+    participant DB as Neon PostgreSQL (version)
+
+    GV1->>DB: Đọc hồ sơ HS004 (version = 1)
+    GV2->>DB: Đọc hồ sơ HS004 (version = 1)
+    GV1->>API: PUT /api/students/HS004 (version = 1)
+    API->>DB: UPDATE ... SET version = version + 1 WHERE version = 1
+    DB-->>API: Cập nhật thành công (version mới = 2)
+    API-->>GV1: 200 OK
+    GV2->>API: PUT /api/students/HS004 (version = 1 - cũ)
+    API->>DB: UPDATE ... WHERE version = 1 (0 rows affected)
+    API-->>GV2: 409 Conflict (OPTIMISTIC_LOCK_CONFLICT)
+```
+
 ---
 
 ## CHƯƠNG VI: THIẾT KẾ GIAO DIỆN UI/UX & TỐI ƯU HIỆU NĂNG WEB SPA FRONTEND
@@ -387,8 +424,8 @@ Giao diện hệ thống được xây dựng trên ngôn ngữ thiết kế đ�
 - Bố cục Split-Screen: Khung bên trái hiển thị hình ảnh khuôn viên số HSU (`hsu_campus_bg.jpg`) cùng vector logo chuẩn mực; khung bên phải là biểu mẫu tương tác thẻ nổi (Floating Card) với hiệu ứng kính mờ (Glassmorphism).
 
 ### 6.2 5 Cổng Thông Tin Chuyên Biệt Theo Vai Trò Người Dùng
-1. **Cổng Ban Giám Hiệu (`/bgh`)**: Bảng điều khiển quản trị tổng thể với 4 thẻ KPI động, biểu đồ Recharts theo dõi phổ điểm toàn trường, giám sát chuyên cần, phân công giảng dạy, duyệt mở khóa sổ điểm và trung tâm kiểm toán an ninh.
-2. **Cổng Giáo Viên Chủ Nhiệm (`/gv`)**: Giao diện điểm danh đầu giờ 1-chạm, xét duyệt đơn xin nghỉ phép của phụ huynh, sổ đánh giá hạnh kiểm rèn luyện, bảng tổng hợp học lực lớp chủ nhiệm.
+1. **Cổng Ban Giám Hiệu (`/bgh`)**: Bảng điều khiển quản trị tổng thể với 4 thẻ KPI động, biểu đồ Recharts theo dõi phổ điểm toàn trường, **giám sát chuyên cần + Xuất Excel Chuyên cần (`PBI-44`)**, **quản trị CRUD Lớp học & Môn học (`ClassesSubjectsTab.jsx` trong `SystemSettingsPage.jsx`)**, phân công giảng dạy, duyệt mở khóa sổ điểm và trung tâm kiểm toán an ninh.
+2. **Cổng Giáo Viên Chủ Nhiệm (`/gv`)**: Giao diện điểm danh đầu giờ 1-chạm + **Xuất Excel điểm danh**, xét duyệt đơn xin nghỉ phép của phụ huynh, sổ đánh giá hạnh kiểm rèn luyện (`conduct_records`), bảng tổng hợp học lực lớp chủ nhiệm.
 3. **Cổng Giáo Viên Bộ Môn (`/gv`)**: Bảng tính Spreadsheet nhập điểm trực tiếp như Excel, tự động làm tròn 1 chữ số thập phân, cảnh báo nhập điểm ngoài khoảng `[0.0, 10.0]`, nút nộp sổ điểm chốt môn gửi BGH.
 4. **Cổng Học Sinh (`/student`)**: Tra cứu bảng điểm cá nhân chi tiết từng môn, GPA thang điểm 10 và 4.0, biểu đồ Recharts đường xu hướng học tập, thời khóa biểu và chuyên cần.
 5. **Cổng Phụ Huynh (`/parent`)**: Sổ liên lạc điện tử đa năng (hỗ trợ chuyển đổi giữa nhiều con), nộp đơn xin nghỉ học có đính kèm ảnh minh chứng, quét mã VietQR nộp học phí và tải biên lai PDF.
@@ -471,18 +508,37 @@ Hệ thống được thiết kế theo nguyên lý **Phòng thủ đa tầng (D
 
 ---
 
-## CHƯƠNG IX: PHÂN HỆ THANH TOÁN HỌC PHÍ TRỰC TUYẾN VIETQR & BIÊN LAI PDF A4
+## CHƯƠNG IX: PHÂN HỆ THANH TOÁN HỌC PHÍ TRỰC TUYẾN SEPAY QR & BIÊN LAI PDF A4
 
-### 9.1 Cơ Chế Sinh Mã VietQR Động Chuẩn EMVCo NAPAS 247
-- Hệ thống tự động sinh chuỗi mã hóa VietQR chuẩn quốc tế bao gồm: Mã định danh ngân hàng thụ hưởng (BIN), Số tài khoản trường, Số tiền chính xác của khoản thu học phí và Cú pháp giao dịch duy nhất:
-  $$\text{Memo} = \text{HTQLLH\_} + \text{MãHọcSinh} + \text{\_HK} + \text{HọcKỳ}$$
-- Mã QR được bảo đảm tính toàn vẹn bằng thuật toán kiểm tra mã dư thừa vòng **CRC16-CCITT**.
+### 9.1 Cơ Chế Sinh Mã SePay QR Động (`https://qr.sepay.vn/img` — `PBI-76`)
+- Hệ thống chuyển đổi cơ chế tạo mã QR thanh toán mặc định sang **SePay QR** (`https://qr.sepay.vn/img?acc=...&bank=...&amount=...&des=...&template=compact`), kết hợp sinh chuỗi EMVCo NAPAS kèm mã kiểm tra **CRC16-CCITT** trong [vietQrHelper.js](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/vietQrHelper.js).
+- Khi tiền chuyển khoản vào tài khoản ngân hàng liên kết, **SePay / payOS Webhook** gửi callback kèm chữ ký **HMAC-SHA256** (`crypto.timingSafeEqual`), tách mã đơn hàng `HP...`, đối soát và gạch nợ tự động trong `UnitOfWork` (Idempotent 100%).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor PH as Phụ huynh (ParentPortal)
+    participant Modal as VietQrPaymentModal (SePay QR)
+    participant BE as TuitionController / TuitionService
+    participant SePay as Cổng SePay QR & Webhook
+    participant DB as Neon PostgreSQL
+
+    PH->>Modal: Bấm "Thanh toán học phí"
+    Modal->>BE: POST /api/tuition/:id/checkout
+    BE->>DB: Tạo/Tái sử dụng phiên OPEN (TTL 15 phút)
+    BE-->>Modal: Trả sepayQrUrl (qr.sepay.vn/img) + orderCode
+    Modal-->>PH: Mặc định hiển thị SePay QR (có tab Sandbox 0đ phụ trợ)
+    PH->>SePay: Quét QR chuyển khoản trên App Ngân hàng
+    SePay->>BE: POST /api/tuition/webhook (HMAC-SHA256)
+    BE->>DB: UnitOfWork cập nhật PAID + sinh Biên lai (Idempotent)
+    Modal->>BE: Polling GET /api/tuition/payments/:orderCode/status
+    BE-->>Modal: Trạng thái PAID + Số biên lai PDF
+```
 
 ### 9.2 Hộp Thoại Thanh Toán `VietQrPaymentModal.jsx`
-- Tích hợp bộ đếm lùi thời gian phiên giao dịch 15 phút (TTL).
-- Cơ chế kiểm tra trạng thái tự động (Polling 3 giây/lần) với cơ chế tự hủy timer khi người dùng đóng hộp thoại (chống rò rỉ bộ nhớ).
-- Tính năng **Idempotency Key**: Chặn triệt để tình huống phụ huynh bấm nộp học phí nhiều lần dẫn đến trừ tiền trùng lặp.
-- Môi trường Sandbox Demo: Cho phép quét camera trực tiếp hoặc bấm nút giả lập thanh toán phục vụ Hội đồng nghiệm thu chấm thi.
+- Mặc định hiển thị **SePay QR (Ngân hàng)** ngay khi mở hộp thoại, đồng hồ đếm ngược 15 phút (TTL) và Polling tự động mỗi 3 giây.
+- Tính năng **Idempotency Key** & **Quy tắc 1 phiên hoạt động**: Ngăn thanh toán trùng lặp khi phụ huynh bấm nhiều lần.
+- Chế độ **QR Demo (Sandbox 0đ)** được giữ ở tab phụ (`GET /api/tuition/sandbox-scan`) để Hội đồng quét camera kiểm thử không mất phí.
 
 ### 9.3 Động Cơ Xuất Biên Lai Học Phí Điện Tử PDF Trang A4
 - Sử dụng thư viện `jsPDF` tạo tệp biên lai thu tiền định dạng A4 chuẩn mực:
@@ -493,9 +549,9 @@ Hệ thống được thiết kế theo nguyên lý **Phòng thủ đa tầng (D
 
 ---
 
-## CHƯƠNG X: MỞ RỘNG HỆ SINH THÁI ĐIỆN TOÁN ĐÁM MÂY & TRÍ TUỆ NHÂN TẠO (VERCEL & AI)
+## CHƯƠNG X: ĐỊNH HƯỚNG MỞ RỘNG HỆ SINH THÁI ĐÁM MÂY & TRÍ TUỆ NHÂN TẠO (SPRINT 6 ROADMAP)
 
-Hệ thống được nâng cấp vượt bậc với 5 công nghệ đám mây và AI hiện đại nhất của Vercel:
+> **Ghi chú minh bạch**: 5 hạng mục dưới đây (`PBI-70` $\to$ `PBI-74`) thuộc **Lộ trình mở rộng Sprint 6** (đang quản lý tại [GitHub Issue #16](https://github.com/DYBInh2k5/Phat-Trien-Du-An-Phan-Mem/issues/16), Jira `KAN-187` $\to$ `KAN-191` và ClickUp), sẵn sàng tích hợp sau pha cốt lõi:
 
 ### 10.1 Vercel Speed Insights & Web Analytics (`PBI-70`)
 - Tích hợp `@vercel/analytics` và `@vercel/speed-insights` đo lường hiệu năng RUM (Real User Monitoring).
@@ -524,25 +580,26 @@ Hệ thống được nâng cấp vượt bậc với 5 công nghệ đám mây 
 
 ---
 
-## CHƯƠNG XI: ĐẢM BẢO CHẤT LƯỢNG & BỘ KIỂM THỬ TỰ ĐỘNG 400 TESTS PASS 100%
+## CHƯƠNG XI: ĐẢM BẢO CHẤT LƯỢNG & HỆ THỐNG KIỂM THỬ TỰ ĐỘNG (PASS 100%)
 
 ### 11.1 Chiến Lược Kiểm Thử Đa Tầng (Multi-tier Testing Strategy)
-Chất lượng hệ thống được bảo chứng qua 4 tầng kiểm thử độc lập:
-1. **Unit Testing**: Kiểm thử độc lập từng hàm tính điểm TT22, thuật toán kiểm tra xung đột TKB, giải mã JWT và mã hóa bcrypt.
+Chất lượng hệ thống được bảo chứng qua 5 tầng kiểm thử độc lập:
+1. **Unit Testing**: Kiểm thử độc lập từng hàm tính điểm TT22, thuật toán kiểm tra xung đột TKB, giải mã JWT, **SePay QR**, **Soft Delete & Optimistic Locking**, và **CRUD Lớp/Môn**.
 2. **Integration Testing**: Kiểm thử luồng dữ liệu liên tầng qua Controller $\rightarrow$ Service $\rightarrow$ Repository $\rightarrow$ CSDL PostgreSQL.
-3. **Security Testing**: Kiểm thử kiểm soát truy cập RBAC 5 roles, phát hiện lỗ hổng IDOR/BOLA, kiểm tra bảo mật chống SQL Injection và XSS.
-4. **User Acceptance Testing (UAT)**: Bộ 43 kịch bản kiểm thử hành vi người dùng theo tài liệu [UAT_TEST_PLAN.md](file:///d:/HSU/2631Semester%201(2026-2027)/PT_DA_PM/docs/UAT_TEST_PLAN.md).
+3. **Security Testing**: Kiểm thử kiểm soát truy cập RBAC 5 roles, phát hiện lỗ hổng IDOR/BOLA, kiểm tra bảo mật chống SQL Injection, XSS và quét tĩnh **CodeQL**.
+4. **E2E Browser Testing (Playwright)**: Kiểm thử trực tiếp trên Google Chrome cho các luồng RBAC, Điểm danh, Lịch thi, Sổ điểm + Import Excel, Rèn luyện.
+5. **User Acceptance Testing (UAT)**: Bộ 15 kịch bản kiểm thử hành vi người dùng phủ 43 Use Cases theo tài liệu [UAT_Testing_Plan.md](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/UAT_Testing_Plan.md).
 
-### 11.2 Bảng Tổng Hợp Kết Quả Bộ Kiểm Thử Tự Động (400 / 400 Tests Pass 100%)
+### 11.2 Bảng Tổng Hợp Kết Quả Kiểm Thử Thực Tế (Cập nhật 05/12/2026)
 
 | Phân Hệ Kiểm Thử | Thành Viên Phụ Trách | Số Lượng Test Cases | Tỷ Lệ Đạt | Kết Quả Thực Tế | Lệnh Kiểm Thử Tự Động |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **Backend API & CSDL** | Huỳnh Trung Tính (Member 3) | **79 / 79** | **100%** | ✅ **ALL PASS** | `npm run test:backend` |
+| **Backend API & DI / PBI-36 / PBI-44 / SePay** | Huỳnh Trung Tính & Võ Duy Bình | **100 / 100** | **100%** | ✅ **ALL PASS** | `npm run test:backend` |
 | **Core Logic & Security TT22** | Trần Quang Vinh (Member 4) | **94 / 94** | **100%** | ✅ **ALL PASS** | `npm run test:security` |
-| **QA System & Use Cases** | Nguyễn Minh Quốc Bảo (Member 5) | **214 / 214** | **100%** | ✅ **ALL PASS** | `npm run test:qa` |
-| **Frontend Component (Vitest)** | Võ Hoàng Sơn (Member 2) | **13 / 13** | **100%** | ✅ **ALL PASS** | `npm test --prefix members/member2_Frontend` |
-| **Frontend Production Build** | Võ Hoàng Sơn (Member 2) | **Bundle 37.14 kB** | **100%** | ✅ **0 Error, 0 Warning** | `npm run build --prefix members/member2_Frontend` |
-| **TỔNG TOÀN BỘ HỆ THỐNG** | **Cả 5 Thành Viên Nhóm** | **400 / 400** | **100%** | 🏆 **PASS 100% XANH** | `npm test` |
+| **QA Automation Suite** | Nguyễn Minh Quốc Bảo (Member 5) | **261 / 261** | **100%** | ✅ **ALL PASS** | `npm run test:qa` |
+| **Frontend Component (Vitest)** | Võ Hoàng Sơn (Member 2) | **13 / 13** | **100%** | ✅ **ALL PASS** | `npx vitest run` |
+| **Frontend Production Build** | Võ Hoàng Sơn (Member 2) | **692 modules** | **100%** | ✅ **0 Error** | `npm run build` |
+| **Playwright E2E (Chrome)** | Nguyễn Minh Quốc Bảo (Member 5) | **23 / 23** | **100%** | ✅ **ALL PASS** | `npm run test:playwright` |
 
 ---
 
