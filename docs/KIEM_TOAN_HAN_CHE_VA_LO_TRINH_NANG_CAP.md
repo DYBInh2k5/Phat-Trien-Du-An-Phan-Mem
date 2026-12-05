@@ -133,12 +133,14 @@ Tuy nhiên, khi đối chiếu với một **Hệ thống Quản lý Học vụ 
 
 | Mã Task | Tên Nhiệm Vụ Cải Tiến / Nâng Cấp | Mức Ưu Tiên | Phân Hệ | Thành Viên Đảm Nhận | Trạng Thái ClickUp |
 | :---: | :--- | :---: | :---: | :---: | :---: |
-| **PBI-31** | **Vá lỗi phân quyền & Bảo mật các route hở trong server.js** (leave-requests, classes, subjects) | **P0 (Khẩn cấp)** | Module 1 (Auth & RBAC) | Trần Quang Vinh | `COMPLETE (Đã vá & kiểm thử)` |
-| **PBI-32** | **Kiểm tra biên độ điểm số 0.0 - 10.0 ở tầng Service Backend** chống gian lận & nhập sai | **P1 (Cao)** | Module 5 (Sổ điểm TT22) | Trần Quang Vinh | `COMPLETE (Đã vá & kiểm thử)` |
-| **PBI-33** | **Nghiên cứu mở rộng Môn học Đánh giá bằng Nhận xét (Đ/CĐ)** theo chuẩn Thông tư 22 | **P2 (Vừa)** | Module 5 (Sổ điểm TT22) | Huỳnh Trung Tính | `TO DO` ([Xem ClickUp](https://app.clickup.com/1100320000025585/v/l/li/1100320000181297)) |
-| **PBI-34** | **Tích hợp Chữ ký số HMAC-SHA256 Webhook VietQR & Token Invalidation khi Logout** | **P1 (Cao)** | Module 9 (Học phí VietQR) | Huỳnh Trung Tính | `TO DO` ([Xem ClickUp](https://app.clickup.com/1100320000025585/v/l/li/1100320000181297)) |
-| **PBI-35** | **Thiết kế API Phân trang Server-side (Page/Limit)** cho Danh sách Học sinh & Sổ điểm | **P2 (Vừa)** | Module 2 (Hồ sơ học sinh) | Võ Hoàng Sơn | `TO DO` ([Xem ClickUp](https://app.clickup.com/1100320000025585/v/l/li/1100320000181297)) |
-| **PBI-36** | **Cơ chế Xóa mềm (Soft Delete) bảo tồn lịch sử học bạ & Optimistic Locking** chống xung đột | **P2 (Vừa)** | Module 6 (ACID & CSDL) | Võ Duy Bình | `TO DO` ([Xem ClickUp](https://app.clickup.com/1100320000025585/v/l/li/1100320000181297)) |
+| **PBI-31** | **Vá lỗi phân quyền & Bảo mật các route hở trong server.js** (leave-requests, classes, subjects) | **P0 (Khẩn cấp)** | Module 1 (Auth & RBAC) | Trần Quang Vinh | `DONE` |
+| **PBI-32** | **Kiểm tra biên độ điểm số 0.0 - 10.0 ở tầng Service Backend** chống gian lận & nhập sai | **P1 (Cao)** | Module 5 (Sổ điểm TT22) | Trần Quang Vinh | `DONE` |
+| **PBI-33** | **Nghiên cứu mở rộng Môn học Đánh giá bằng Nhận xét (Đ/CĐ)** theo chuẩn Thông tư 22 | **P2 (Vừa)** | Module 5 (Sổ điểm TT22) | Huỳnh Trung Tính | `DONE` |
+| **PBI-34** | **Tích hợp Chữ ký số HMAC-SHA256 Webhook VietQR & Token Invalidation khi Logout** | **P1 (Cao)** | Module 9 (Học phí VietQR) | Huỳnh Trung Tính | `DONE` |
+| **PBI-35** | **Thiết kế API Phân trang Server-side (Page/Limit)** cho Danh sách Học sinh & Sổ điểm | **P2 (Vừa)** | Module 2 (Hồ sơ học sinh) | Võ Hoàng Sơn | `DONE` |
+| **PBI-36** | **Cơ chế Xóa mềm (Soft Delete) bảo tồn lịch sử học bạ & Optimistic Locking** chống xung đột | **P2 (Vừa)** | Module 6 (ACID & CSDL) | Võ Duy Bình | `DONE (PR #61 + Neon)` |
+
+> **Cập nhật đến 05/12/2026**: Toàn bộ 6 hạn chế ban đầu (`PBI-31` $\to$ `PBI-36`) cùng **Clean Architecture Constructor DI (`PBI-75`)**, **SePay QR (`PBI-76`)**, **GitHub CI/CodeQL/Dependabot (`PBI-77`)** và **CRUD Lớp/Môn + Xuất Excel Chuyên cần (`PBI-44`)** đã được khắc phục hoàn toàn. Các hạng mục mở rộng tiếp theo được theo dõi công khai tại [GitHub Issues (#10–#16)](https://github.com/DYBInh2k5/Phat-Trien-Du-An-Phan-Mem/issues).
 
 ---
 
