@@ -1,15 +1,35 @@
 /**
- * BGHTuitionPage — Quản lý Học phí (UC-ADM-07)
- *
+ * ==============================================================================
+ * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+ * ==============================================================================
+ * Tệp: members/member2_Frontend/src/pages/bgh/BGHTuitionPage.jsx
+ * Vai trò: Trang Quản Lý Học Phí Dành Cho Ban Giám Hiệu (UC-ADM-07 / KAN-160)
+ * Kiến trúc: React Component - Presentation Layer
+ * Cập nhật: 07/12/2026 (KAN-160 / PBI-43: Bổ sung CRUD khoản thu, Xuất & Import Excel)
  * Chức năng:
  *   - KPI cards: Tổng học phí, Đã thu, Còn nợ, Tỷ lệ thu
  *   - Bảng danh sách học phí với filter theo lớp & trạng thái
- *
- * Dữ liệu: GET /api/tuition — không dùng mockData.
+ *   - Modal Thêm / Chỉnh sửa khoản thu học phí (POST/PUT /api/tuition)
+ *   - Xóa khoản thu chưa thanh toán (DELETE /api/tuition/:id)
+ *   - Xuất báo cáo học phí Excel (.xlsx) & Import hàng loạt từ file Excel
+ *   - Tích hợp thanh toán VietQR động (VietQrPaymentModal)
+ * ==============================================================================
  */
 
-import { useState, useEffect, useMemo } from 'react';
-import { fetchTuitions, checkoutTuition } from '../../api/stubs.js';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  fetchTuitions,
+  checkoutTuition,
+  createTuition,
+  updateTuition,
+  deleteTuition,
+  importTuitions,
+} from '../../api/stubs.js';
+import {
+  exportTuitionsToExcel,
+  downloadTuitionImportTemplate,
+  parseTuitionImportFile,
+} from '../../utils/exportEngine.js';
 import VietQrPaymentModal from '../../components/VietQrPaymentModal.jsx';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -62,6 +82,196 @@ export default function BGHTuitionPage() {
   const [checkoutData, setCheckoutData] = useState(null);
   const [payingRecordId, setPayingRecordId] = useState(null);
 
+  // State Modal Thêm / Sửa khoản thu học phí (CRUD)
+  const [isCrudModalOpen, setIsCrudModalOpen] = useState(false);
+  const [editingRecord, setEditingRecord] = useState(null);
+  const [crudSaving, setCrudSaving] = useState(false);
+  const [crudError, setCrudError] = useState('');
+  const [formData, setFormData] = useState({
+    studentCode: '',
+    studentName: '',
+    className: '',
+    itemName: 'Học phí học kỳ',
+    semester: 'HK1',
+    schoolYear: '2024-2025',
+    amountDue: '',
+    amountPaid: '0',
+  });
+
+  // State Modal Import Excel hàng loạt
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [importRows, setImportRows] = useState([]);
+  const [importFileName, setImportFileName] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState(null);
+  const [importError, setImportError] = useState('');
+  const [deletingId, setDeletingId] = useState(null);
+
+  /**
+   * Tải lại danh sách khoản thu học phí từ API GET /api/tuition
+   */
+  const loadTuitions = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await fetchTuitions();
+      setRecords(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setError(err.message || 'Không thể tải dữ liệu học phí. Vui lòng thử lại sau.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  /**
+   * Mở modal thêm khoản thu học phí mới
+   */
+  const handleOpenCreateModal = () => {
+    setEditingRecord(null);
+    setCrudError('');
+    setFormData({
+      studentCode: '',
+      studentName: '',
+      className: '',
+      itemName: 'Học phí học kỳ',
+      semester: 'HK1',
+      schoolYear: '2024-2025',
+      amountDue: '',
+      amountPaid: '0',
+    });
+    setIsCrudModalOpen(true);
+  };
+
+  /**
+   * Mở modal chỉnh sửa khoản thu học phí hiện có
+   * @param {Object} record - Bản ghi học phí cần chỉnh sửa
+   */
+  const handleOpenEditModal = (record) => {
+    setEditingRecord(record);
+    setCrudError('');
+    setFormData({
+      studentCode: record.student_code || record.studentCode || '',
+      studentName: record.student_name || record.studentName || '',
+      className:   record.class_name   || record.className   || '',
+      itemName:    record.item_name    || record.itemName    || 'Học phí học kỳ',
+      semester:    record.semester     || 'HK1',
+      schoolYear:  record.school_year  || record.schoolYear  || '2024-2025',
+      amountDue:   String(record.amount_due  ?? record.amountDue  ?? ''),
+      amountPaid:  String(record.amount_paid ?? record.amountPaid ?? '0'),
+    });
+    setIsCrudModalOpen(true);
+  };
+
+  /**
+   * Lưu khoản thu (tạo mới hoặc cập nhật) lên Backend
+   * @param {import('react').FormEvent} e
+   */
+  const handleSaveTuition = async (e) => {
+    e.preventDefault();
+    setCrudError('');
+
+    const amountDue = parseFloat(formData.amountDue);
+    const amountPaid = parseFloat(formData.amountPaid || '0');
+    if (!formData.studentCode.trim()) {
+      setCrudError('Vui lòng nhập mã học sinh.');
+      return;
+    }
+    if (!Number.isFinite(amountDue) || amountDue <= 0) {
+      setCrudError('Số tiền phải nộp phải lớn hơn 0.');
+      return;
+    }
+
+    setCrudSaving(true);
+    try {
+      const payload = {
+        studentCode: formData.studentCode.trim().toUpperCase(),
+        studentName: formData.studentName.trim() || undefined,
+        className:   formData.className.trim() || undefined,
+        itemName:    formData.itemName.trim() || 'Học phí học kỳ',
+        semester:    formData.semester,
+        schoolYear:  formData.schoolYear.trim() || '2024-2025',
+        amountDue,
+        amountPaid:  Number.isFinite(amountPaid) && amountPaid >= 0 ? amountPaid : 0,
+      };
+
+      if (editingRecord?.id) {
+        await updateTuition(editingRecord.id, payload);
+      } else {
+        await createTuition(payload);
+      }
+
+      setIsCrudModalOpen(false);
+      await loadTuitions();
+    } catch (err) {
+      setCrudError(err.message || 'Không thể lưu khoản thu học phí.');
+    } finally {
+      setCrudSaving(false);
+    }
+  };
+
+  /**
+   * Xóa khoản thu học phí (có xác nhận và chặn khoản thu đã thanh toán)
+   * @param {Object} record - Bản ghi học phí cần xóa
+   */
+  const handleDeleteTuition = async (record) => {
+    const code = record.student_code || record.studentCode || 'HS';
+    const item = record.item_name || record.itemName || 'khoản thu';
+    if (!window.confirm(`Xác nhận xóa "${item}" của học sinh ${code}?`)) return;
+
+    setDeletingId(record.id);
+    setError(null);
+    try {
+      await deleteTuition(record.id);
+      await loadTuitions();
+    } catch (err) {
+      setError(err.message || 'Không thể xóa khoản thu học phí.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  /**
+   * Xử lý chọn file Excel và parse dữ liệu xem trước khi Import
+   * @param {import('react').ChangeEvent<HTMLInputElement>} e
+   */
+  const handleSelectImportFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportError('');
+    setImportResult(null);
+    setImportFileName(file.name);
+    try {
+      const parsed = await parseTuitionImportFile(file);
+      setImportRows(parsed);
+    } catch (err) {
+      setImportRows([]);
+      setImportError(err.message || 'Không thể đọc file Excel.');
+    }
+  };
+
+  /**
+   * Gửi danh sách dòng hợp lệ từ Excel lên API POST /api/tuition/import
+   */
+  const handleConfirmImport = async () => {
+    const validRows = importRows.filter((r) => !r._error);
+    if (validRows.length === 0) {
+      setImportError('Không có dòng hợp lệ nào để import.');
+      return;
+    }
+
+    setImporting(true);
+    setImportError('');
+    try {
+      const res = await importTuitions(validRows);
+      setImportResult(res);
+      await loadTuitions();
+    } catch (err) {
+      setImportError(err.message || 'Import khoản thu thất bại.');
+    } finally {
+      setImporting(false);
+    }
+  };
+
   // ── Mở modal thanh toán VietQR cho một bản ghi học phí ─────────────────────
   const handleOpenVietQr = async (record) => {
     setPayingRecordId(record.id);
@@ -99,28 +309,8 @@ export default function BGHTuitionPage() {
 
   // ── Fetch on mount ────────────────────────────────────────────────────────
   useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      setLoading(true);
-      setError(null);
-      try {
-        const data = await fetchTuitions();
-        if (!cancelled) {
-          setRecords(Array.isArray(data) ? data : []);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(err.message || 'Không thể tải dữ liệu học phí. Vui lòng thử lại sau.');
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    load();
-    return () => { cancelled = true; };
-  }, []);
+    loadTuitions();
+  }, [loadTuitions]);
 
   // ── Derived: class list ───────────────────────────────────────────────────
   const classOptions = useMemo(() => {
@@ -141,13 +331,12 @@ export default function BGHTuitionPage() {
   const filtered = useMemo(() => {
     return records.filter((r) => {
       const cls = r.class_name || r.className || '';
-      const status = r.status || (
-        parseFloat(r.amount_paid || r.amountPaid || 0) >= parseFloat(r.amount_due || r.amountDue || 0)
-          ? 'paid'
-          : 'unpaid'
-      );
+      const due = parseFloat(r.amount_due || r.amountDue || 0);
+      const paid = parseFloat(r.amount_paid || r.amountPaid || 0);
+      const rawStatus = String(r.status || '').toLowerCase();
+      const normalizedStatus = (rawStatus === 'paid' || (due > 0 && paid >= due)) ? 'paid' : 'unpaid';
       const passClass  = filterClass  === 'all' || cls === filterClass;
-      const passStatus = filterStatus === 'all' || status === filterStatus;
+      const passStatus = filterStatus === 'all' || normalizedStatus === filterStatus;
       return passClass && passStatus;
     });
   }, [records, filterClass, filterStatus]);
@@ -156,13 +345,49 @@ export default function BGHTuitionPage() {
   return (
     <div className="space-y-6 font-sans">
 
-      {/* ── Page Header ── */}
+      {/* ── Page Header & Công cụ CRUD / Excel (KAN-160) ── */}
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-headline-md font-semibold text-[#0f172a]">Quản lý Học phí</h1>
           <p className="text-body-sm text-[#64748b] mt-0.5">
             Tổng hợp tình trạng thu học phí toàn trường — Niên khóa 2024–2025
           </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => exportTuitionsToExcel(filtered, { className: filterClass })}
+            disabled={loading || filtered.length === 0}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#cbd5e1] bg-white hover:bg-[#f8fafc] text-[#0f172a] text-label-sm font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50"
+          >
+            <span className="material-symbols-outlined text-[18px] text-[#15803d]">download</span>
+            <span>Xuất Excel</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setImportRows([]);
+              setImportFileName('');
+              setImportResult(null);
+              setImportError('');
+              setIsImportModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#cbd5e1] bg-white hover:bg-[#f8fafc] text-[#0f172a] text-label-sm font-semibold shadow-xs transition-all cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[18px] text-[#004ac6]">upload_file</span>
+            <span>Import Excel</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenCreateModal}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#004ac6] hover:bg-[#003ea8] text-white text-label-sm font-semibold shadow-xs transition-all cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[18px]">add</span>
+            <span>Thêm khoản thu</span>
+          </button>
         </div>
       </div>
 
@@ -318,7 +543,7 @@ export default function BGHTuitionPage() {
                   const amountDue   = parseFloat(r.amount_due  || r.amountDue  || 0);
                   const amountPaid  = parseFloat(r.amount_paid || r.amountPaid || 0);
                   const receiptNo   = r.receipt_no    || r.receiptNo   || r.receiptNumber || '—';
-                  const isPaid      = r.status === 'paid' || amountPaid >= amountDue;
+                  const isPaid      = String(r.status || '').toLowerCase() === 'paid' || (amountDue > 0 && amountPaid >= amountDue);
 
                   return (
                     <tr key={r.id ?? idx} className="border-b border-[#f1f5f9] hover:bg-[#f8fafc] transition-colors" style={{ height: '44px' }}>
@@ -337,22 +562,43 @@ export default function BGHTuitionPage() {
                       </td>
                       <td className="px-4 py-2 text-[#64748b] text-label-sm whitespace-nowrap">{receiptNo}</td>
                       <td className="px-4 py-2 text-center whitespace-nowrap">
-                        {!isPaid ? (
+                        <div className="inline-flex items-center justify-center gap-1.5">
+                          {!isPaid ? (
+                            <button
+                              type="button"
+                              disabled={payingRecordId === r.id}
+                              onClick={() => handleOpenVietQr(r)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                            >
+                              <span className="material-symbols-outlined text-[14px]">qr_code_2</span>
+                              <span>{payingRecordId === r.id ? 'Đang tạo...' : 'VietQR'}</span>
+                            </button>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-md">
+                              <span className="material-symbols-outlined text-[14px]">verified</span>
+                              Đã thu
+                            </span>
+                          )}
+
                           <button
                             type="button"
-                            disabled={payingRecordId === r.id}
-                            onClick={() => handleOpenVietQr(r)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                            title="Chỉnh sửa khoản thu"
+                            onClick={() => handleOpenEditModal(r)}
+                            className="p-1.5 rounded-lg border border-[#e2e8f0] hover:bg-[#eff4ff] text-[#004ac6] transition-colors cursor-pointer"
                           >
-                            <span className="material-symbols-outlined text-[15px]">qr_code_2</span>
-                            <span>{payingRecordId === r.id ? 'Đang tạo...' : 'Mở VietQR'}</span>
+                            <span className="material-symbols-outlined text-[16px]">edit</span>
                           </button>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-md">
-                            <span className="material-symbols-outlined text-[14px]">verified</span>
-                            Đã thu đủ
-                          </span>
-                        )}
+
+                          <button
+                            type="button"
+                            title={isPaid || amountPaid > 0 ? 'Không thể xóa khoản đã thu tiền' : 'Xóa khoản thu'}
+                            disabled={isPaid || amountPaid > 0 || deletingId === r.id}
+                            onClick={() => handleDeleteTuition(r)}
+                            className="p-1.5 rounded-lg border border-[#e2e8f0] hover:bg-[#fef2f2] text-[#b91c1c] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            <span className="material-symbols-outlined text-[16px]">delete</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -370,6 +616,254 @@ export default function BGHTuitionPage() {
         checkoutData={checkoutData}
         onSuccess={handlePaymentSuccess}
       />
+
+      {/* ── Modal Thêm / Chỉnh sửa Khoản Thu Học Phí (KAN-160) ── */}
+      {isCrudModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="bg-white rounded-2xl border border-[#e2e8f0] shadow-xl w-full max-w-lg overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#e2e8f0] flex items-center justify-between bg-[#f8fafc]">
+              <h3 className="text-base font-bold text-[#0f172a]">
+                {editingRecord ? 'Chỉnh sửa khoản thu học phí' : 'Thêm khoản thu học phí mới'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsCrudModalOpen(false)}
+                className="text-[#64748b] hover:text-[#0f172a] cursor-pointer"
+              >
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveTuition} className="p-6 space-y-4">
+              {crudError && (
+                <div className="p-3 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-xs font-medium">
+                  {crudError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#475569] mb-1">Mã học sinh *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="VD: HS001"
+                    value={formData.studentCode}
+                    onChange={(e) => setFormData({ ...formData, studentCode: e.target.value })}
+                    className="w-full border border-[#cbd5e1] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#004ac6]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#475569] mb-1">Lớp</label>
+                  <input
+                    type="text"
+                    placeholder="VD: 10A1 (tự tra nếu trống)"
+                    value={formData.className}
+                    onChange={(e) => setFormData({ ...formData, className: e.target.value })}
+                    className="w-full border border-[#cbd5e1] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#004ac6]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#475569] mb-1">Tên khoản thu *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="VD: Học phí HK1 2024-2025"
+                  value={formData.itemName}
+                  onChange={(e) => setFormData({ ...formData, itemName: e.target.value })}
+                  className="w-full border border-[#cbd5e1] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#004ac6]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#475569] mb-1">Học kỳ</label>
+                  <select
+                    value={formData.semester}
+                    onChange={(e) => setFormData({ ...formData, semester: e.target.value })}
+                    className="w-full border border-[#cbd5e1] rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-[#004ac6]"
+                  >
+                    <option value="HK1">HK1</option>
+                    <option value="HK2">HK2</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#475569] mb-1">Năm học</label>
+                  <input
+                    type="text"
+                    placeholder="2024-2025"
+                    value={formData.schoolYear}
+                    onChange={(e) => setFormData({ ...formData, schoolYear: e.target.value })}
+                    className="w-full border border-[#cbd5e1] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#004ac6]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#475569] mb-1">Số tiền phải nộp (VNĐ) *</label>
+                  <input
+                    type="number"
+                    min="1000"
+                    step="1000"
+                    required
+                    value={formData.amountDue}
+                    onChange={(e) => setFormData({ ...formData, amountDue: e.target.value })}
+                    className="w-full border border-[#cbd5e1] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#004ac6]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#475569] mb-1">Đã nộp ban đầu (VNĐ)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1000"
+                    value={formData.amountPaid}
+                    onChange={(e) => setFormData({ ...formData, amountPaid: e.target.value })}
+                    className="w-full border border-[#cbd5e1] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#004ac6]"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsCrudModalOpen(false)}
+                  className="px-4 py-2 rounded-lg border border-[#cbd5e1] text-sm font-semibold text-[#475569] hover:bg-[#f8fafc] cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={crudSaving}
+                  className="px-4 py-2 rounded-lg bg-[#004ac6] hover:bg-[#003ea8] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {crudSaving ? 'Đang lưu...' : (editingRecord ? 'Cập nhật' : 'Tạo khoản thu')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal Import Hàng Loạt Khoản Thu Từ Excel (KAN-160) ── */}
+      {isImportModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="bg-white rounded-2xl border border-[#e2e8f0] shadow-xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="px-6 py-4 border-b border-[#e2e8f0] flex items-center justify-between bg-[#f8fafc]">
+              <h3 className="text-base font-bold text-[#0f172a]">Import hàng loạt khoản thu học phí (Excel)</h3>
+              <button
+                type="button"
+                onClick={() => setIsImportModalOpen(false)}
+                className="text-[#64748b] hover:text-[#0f172a] cursor-pointer"
+              >
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 overflow-y-auto">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-[#f8fafc] border border-[#e2e8f0]">
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-[#0f172a]">Bước 1: Tải file mẫu chuẩn hoặc chọn file Excel (.xlsx)</p>
+                  <p className="text-xs text-[#64748b]">Cột bắt buộc: MaHocSinh, PhaiNop. Tùy chọn: HoTen, Lop, KhoanThu, HocKy, NamHoc, DaNop.</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={downloadTuitionImportTemplate}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-xs font-semibold text-[#0f172a] cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">download</span>
+                    Tải file mẫu
+                  </button>
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#004ac6] hover:bg-[#003ea8] text-xs font-semibold text-white cursor-pointer">
+                    <span className="material-symbols-outlined text-[16px]">folder_open</span>
+                    <span>Chọn file Excel</span>
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls"
+                      onChange={handleSelectImportFile}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {importFileName && (
+                <p className="text-xs text-[#475569]">
+                  File đã chọn: <strong>{importFileName}</strong> ({importRows.length} dòng)
+                </p>
+              )}
+
+              {importError && (
+                <div className="p-3 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-xs font-medium">
+                  {importError}
+                </div>
+              )}
+
+              {importResult && (
+                <div className="p-3 rounded-lg bg-[#f0fdf4] border border-[#86efac] text-[#15803d] text-xs font-medium">
+                  Đã import thành công <strong>{importResult.inserted}</strong> khoản thu.
+                  {importResult.skipped?.length > 0 && ` Bỏ qua ${importResult.skipped.length} dòng lỗi.`}
+                </div>
+              )}
+
+              {importRows.length > 0 && (
+                <div className="border border-[#e2e8f0] rounded-xl overflow-x-auto max-h-64">
+                  <table className="w-full text-xs border-collapse">
+                    <thead className="bg-[#f8fafc] border-b border-[#e2e8f0]">
+                      <tr>
+                        <th className="px-3 py-2 text-left">Dòng</th>
+                        <th className="px-3 py-2 text-left">Mã HS</th>
+                        <th className="px-3 py-2 text-left">Khoản thu</th>
+                        <th className="px-3 py-2 text-right">Phải nộp</th>
+                        <th className="px-3 py-2 text-left">Kiểm tra</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {importRows.map((row, idx) => (
+                        <tr key={idx} className="border-b border-[#f1f5f9]">
+                          <td className="px-3 py-1.5 text-[#64748b]">{row._row}</td>
+                          <td className="px-3 py-1.5 font-mono font-semibold">{row.studentCode || '—'}</td>
+                          <td className="px-3 py-1.5">{row.itemName}</td>
+                          <td className="px-3 py-1.5 text-right">{fmtCurrency(row.amountDue)}</td>
+                          <td className="px-3 py-1.5">
+                            {row._error ? (
+                              <span className="text-[#b91c1c] font-medium">{row._error}</span>
+                            ) : (
+                              <span className="text-[#15803d] font-medium">Hợp lệ</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            <div className="px-6 py-4 border-t border-[#e2e8f0] flex justify-end gap-2 bg-[#f8fafc]">
+              <button
+                type="button"
+                onClick={() => setIsImportModalOpen(false)}
+                className="px-4 py-2 rounded-lg border border-[#cbd5e1] text-sm font-semibold text-[#475569] hover:bg-white cursor-pointer"
+              >
+                Đóng
+              </button>
+              <button
+                type="button"
+                disabled={importing || importRows.filter((r) => !r._error).length === 0}
+                onClick={handleConfirmImport}
+                className="px-4 py-2 rounded-lg bg-[#004ac6] hover:bg-[#003ea8] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {importing ? 'Đang import...' : `Import ${importRows.filter((r) => !r._error).length} dòng hợp lệ`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

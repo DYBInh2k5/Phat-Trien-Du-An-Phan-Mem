@@ -149,6 +149,235 @@ export class TuitionService {
   }
 
   /**
+   * Tạo mới một khoản thu học phí (dành cho BGH/Kế toán - PBI-43)
+   * @async
+   * @param {Object} payload - Dữ liệu khoản thu đầu vào
+   * @param {string} payload.studentCode - Mã học sinh (bắt buộc)
+   * @param {string} [payload.studentName] - Họ tên học sinh (tự tra cứu nếu bỏ trống)
+   * @param {string} [payload.className] - Tên lớp (tự tra cứu nếu bỏ trống)
+   * @param {string} [payload.itemName] - Tên khoản thu (VD: Học phí HK1)
+   * @param {string} [payload.semester='HK1'] - Học kỳ
+   * @param {string} [payload.schoolYear='2024-2025'] - Năm học
+   * @param {number|string} payload.amountDue - Số tiền phải nộp (> 0)
+   * @param {number|string} [payload.amountPaid=0] - Số tiền đã nộp ban đầu (>= 0)
+   * @param {Object|null} [currentUser=null] - Tài khoản BGH thực hiện thao tác
+   * @returns {Promise<Tuition>} Thực thể Tuition vừa được lưu
+   * @throws {Error} Khi thiếu mã học sinh hoặc số tiền phải nộp không hợp lệ
+   */
+  async createTuition(payload = {}, currentUser = null) {
+    const studentCode = String(payload.studentCode || payload.student_code || '').trim().toUpperCase();
+    if (!studentCode) {
+      throw new Error('Vui lòng nhập mã học sinh (studentCode).');
+    }
+
+    const amountDue = parseFloat(payload.amountDue ?? payload.amount_due ?? 0);
+    if (!Number.isFinite(amountDue) || amountDue <= 0) {
+      throw new Error('Số tiền phải nộp (amountDue) phải lớn hơn 0.');
+    }
+
+    const amountPaid = parseFloat(payload.amountPaid ?? payload.amount_paid ?? 0);
+    if (!Number.isFinite(amountPaid) || amountPaid < 0) {
+      throw new Error('Số tiền đã nộp (amountPaid) không hợp lệ.');
+    }
+
+    // Tự động tra cứu họ tên và lớp từ StudentRepository nếu người dùng chưa nhập
+    let studentName = payload.studentName ?? payload.student_name ?? null;
+    let className = payload.className ?? payload.class_name ?? null;
+    if ((!studentName || !className) && this.studentRepo?.findByStudentCode) {
+      const student = await this.studentRepo.findByStudentCode(studentCode);
+      if (student) {
+        studentName = studentName || student.full_name || student.fullName || null;
+        className = className || student.class_name || student.className || null;
+      }
+    }
+
+    // Tự động suy luận trạng thái khoản thu dựa trên số tiền đã nộp so với phải nộp
+    let status = 'UNPAID';
+    if (amountPaid >= amountDue) {
+      status = 'PAID';
+    } else if (amountPaid > 0) {
+      status = 'PARTIAL';
+    }
+
+    const entity = new Tuition({
+      studentCode,
+      studentName: studentName || studentCode,
+      className: className || '—',
+      itemName: String(payload.itemName ?? payload.item_name ?? 'Học phí học kỳ').trim(),
+      semester: String(payload.semester || 'HK1').trim(),
+      schoolYear: String(payload.schoolYear ?? payload.school_year ?? '2024-2025').trim(),
+      amountDue,
+      amountPaid,
+      status,
+      receiptNo: payload.receiptNo ?? payload.receipt_no ?? null,
+    });
+
+    const created = await this.tuitionRepo.save(entity);
+
+    if (this.auditLogger) {
+      this.auditLogger.log(currentUser || { username: 'bgh', role: 'BGH' }, 'CREATE_TUITION', 'tuitions', String(created.id || studentCode), {
+        studentCode,
+        itemName: entity.itemName,
+        amountDue,
+      });
+    }
+
+    return created;
+  }
+
+  /**
+   * Cập nhật thông tin khoản thu học phí hiện có theo ID (dành cho BGH/Kế toán - PBI-43)
+   * @async
+   * @param {number|string} id - ID khoản thu cần chỉnh sửa
+   * @param {Object} payload - Dữ liệu cập nhật
+   * @param {Object|null} [currentUser=null] - Tài khoản BGH thực hiện thao tác
+   * @returns {Promise<Tuition>} Thực thể Tuition sau khi cập nhật
+   * @throws {Error} Khi không tìm thấy khoản thu hoặc dữ liệu số tiền không hợp lệ
+   */
+  async updateTuition(id, payload = {}, currentUser = null) {
+    const existing = await this.tuitionRepo.findById(id);
+    if (!existing) {
+      const err = new Error(`Không tìm thấy khoản thu học phí có ID: ${id}`);
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const studentCode = String(payload.studentCode ?? payload.student_code ?? existing.studentCode ?? '').trim().toUpperCase();
+    if (!studentCode) {
+      throw new Error('Mã học sinh không được để trống.');
+    }
+
+    const amountDue = payload.amountDue !== undefined || payload.amount_due !== undefined
+      ? parseFloat(payload.amountDue ?? payload.amount_due)
+      : existing.amountDue;
+    if (!Number.isFinite(amountDue) || amountDue <= 0) {
+      throw new Error('Số tiền phải nộp (amountDue) phải lớn hơn 0.');
+    }
+
+    const amountPaid = payload.amountPaid !== undefined || payload.amount_paid !== undefined
+      ? parseFloat(payload.amountPaid ?? payload.amount_paid)
+      : existing.amountPaid;
+    if (!Number.isFinite(amountPaid) || amountPaid < 0) {
+      throw new Error('Số tiền đã nộp (amountPaid) không hợp lệ.');
+    }
+
+    // Tự động tính lại trạng thái dựa trên tỷ lệ đã nộp / phải nộp
+    let status = 'UNPAID';
+    if (amountPaid >= amountDue) {
+      status = 'PAID';
+    } else if (amountPaid > 0) {
+      status = 'PARTIAL';
+    }
+
+    const updated = await this.tuitionRepo.updateDetails(id, {
+      studentCode,
+      studentName: payload.studentName ?? payload.student_name ?? existing.studentName,
+      className: payload.className ?? payload.class_name ?? existing.className,
+      semester: payload.semester ?? existing.semester ?? 'HK1',
+      schoolYear: payload.schoolYear ?? payload.school_year ?? existing.schoolYear ?? '2024-2025',
+      itemName: payload.itemName ?? payload.item_name ?? existing.itemName,
+      amountDue,
+      amountPaid,
+      status,
+      receiptNo: payload.receiptNo ?? payload.receipt_no ?? existing.receiptNo ?? null,
+    });
+
+    if (this.auditLogger) {
+      this.auditLogger.log(currentUser || { username: 'bgh', role: 'BGH' }, 'UPDATE_TUITION', 'tuitions', String(id), {
+        studentCode,
+        amountDue,
+        amountPaid,
+        status,
+      });
+    }
+
+    return updated;
+  }
+
+  /**
+   * Xóa một khoản thu học phí theo ID (chặn xóa các khoản đã phát sinh thanh toán PAID/PARTIAL)
+   * @async
+   * @param {number|string} id - ID khoản thu cần xóa
+   * @param {Object|null} [currentUser=null] - Tài khoản BGH thực hiện thao tác
+   * @returns {Promise<{ deleted: boolean, id: number|string }>}
+   * @throws {Error} Khi không tìm thấy hoặc khoản thu đã có phát sinh thanh toán
+   */
+  async deleteTuition(id, currentUser = null) {
+    const existing = await this.tuitionRepo.findById(id);
+    if (!existing) {
+      const err = new Error(`Không tìm thấy khoản thu học phí có ID: ${id}`);
+      err.statusCode = 404;
+      throw err;
+    }
+
+    // Ràng buộc nghiệp vụ kế toán: không cho xóa khoản thu đã thanh toán hoặc đã thu một phần
+    if (String(existing.status).toUpperCase() === 'PAID' || Number(existing.amountPaid) > 0) {
+      throw new Error('Không thể xóa khoản thu đã phát sinh thanh toán (PAID/PARTIAL).');
+    }
+
+    const deleted = await this.tuitionRepo.deleteById(id);
+    if (!deleted) {
+      throw new Error(`Không thể xóa khoản thu học phí ID: ${id}`);
+    }
+
+    if (this.auditLogger) {
+      this.auditLogger.log(currentUser || { username: 'bgh', role: 'BGH' }, 'DELETE_TUITION', 'tuitions', String(id), {
+        studentCode: existing.studentCode,
+        itemName: existing.itemName,
+      });
+    }
+
+    return { deleted: true, id };
+  }
+
+  /**
+   * Import hàng loạt khoản thu học phí từ file Excel (Bỏ qua dòng lỗi, trả về báo cáo chi tiết)
+   * @async
+   * @param {Array<Object>} rows - Danh sách các dòng khoản thu đã parse từ Excel
+   * @param {Object|null} [currentUser=null] - Tài khoản BGH thực hiện import
+   * @returns {Promise<{ inserted: number, skipped: Array<{ row: number, studentCode: string, reason: string }>, items: Array<Tuition> }>}
+   */
+  async importTuitions(rows = [], currentUser = null) {
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new Error('Danh sách khoản thu import đang trống.');
+    }
+
+    const items = [];
+    const skipped = [];
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i] || {};
+      const rowNumber = row._row || i + 2;
+      const studentCode = String(row.studentCode || row.student_code || '').trim().toUpperCase();
+
+      try {
+        const created = await this.createTuition(row, currentUser);
+        items.push(created);
+      } catch (err) {
+        skipped.push({
+          row: rowNumber,
+          studentCode: studentCode || '—',
+          reason: err.message || 'Dữ liệu không hợp lệ',
+        });
+      }
+    }
+
+    if (this.auditLogger) {
+      this.auditLogger.log(currentUser || { username: 'bgh', role: 'BGH' }, 'IMPORT_TUITIONS', 'tuitions', 'bulk', {
+        total: rows.length,
+        inserted: items.length,
+        skipped: skipped.length,
+      });
+    }
+
+    return {
+      inserted: items.length,
+      skipped,
+      items,
+    };
+  }
+
+  /**
    * Khởi tạo phiên thanh toán Checkout và sinh mã VietQR động chuẩn NAPAS EMVCo
    * @async
    * @param {number|string} tuitionId - ID khoản học phí cần đóng

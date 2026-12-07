@@ -764,6 +764,63 @@ export const fetchTuitionReceipt = async (paymentId) => {
   return data.data;
 };
 
+// ── Tuition CRUD & Import Excel API (KAN-160 / PBI-43) ────────────────────────
+
+/**
+ * Tạo mới khoản thu học phí (POST /api/tuition - chỉ BGH).
+ * @param {{ studentCode: string, studentName?: string, className?: string, itemName?: string, semester?: string, schoolYear?: string, amountDue: number, amountPaid?: number }} payload
+ * @returns {Promise<Object>} Bản ghi khoản thu vừa tạo
+ * @throws {Error} Khi dữ liệu không hợp lệ hoặc không có quyền BGH
+ */
+export const createTuition = async (payload) => {
+  const data = await apiClient('/tuition', { method: 'POST', body: payload });
+  if (!data?.success) throw new Error(data?.message || 'Thêm khoản thu học phí thất bại');
+  return data.data ?? data;
+};
+
+/**
+ * Cập nhật thông tin khoản thu học phí (PUT /api/tuition/:id - chỉ BGH).
+ * @param {number|string} id - ID khoản thu cần cập nhật
+ * @param {Object} payload - Các trường cần cập nhật
+ * @returns {Promise<Object>} Bản ghi khoản thu sau khi cập nhật
+ * @throws {Error} Khi không tìm thấy khoản thu hoặc dữ liệu không hợp lệ
+ */
+export const updateTuition = async (id, payload) => {
+  const data = await apiClient(`/tuition/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: payload,
+  });
+  if (!data?.success) throw new Error(data?.message || 'Cập nhật khoản thu học phí thất bại');
+  return data.data ?? data;
+};
+
+/**
+ * Xóa khoản thu học phí (DELETE /api/tuition/:id - chỉ BGH).
+ * @param {number|string} id - ID khoản thu cần xóa
+ * @returns {Promise<Object>} Kết quả xóa
+ * @throws {Error} Khi khoản thu đã có phát sinh thanh toán (PAID/PARTIAL) hoặc không tìm thấy
+ */
+export const deleteTuition = async (id) => {
+  const data = await apiClient(`/tuition/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  if (!data?.success) throw new Error(data?.message || 'Xóa khoản thu học phí thất bại');
+  return data;
+};
+
+/**
+ * Import hàng loạt khoản thu học phí từ Excel (POST /api/tuition/import - chỉ BGH).
+ * @param {Array<Object>} rows - Danh sách khoản thu đã parse từ file Excel
+ * @returns {Promise<{ inserted: number, skipped: Array<Object>, items: Array<Object> }>}
+ * @throws {Error} Khi danh sách rỗng hoặc backend từ chối
+ */
+export const importTuitions = async (rows) => {
+  const data = await apiClient('/tuition/import', {
+    method: 'POST',
+    body: { tuitions: rows },
+  });
+  if (!data?.success) throw new Error(data?.message || 'Import danh sách học phí thất bại');
+  return data.data ?? { inserted: 0, skipped: [], items: [] };
+};
+
 
 // ── Student CRUD API (UC-QLHS: Thêm/Sửa/Xóa học sinh) ───────────────────────
 

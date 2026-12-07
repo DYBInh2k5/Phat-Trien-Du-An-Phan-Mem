@@ -51,6 +51,83 @@ export class TuitionController {
   }
 
   /**
+   * POST /api/tuition - Tạo mới khoản thu học phí (chỉ BGH - PBI-43)
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async createTuition(req, res) {
+    try {
+      const created = await this.tuitionService.createTuition(req.body ?? {}, req.user);
+      return res.status(201).json({
+        success: true,
+        message: 'Thêm khoản thu học phí thành công.',
+        data: created,
+      });
+    } catch (err) {
+      return res.status(err.statusCode || 400).json({ success: false, message: err.message });
+    }
+  }
+
+  /**
+   * PUT /api/tuition/:id - Cập nhật thông tin khoản thu học phí (chỉ BGH - PBI-43)
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async updateTuition(req, res) {
+    try {
+      const updated = await this.tuitionService.updateTuition(req.params.id, req.body ?? {}, req.user);
+      return res.json({
+        success: true,
+        message: 'Cập nhật khoản thu học phí thành công.',
+        data: updated,
+      });
+    } catch (err) {
+      return res.status(err.statusCode || 400).json({ success: false, message: err.message });
+    }
+  }
+
+  /**
+   * DELETE /api/tuition/:id - Xóa khoản thu học phí (chỉ BGH - PBI-43)
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async deleteTuition(req, res) {
+    try {
+      const result = await this.tuitionService.deleteTuition(req.params.id, req.user);
+      return res.json({
+        success: true,
+        message: 'Đã xóa khoản thu học phí.',
+        data: result,
+      });
+    } catch (err) {
+      return res.status(err.statusCode || 400).json({ success: false, message: err.message });
+    }
+  }
+
+  /**
+   * POST /api/tuition/import - Import hàng loạt khoản thu học phí từ Excel (chỉ BGH - PBI-43)
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async importTuitions(req, res) {
+    try {
+      const rows = req.body?.tuitions || req.body?.rows || [];
+      const result = await this.tuitionService.importTuitions(rows, req.user);
+      return res.json({
+        success: true,
+        message: `Đã import thành công ${result.inserted} khoản thu.`,
+        data: result,
+      });
+    } catch (err) {
+      return res.status(err.statusCode || 400).json({ success: false, message: err.message });
+    }
+  }
+
+  /**
    * POST /api/tuition/:id/checkout - Khởi tạo phiên thanh toán Checkout và sinh mã VietQR
    * @async
    * @param {import('express').Request} req
