@@ -683,12 +683,13 @@ const TUITION_COLUMN_ALIASES = {
   itemName:    ['khoanthu', 'tenkhoanthu', 'noidung', 'itemname', 'feetype'],
   semester:    ['hocky', 'ky', 'semester'],
   schoolYear:  ['namhoc', 'nienkhoa', 'schoolyear'],
-  amountDue:   ['phainop', 'sotienphainop', 'sotien', 'hocphi', 'amountdue'],
-  amountPaid:  ['danop', 'sotiendanop', 'dathu', 'amountpaid'],
+  amountDue:   ['phainop', 'phainopvnd', 'sotienphainop', 'sotien', 'hocphi', 'amountdue'],
+  amountPaid:  ['danop', 'danopvnd', 'sotiendanop', 'dathu', 'amountpaid'],
 };
 
 /**
  * Đọc và parse file Excel import khoản thu học phí thành danh sách bản ghi chuẩn.
+ * Hỗ trợ cả file mẫu (MaHocSinh, PhaiNop) lẫn file xuất từ hệ thống (Phải nộp (VNĐ), Đã nộp (VNĐ)).
  * @param {File} file - File Excel người dùng tải lên
  * @returns {Promise<Array<Object>>} Danh sách bản ghi kèm _row và _error
  */
@@ -714,10 +715,27 @@ export function parseTuitionImportFile(file) {
         const sampleRow = raw[0];
         const colMap = {};
 
+        // Loại bỏ dấu ngoặc đơn/vuông (VD: "Phải nộp (VNĐ)" -> "phainopvnd") khi so khớp tên cột
+        const stripPunctuation = (key) => normalizeKey(key).replace(/[()[\]{}.,:/\\]/g, '');
+
+        // Pass 1: Khớp chính xác theo alias
         for (const excelKey of Object.keys(sampleRow)) {
-          const nk = normalizeKey(excelKey);
+          const nk = stripPunctuation(excelKey);
           for (const [fieldName, aliases] of Object.entries(TUITION_COLUMN_ALIASES)) {
             if (aliases.includes(nk)) {
+              colMap[excelKey] = fieldName;
+              break;
+            }
+          }
+        }
+
+        // Pass 2: Khớp theo tiền tố (fallback cho cột có đơn vị/chú thích đi kèm)
+        for (const excelKey of Object.keys(sampleRow)) {
+          if (colMap[excelKey]) continue;
+          const nk = stripPunctuation(excelKey);
+          for (const [fieldName, aliases] of Object.entries(TUITION_COLUMN_ALIASES)) {
+            if (Object.values(colMap).includes(fieldName)) continue;
+            if (aliases.some((alias) => nk.startsWith(alias) || alias.startsWith(nk))) {
               colMap[excelKey] = fieldName;
               break;
             }
