@@ -1032,3 +1032,44 @@ export const rejectTuitionPayment = async (paymentId, reason = '') => {
   if (!data?.success) throw new Error(data?.message || 'Từ chối giao dịch thất bại');
   return data.data ?? data;
 };
+
+// ── PBI-69: SystemSettingsPage mở rộng ─────────────────────────────────────
+
+/** Tạo lớp học mới. POST /api/classes */
+export const createClass = async ({ className, gradeLevel }) => {
+  const data = await apiClient('/classes', { method: 'POST', body: { className, gradeLevel } });
+  if (!data?.success) throw new Error(data?.message || 'Tạo lớp thất bại');
+  return data.data ?? data;
+};
+
+/** Tạo môn học mới. POST /api/subjects */
+export const createSubject = async ({ name, code }) => {
+  const data = await apiClient('/subjects', { method: 'POST', body: { name, code } });
+  if (!data?.success) throw new Error(data?.message || 'Tạo môn thất bại');
+  return data.data ?? data;
+};
+
+/** Lấy danh sách liên kết phụ huynh-HS. GET /api/parent-students */
+export const fetchParentStudents = async () => {
+  try {
+    const data = await apiClient('/parent-students');
+    return data?.data ?? (Array.isArray(data) ? data : []);
+  } catch { return []; }
+};
+
+/** Tạo liên kết PH-HS. POST /api/parent-students */
+export const createParentStudentLink = async ({ parentUserId, studentCode }) => {
+  const data = await apiClient('/parent-students', {
+    method: 'POST',
+    body: { parentUserId, studentCode },
+  });
+  if (!data?.success) throw new Error(data?.message || 'Tạo liên kết thất bại');
+  return data.data ?? data;
+};
+
+/** Xóa liên kết PH-HS. DELETE /api/parent-students/:id */
+export const deleteParentStudentLink = async (id) => {
+  const data = await apiClient(`/parent-students/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  if (!data?.success) throw new Error(data?.message || 'Xóa liên kết thất bại');
+  return data;
+};
