@@ -16,7 +16,7 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
-import { crc16Ccitt, generateVietQrPayload, formatTlv } from '../utils/vietQrHelper.js';
+import { crc16Ccitt, generateVietQrPayload, formatTlv, buildVietQrData } from '../utils/vietQrHelper.js';
 import { Tuition } from '../entities/Tuition.js';
 import { TuitionService } from '../services/TuitionService.js';
 import { TuitionController } from '../controllers/TuitionController.js';
@@ -75,6 +75,25 @@ describe('A. VietQR EMVCo & CRC16 Helper Tests', () => {
     assert.strictEqual(entity.isPaid(), true);
     assert.strictEqual(entity.status, 'PAID');
     assert.strictEqual(entity.receiptNo, 'BL-20261202-9999');
+  });
+
+  test('buildVietQrData sinh URL ảnh SePay QR (https://qr.sepay.vn/img) thay cho img.vietqr.io', () => {
+    const res = buildVietQrData({
+      bin: '970422',
+      bankName: 'MBBank',
+      accountNo: '0388888888',
+      amount: 1500000,
+      orderCode: 'HPSEPAY001',
+    });
+
+    assert.strictEqual(res.qrProvider, 'SEPAY');
+    assert.ok(res.sepayQrUrl.startsWith('https://qr.sepay.vn/img?'));
+    assert.ok(res.sepayQrUrl.includes('acc=0388888888'));
+    assert.ok(res.sepayQrUrl.includes('bank=MBBank'));
+    assert.ok(res.sepayQrUrl.includes('amount=1500000'));
+    assert.ok(res.sepayQrUrl.includes('des=HPSEPAY001'));
+    assert.strictEqual(res.qrImageUrl, res.sepayQrUrl);
+    assert.strictEqual(res.qrDataUrl, res.sepayQrUrl);
   });
 });
 

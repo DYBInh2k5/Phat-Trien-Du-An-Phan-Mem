@@ -405,14 +405,16 @@ export class TuitionService {
     const activeSession = await this.paymentRepo.findActiveSessionByTuitionId(tuitionId);
 
     const bankBin = process.env.VIETQR_BANK_BIN || '970422';
-    const bankName = process.env.VIETQR_BANK_NAME || 'MBBank';
-    const bankAccountNo = process.env.VIETQR_ACCOUNT_NO || '0388888888';
-    const bankAccountName = process.env.VIETQR_ACCOUNT_NAME || 'TRUONG THPT CHUYEN HTQLLH';
+    const bankName = process.env.SEPAY_BANK_CODE || process.env.VIETQR_BANK_NAME || 'MBBank';
+    const bankAccountNo = process.env.SEPAY_ACCOUNT_NO || process.env.VIETQR_ACCOUNT_NO || '0388888888';
+    const bankAccountName = process.env.SEPAY_ACCOUNT_NAME || process.env.VIETQR_ACCOUNT_NAME || 'TRUONG THPT CHUYEN HTQLLH';
 
     if (activeSession) {
       const currentOrderCode = activeSession.order_code || activeSession.orderCode;
+      // Sinh mã QR thanh toán qua cổng SePay QR
       const qrData = this.qrBuilder({
         bin: bankBin,
+        bankName,
         accountNo: bankAccountNo,
         accountName: bankAccountName,
         amount: parseFloat(activeSession.amount),
@@ -445,7 +447,7 @@ export class TuitionService {
       tuitionId: tuition.id,
       studentCode: tuition.studentCode,
       amount: remainingAmount,
-      paymentMethod: 'VIETQR',
+      paymentMethod: 'SEPAY_QR',
       bankBin,
       bankAccountNo,
       status: 'OPEN',
@@ -453,8 +455,10 @@ export class TuitionService {
       note: `Thanh toan hoc phi ${tuition.studentCode} - ${tuition.semester || 'HK1'}`,
     });
 
+    // Sinh mã QR động SePay (https://qr.sepay.vn/img) để phụ huynh quét và đối soát qua Webhook SePay
     const qrData = this.qrBuilder({
       bin: bankBin,
+      bankName,
       accountNo: bankAccountNo,
       accountName: bankAccountName,
       amount: remainingAmount,

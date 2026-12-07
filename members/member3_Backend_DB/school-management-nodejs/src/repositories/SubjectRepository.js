@@ -114,4 +114,60 @@ export class SubjectRepository {
     memSubjects.push(created);
     return created;
   }
+
+  /**
+   * Cập nhật thông tin môn học theo ID hoặc mã môn (PBI-44)
+   * @async
+   * @param {number|string} id - ID số nguyên hoặc mã môn (code)
+   * @param {{ code?: string, name?: string, credits?: number }} s - Dữ liệu cập nhật
+   * @returns {Promise<Object|null>}
+   */
+  async update(id, s) {
+    const isNumeric = /^\d+$/.test(String(id));
+    const whereCol = isNumeric ? 'id' : 'code';
+    const res = await query(
+      `UPDATE subjects
+       SET code = COALESCE($1, code),
+           name = COALESCE($2, name),
+           credits = COALESCE($3, credits)
+       WHERE ${whereCol} = $4 RETURNING *`,
+      [s.code || null, s.name || null, s.credits ? Number(s.credits) : null, id]
+    );
+    if (res && res.rows) return res.rows[0] ?? null;
+
+    const idx = isNumeric
+      ? memSubjects.findIndex(item => item.id === parseInt(id, 10))
+      : memSubjects.findIndex(item => item.code === id);
+    if (idx === -1) return null;
+    memSubjects[idx] = {
+      ...memSubjects[idx],
+      code: s.code || memSubjects[idx].code,
+      name: s.name || memSubjects[idx].name,
+      credits: s.credits ? Number(s.credits) : memSubjects[idx].credits,
+    };
+    return memSubjects[idx];
+  }
+
+  /**
+   * Xóa môn học theo ID hoặc mã môn (PBI-44)
+   * @async
+   * @param {number|string} id - ID số nguyên hoặc mã môn (code)
+   * @returns {Promise<Object|null>}
+   */
+  async deleteById(id) {
+    const isNumeric = /^\d+$/.test(String(id));
+    const whereCol = isNumeric ? 'id' : 'code';
+    const res = await query(
+      `DELETE FROM subjects WHERE ${whereCol} = $1 RETURNING *`,
+      [id]
+    );
+    if (res && res.rows) return res.rows[0] ?? null;
+
+    const idx = isNumeric
+      ? memSubjects.findIndex(item => item.id === parseInt(id, 10))
+      : memSubjects.findIndex(item => item.code === id);
+    if (idx === -1) return null;
+    const [removed] = memSubjects.splice(idx, 1);
+    return removed;
+  }
 }

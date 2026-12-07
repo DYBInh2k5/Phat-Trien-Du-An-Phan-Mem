@@ -84,23 +84,40 @@ export function generateVietQrPayload({ bin = '970422', accountNo = '0388888888'
 }
 
 /**
- * Sinh URL ảnh QR VietQR chuẩn thông qua API ảnh công khai của VietQR
- * và fallback dữ liệu SVG nội suy nếu môi trường offline.
+ * Sinh URL ảnh QR động thông qua cổng SePay QR (https://qr.sepay.vn/img)
+ * kết hợp tạo chuỗi EMVCo Payload chuẩn NAPAS phục vụ đối soát tự động qua Webhook SePay.
  * @param {Object} options
- * @returns {{ qrDataUrl: string, qrImageUrl: string, emvcoPayload: string }}
+ * @param {string} [options.bin='970422'] - Mã BIN 6 số của ngân hàng thụ hưởng
+ * @param {string} [options.bankName='MBBank'] - Mã/tên ngắn ngân hàng theo chuẩn SePay (ví dụ: MBBank, ACB, Vietcombank)
+ * @param {string} [options.accountNo='0388888888'] - Số tài khoản ngân hàng thụ hưởng đã liên kết SePay
+ * @param {string} [options.accountName='TRUONG THPT CHUYEN HTQLLH'] - Tên chủ tài khoản
+ * @param {number} [options.amount=0] - Số tiền cần thanh toán (VNĐ)
+ * @param {string} [options.orderCode=''] - Mã đơn hàng duy nhất làm nội dung chuyển khoản (ví dụ: HP1764...)
+ * @returns {{ emvcoPayload: string, sepayQrUrl: string, qrImageUrl: string, qrDataUrl: string, qrProvider: string }}
  */
-export function buildVietQrData({ bin = '970422', accountNo = '0388888888', accountName = 'TRUONG THPT CHUYEN HTQLLH', amount = 0, orderCode = '' }) {
+export function buildVietQrData({
+  bin = '970422',
+  bankName = process.env.SEPAY_BANK_CODE || process.env.VIETQR_BANK_NAME || 'MBBank',
+  accountNo = '0388888888',
+  accountName = 'TRUONG THPT CHUYEN HTQLLH',
+  amount = 0,
+  orderCode = '',
+}) {
   const emvcoPayload = generateVietQrPayload({ bin, accountNo, amount, orderCode });
-  
-  // Link ảnh trực tiếp từ API img.vietqr.io chuẩn hóa
-  const qrImageUrl = `https://img.vietqr.io/image/${bin}-${accountNo}-compact2.png?amount=${Math.round(amount)}&addInfo=${encodeURIComponent(orderCode)}&accountName=${encodeURIComponent(accountName)}`;
-  
-  // Trả về cả payload EMVCo và các đường link hỗ trợ
+
+  // Chuẩn hóa tham số cho API tạo ảnh QR của SePay: https://qr.sepay.vn/img
+  const sepayBank = encodeURIComponent(bankName || bin);
+  const sepayAcc = encodeURIComponent(accountNo);
+  const roundedAmount = Math.round(amount);
+  const sepayDes = encodeURIComponent(orderCode);
+  const sepayQrUrl = `https://qr.sepay.vn/img?acc=${sepayAcc}&bank=${sepayBank}&amount=${roundedAmount}&des=${sepayDes}&template=compact`;
+
   return {
     emvcoPayload,
-    qrImageUrl,
-    // Trả về data url SVG placeholder chuẩn khi render offline
-    qrDataUrl: qrImageUrl
+    sepayQrUrl,
+    qrImageUrl: sepayQrUrl,
+    qrDataUrl: sepayQrUrl,
+    qrProvider: 'SEPAY',
   };
 }
 

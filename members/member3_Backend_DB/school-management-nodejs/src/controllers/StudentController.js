@@ -196,6 +196,9 @@ export class StudentController {
       const updated = await this.studentService.updateStudent(req.params.id, req.body);
       return res.json(updated);
     } catch (err) {
+      if (err.code === 'OPTIMISTIC_LOCK_CONFLICT') {
+        return res.status(409).json({ success: false, code: err.code, message: err.message });
+      }
       return res.status(400).json({ success: false, message: err.message });
     }
   }

@@ -145,7 +145,7 @@ export class TuitionController {
       const session = await this.tuitionService.createCheckoutSession(tuitionId, studentCode, req.user);
       return res.json({
         success: true,
-        message: 'Khởi tạo phiên thanh toán VietQR thành công.',
+        message: 'Khởi tạo phiên thanh toán SePay QR thành công.',
         data: session,
       });
     } catch (err) {

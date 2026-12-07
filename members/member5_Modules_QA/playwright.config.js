@@ -52,7 +52,8 @@ export default defineConfig({
 
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:5173',
-    channel: 'chrome',
+    // Trên CI (Linux) dùng Chromium cài qua Playwright; ở máy local Windows dùng Google Chrome
+    channel: process.env.CI ? undefined : 'chrome',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     viewport: { width: 1440, height: 900 },
@@ -60,10 +61,10 @@ export default defineConfig({
 
   projects: [
     {
-      name: 'Google Chrome',
+      name: process.env.CI ? 'Chromium' : 'Google Chrome',
       use: {
         ...devices['Desktop Chrome'],
-        channel: 'chrome',
+        channel: process.env.CI ? undefined : 'chrome',
       },
     },
   ],

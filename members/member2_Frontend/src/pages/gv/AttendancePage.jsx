@@ -1,4 +1,4 @@
-﻿/**
+/**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
  * ==============================================================================
@@ -20,6 +20,7 @@ import {
   fetchScheduleTemplates, fetchStudents,
 } from '../../api/stubs.js';
 import StatusBadge from '../../components/shared/StatusBadge.jsx';
+import { exportToExcel } from '../../utils/exportEngine.js';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -329,13 +330,40 @@ export default function AttendancePage() {
     <div className="space-y-6">
 
       {/* ── Page header ── */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-headline-md font-semibold text-[#0b1c30]">Điểm danh chuyên cần</h1>
           <p className="text-body-sm text-[#64748b] mt-0.5">
             Ghi nhận trạng thái có mặt · Điểm danh 2 cấp theo tiết học (UAT-06)
           </p>
         </div>
+        <button
+          type="button"
+          disabled={classStudents.length === 0}
+          onClick={() => {
+            const statusText = { present: 'Có mặt', absent: 'Vắng', late: 'Đi muộn', excused: 'Có phép' };
+            const headers = ['STT', 'Mã HS', 'Họ và tên', 'Lớp', 'Ngày', 'Tiết', 'Môn học', 'Trạng thái', 'Đi trễ (phút)'];
+            const rows = classStudents.map((st, idx) => {
+              const s = attendanceMap[st.id] || 'present';
+              return [
+                idx + 1,
+                st.id,
+                st.name,
+                selectedClass,
+                selectedDate,
+                selectedPeriod === 0 ? 'Đầu giờ' : `Tiết ${selectedPeriod}`,
+                subjectName || '—',
+                statusText[s] || s,
+                s === 'late' ? (lateMinutesMap[st.id] || 0) : 0,
+              ];
+            });
+            exportToExcel(`DiemDanh_${selectedClass}_${selectedDate}`, 'Điểm danh', headers, rows);
+          }}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#16a34a] hover:bg-[#15803d] disabled:opacity-50 text-white text-body-sm font-medium shadow-xs transition cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-[18px]">download</span>
+          Xuất Excel
+        </button>
       </div>
 
       {/* ── Filter bar ── */}

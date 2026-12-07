@@ -26,12 +26,12 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
-    "concurrently": "^9.1.2",
+    "concurrently": "^10.0.7",
     "cypress": "^16.4.0"
   },
   "dependencies": {
     "@neon/config": "^1.14.6",
-    "@neon/env": "^2.1.9",
+    "@neon/env": "^2.1.11",
     "htqllh-school-management": "file:",
     "xlsx-js-style": "^1.2.0"
   }
