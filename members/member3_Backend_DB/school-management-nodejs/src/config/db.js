@@ -189,8 +189,11 @@ export async function initDatabaseSchema() {
         id SERIAL PRIMARY KEY,
         code VARCHAR(20) UNIQUE NOT NULL,
         name VARCHAR(50) NOT NULL,
-        credits INT DEFAULT 1
+        credits INT DEFAULT 1,
+        evaluation_mode VARCHAR(20) NOT NULL DEFAULT 'SCORE'
       );
+      -- Bổ sung cột evaluation_mode (SCORE/COMMENT) theo chuẩn Thông tư 22 (KAN-150)
+      ALTER TABLE subjects ADD COLUMN IF NOT EXISTS evaluation_mode VARCHAR(20) NOT NULL DEFAULT 'SCORE';
       CREATE TABLE IF NOT EXISTS schedules (
         id SERIAL PRIMARY KEY,
         class_id   VARCHAR(30) NOT NULL,

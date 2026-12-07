@@ -19,6 +19,8 @@ import assert from 'node:assert/strict';
 import { AuditLogger } from '../utils/AuditLogger.js';
 import { UnitOfWork } from '../utils/UnitOfWork.js';
 import { GradeBookService } from '../services/GradeBookService.js';
+import { Subject } from '../entities/Subject.js';
+import { GradeBook } from '../entities/GradeBook.js';
 
 // ============================================================
 // Inline resolveEffectiveClassName logic
@@ -362,5 +364,70 @@ describe('G. GradeBookService Constructor DI & Kiểm tra khóa sổ qua Entity 
     assert.equal(res.length, 1);
     assert.equal(committed, true);
     assert.equal(loggedAction, 'GRADE_BATCH_UPDATE');
+  });
+});
+
+// ============================================================
+// TESTS – H. Môn học Đánh giá bằng Nhận xét (Đ/CĐ) – KAN-150 / PBI-33
+// ============================================================
+describe('H. Môn học Đánh giá bằng Nhận xét (Đ/CĐ) – KAN-150', () => {
+  it('Entity Subject nhận diện chính xác evaluationMode SCORE và COMMENT', () => {
+    const gdtc = new Subject({ code: 'GDTC', name: 'Giáo dục thể chất', evaluation_mode: 'COMMENT' });
+    const toan = new Subject({ code: 'TOAN', name: 'Toán' });
+    assert.equal(gdtc.isCommentEvaluated(), true);
+    assert.equal(toan.isCommentEvaluated(), false);
+  });
+
+  it('Entity GradeBook với evaluationMode COMMENT không tính ĐTBmhk (trả về null)', () => {
+    const gb = new GradeBook({
+      studentCode: 'HS001',
+      subjectName: 'Giáo dục thể chất',
+      evaluationMode: 'COMMENT',
+      gradeLetter: 'Đ',
+    });
+    const avg = gb.calculateAverage();
+    assert.equal(avg, null);
+    assert.equal(gb.averageScore, null);
+  });
+
+  it('GradeBookService.calculateTBM chuẩn hóa Đạt/Chưa đạt thành Đ/CĐ và đặt averageScore = null', () => {
+    const passed = GradeBookService.calculateTBM({ gradeLetter: 'Đạt' }, 'COMMENT');
+    assert.equal(passed.averageScore, null);
+    assert.equal(passed.gradeLetter, 'Đ');
+
+    const failed = GradeBookService.calculateTBM({ gradeLetter: 'Chưa đạt' }, 'COMMENT');
+    assert.equal(failed.averageScore, null);
+    assert.equal(failed.gradeLetter, 'CĐ');
+  });
+
+  it('GradeBookService.calculateTBM từ chối giá trị nhận xét không hợp lệ', () => {
+    assert.throws(
+      () => GradeBookService.calculateTBM({ gradeLetter: 'Xuất sắc' }, 'COMMENT'),
+      /Chỉ chấp nhận "Đ"/
+    );
+  });
+
+  it('saveGrade tự động tra cứu SubjectRepository để xử lý môn COMMENT không cần truyền cờ', async () => {
+    let savedPayload = null;
+    const service = new GradeBookService({
+      gradeBookRepo: {
+        save: async (gb) => { savedPayload = gb; return gb; },
+      },
+      subjectRepo: {
+        findByCodeOrName: async (name) => (name === 'GDTC' ? { code: 'GDTC', name: 'Giáo dục thể chất', evaluation_mode: 'COMMENT' } : null),
+      },
+    });
+
+    const saved = await service.saveGrade({
+      studentCode: 'HS001',
+      subjectName: 'GDTC',
+      gradeLetter: 'Đ',
+      scoreOral: 9,
+    });
+
+    assert.equal(saved.averageScore, null);
+    assert.equal(saved.scoreOral, null);
+    assert.equal(saved.gradeLetter, 'Đ');
+    assert.equal(savedPayload.evaluationMode, 'COMMENT');
   });
 });

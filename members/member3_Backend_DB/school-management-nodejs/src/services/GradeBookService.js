@@ -126,8 +126,9 @@ export class GradeBookService {
     }));
 
     const subjects = rawSubjects.map((s) => ({
-      id:   s.code || s.name,
-      name: s.name,
+      id:             s.code || s.name,
+      name:           s.name,
+      evaluationMode: s.evaluation_mode || s.evaluationMode || 'SCORE',
     }));
 
     const students = rawStudents.map((s) => ({
@@ -154,6 +155,7 @@ export class GradeBookService {
       scoreMidTerm:   g.score_mid_term   != null ? parseFloat(g.score_mid_term)   : null,
       scoreFinalTerm: g.score_final_term != null ? parseFloat(g.score_final_term) : null,
       averageScore:   g.average_score    != null ? parseFloat(g.average_score)    : null,
+      gradeLetter:    g.grade_letter || g.gradeLetter || '',
       status:         g.status,
     }));
 
@@ -188,9 +190,12 @@ export class GradeBookService {
           score1Hour:     item.score1Hour,
           scoreMidTerm:   item.scoreMidTerm,
           scoreFinalTerm: item.scoreFinalTerm,
+          gradeLetter:    item.gradeLetter ?? item.grade_letter ?? null,
+          evaluationMode: item.evaluationMode ?? item.evaluation_mode ?? null,
           status:         'APPROVED',
         };
-        const calculated = this.calculateTBM(gb);
+        const mode = await this.resolveEvaluationMode(gb.subjectName, gb.evaluationMode);
+        const calculated = this.calculateTBM(gb, mode);
         const saved = await this.gradeBookRepo.save(calculated, uow);
         results.push(saved);
       }
@@ -250,7 +255,8 @@ export class GradeBookService {
       }
     }
 
-    const calculated = this.calculateTBM(gradeBook);
+    const mode = await this.resolveEvaluationMode(gradeBook.subjectName ?? gradeBook.subject_name, gradeBook.evaluationMode ?? gradeBook.evaluation_mode);
+    const calculated = this.calculateTBM(gradeBook, mode);
     const saved = await this.gradeBookRepo.save(calculated);
 
     if (this.auditLogger) {
@@ -292,7 +298,8 @@ export class GradeBookService {
             throw new Error(`Điểm của học sinh ${gb.studentCode || gb.student_code} đã bị khóa sổ.`);
           }
         }
-        const calculated = this.calculateTBM(gb);
+        const mode = await this.resolveEvaluationMode(gb.subjectName ?? gb.subject_name, gb.evaluationMode ?? gb.evaluation_mode);
+        const calculated = this.calculateTBM(gb, mode);
         const saved = await this.gradeBookRepo.save(calculated, uow);
         savedList.push(saved);
       }
@@ -495,11 +502,76 @@ export class GradeBookService {
   }
 
   /**
-   * Thuật toán tính Điểm trung bình môn học kỳ (ĐTBmhk) theo Quy chế Thông tư 22/2021/TT-BGDĐT
-   * @param {Object} gb - Bản ghi điểm học sinh
-   * @returns {Object} Bản ghi đã bổ sung averageScore và gradeLetter
+   * Chuẩn hóa kết quả đánh giá bằng nhận xét theo Thông tư 22 (Đạt / Chưa đạt)
+   * @param {string|null|undefined} rawValue - Giá trị nhập vào ('Đ', 'Đạt', 'CĐ', 'Chưa đạt')
+   * @returns {string} 'Đ', 'CĐ' hoặc 'Chưa xếp loại'
+   * @throws {Error} Khi giá trị nhận xét không hợp lệ
    */
-  static calculateTBM(gb) {
+  static normalizeCommentResult(rawValue) {
+    if (rawValue === null || rawValue === undefined || String(rawValue).trim() === '' || String(rawValue).trim() === 'Chưa xếp loại') {
+      return 'Chưa xếp loại';
+    }
+    const norm = String(rawValue).trim().toUpperCase();
+    if (['Đ', 'D', 'ĐẠT', 'DAT'].includes(norm)) return 'Đ';
+    if (['CĐ', 'CD', 'CHƯA ĐẠT', 'CHUA DAT'].includes(norm)) return 'CĐ';
+    throw new Error(`Kết quả đánh giá nhận xét không hợp lệ ("${rawValue}"). Chỉ chấp nhận "Đ" (Đạt) hoặc "CĐ" (Chưa đạt).`);
+  }
+
+  /**
+   * Xác định hình thức đánh giá ('SCORE' hoặc 'COMMENT') của môn học từ SubjectRepository hoặc tên/mã môn
+   * @async
+   * @param {string} subjectIdentifier - Mã hoặc tên môn học
+   * @param {string|null} [explicitMode=null] - Chế độ truyền tường minh nếu có
+   * @returns {Promise<'SCORE'|'COMMENT'>}
+   */
+  async resolveEvaluationMode(subjectIdentifier, explicitMode = null) {
+    if (explicitMode) {
+      return String(explicitMode).toUpperCase() === 'COMMENT' ? 'COMMENT' : 'SCORE';
+    }
+    if (subjectIdentifier && this.subjectRepo?.findByCodeOrName) {
+      const subject = await this.subjectRepo.findByCodeOrName(subjectIdentifier);
+      if (subject) {
+        return String(subject.evaluation_mode || subject.evaluationMode || 'SCORE').toUpperCase() === 'COMMENT'
+          ? 'COMMENT'
+          : 'SCORE';
+      }
+    }
+    const norm = String(subjectIdentifier || '').trim().toLowerCase();
+    if (['gdtc', 'nghethuat', 'giáo dục thể chất', 'nghệ thuật', 'hoạt động trải nghiệm'].includes(norm)) {
+      return 'COMMENT';
+    }
+    return 'SCORE';
+  }
+
+  /**
+   * Thuật toán tính Điểm trung bình môn học kỳ (ĐTBmhk) hoặc xử lý Môn đánh giá Nhận xét (Đ/CĐ)
+   * theo Quy chế Thông tư 22/2021/TT-BGDĐT (KAN-150 / PBI-33)
+   * @param {Object} gb - Bản ghi điểm học sinh
+   * @param {'SCORE'|'COMMENT'|null} [evaluationMode=null] - Hình thức đánh giá môn học
+   * @returns {Object} Bản ghi đã bổ sung averageScore (null nếu COMMENT) và gradeLetter
+   */
+  static calculateTBM(gb, evaluationMode = null) {
+    const mode = String(evaluationMode || gb.evaluationMode || gb.evaluation_mode || 'SCORE').toUpperCase();
+
+    // Môn đánh giá bằng nhận xét (Đ/CĐ): không tính vào ĐTBmhk, lưu kết quả Đ/CĐ vào gradeLetter
+    if (mode === 'COMMENT') {
+      const resultLabel = GradeBookService.normalizeCommentResult(gb.gradeLetter ?? gb.grade_letter ?? gb.commentResult);
+      gb.evaluationMode = 'COMMENT';
+      gb.evaluation_mode = 'COMMENT';
+      gb.scoreOral = null;
+      gb.scoreOral2 = null;
+      gb.score15m = null;
+      gb.score15m2 = null;
+      gb.score1Hour = null;
+      gb.scoreMidTerm = null;
+      gb.scoreFinalTerm = null;
+      gb.averageScore = null;
+      gb.average_score = null;
+      gb.gradeLetter = resultLabel;
+      gb.grade_letter = resultLabel;
+      return gb;
+    }
+
     GradeBookService.validateScoreRange(gb.scoreOral ?? gb.score_oral, 'Miệng (lần 1)');
     GradeBookService.validateScoreRange(gb.scoreOral2 ?? gb.score_oral_2, 'Miệng (lần 2)');
     GradeBookService.validateScoreRange(gb.score15m ?? gb.score_15m, '15 phút (lần 1)');
@@ -538,9 +610,10 @@ export class GradeBookService {
   /**
    * Phương thức cá thể ủy quyền sang thuật toán tính ĐTBmhk tĩnh
    * @param {Object} gb - Bản ghi điểm học sinh
+   * @param {'SCORE'|'COMMENT'|null} [evaluationMode=null] - Hình thức đánh giá môn học
    * @returns {Object}
    */
-  calculateTBM(gb) {
-    return GradeBookService.calculateTBM(gb);
+  calculateTBM(gb, evaluationMode = null) {
+    return GradeBookService.calculateTBM(gb, evaluationMode);
   }
 }

@@ -16,9 +16,11 @@ import { querySafe as query } from '../config/db.js';
 
 // Dữ liệu môn học dự phòng khi chưa kết nối PostgreSQL
 const memSubjects = [
-  { id: 1, code: 'TOAN', name: 'Toán', credits: 4 },
-  { id: 2, code: 'VAN', name: 'Ngữ văn', credits: 4 },
-  { id: 3, code: 'ANH', name: 'Tiếng Anh', credits: 3 }
+  { id: 1, code: 'TOAN', name: 'Toán', credits: 4, evaluation_mode: 'SCORE', evaluationMode: 'SCORE' },
+  { id: 2, code: 'VAN', name: 'Ngữ văn', credits: 4, evaluation_mode: 'SCORE', evaluationMode: 'SCORE' },
+  { id: 3, code: 'ANH', name: 'Tiếng Anh', credits: 3, evaluation_mode: 'SCORE', evaluationMode: 'SCORE' },
+  { id: 4, code: 'GDTC', name: 'Giáo dục thể chất', credits: 1, evaluation_mode: 'COMMENT', evaluationMode: 'COMMENT' },
+  { id: 5, code: 'NGHETHUAT', name: 'Nghệ thuật', credits: 1, evaluation_mode: 'COMMENT', evaluationMode: 'COMMENT' }
 ];
 
 /**
@@ -32,23 +34,59 @@ export class SubjectRepository {
    */
   async findAll() {
     const res = await query('SELECT * FROM subjects ORDER BY code ASC');
-    if (res && res.rows) return res.rows;
+    if (res && res.rows) {
+      return res.rows.map((r) => ({
+        ...r,
+        evaluationMode: r.evaluation_mode || r.evaluationMode || 'SCORE',
+      }));
+    }
     return memSubjects;
   }
 
   /**
-   * Thêm mới một môn học vào cơ sở dữ liệu
+   * Tìm môn học theo mã hoặc tên môn học (không phân biệt hoa thường)
    * @async
-   * @param {{ code: string, name: string, credits?: number }} s - Thông tin môn học
+   * @param {string} identifier - Mã môn (GDTC) hoặc tên môn (Giáo dục thể chất)
+   * @returns {Promise<Object|null>}
+   */
+  async findByCodeOrName(identifier) {
+    if (!identifier) return null;
+    const res = await query(
+      'SELECT * FROM subjects WHERE UPPER(code) = UPPER($1) OR LOWER(name) = LOWER($1) LIMIT 1',
+      [String(identifier).trim()]
+    );
+    if (res && res.rows && res.rows[0]) {
+      const r = res.rows[0];
+      return { ...r, evaluationMode: r.evaluation_mode || 'SCORE' };
+    }
+    const norm = String(identifier).trim().toLowerCase();
+    return memSubjects.find((s) => s.code.toLowerCase() === norm || s.name.toLowerCase() === norm) || null;
+  }
+
+  /**
+   * Thêm mới một môn học vào cơ sở dữ liệu (hỗ trợ SCORE hoặc COMMENT)
+   * @async
+   * @param {{ code: string, name: string, credits?: number, evaluationMode?: string }} s - Thông tin môn học
    * @returns {Promise<Object>}
    */
   async create(s) {
+    const mode = String(s.evaluationMode || s.evaluation_mode || 'SCORE').toUpperCase() === 'COMMENT' ? 'COMMENT' : 'SCORE';
     const res = await query(
-      'INSERT INTO subjects (code, name, credits) VALUES ($1, $2, $3) RETURNING *',
-      [s.code, s.name, s.credits || 1]
+      'INSERT INTO subjects (code, name, credits, evaluation_mode) VALUES ($1, $2, $3, $4) RETURNING *',
+      [s.code, s.name, s.credits || 1, mode]
     );
-    if (res && res.rows && res.rows[0]) return res.rows[0];
-    const created = { id: memSubjects.length + 1, code: s.code, name: s.name, credits: s.credits || 1 };
+    if (res && res.rows && res.rows[0]) {
+      const r = res.rows[0];
+      return { ...r, evaluationMode: r.evaluation_mode || mode };
+    }
+    const created = {
+      id: memSubjects.length + 1,
+      code: s.code,
+      name: s.name,
+      credits: s.credits || 1,
+      evaluation_mode: mode,
+      evaluationMode: mode,
+    };
     memSubjects.push(created);
     return created;
   }

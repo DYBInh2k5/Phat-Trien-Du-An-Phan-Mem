@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS subjects (
   id SERIAL PRIMARY KEY,
   code VARCHAR(20) UNIQUE NOT NULL,
   name VARCHAR(50) NOT NULL,
-  credits INT DEFAULT 1
+  credits INT DEFAULT 1,
+  evaluation_mode VARCHAR(20) NOT NULL DEFAULT 'SCORE' CHECK (evaluation_mode IN ('SCORE', 'COMMENT'))
 );
 
 -- 2. Bảng Danh mục Lớp học (school_classes)
@@ -96,7 +97,7 @@ CREATE TABLE IF NOT EXISTS grade_books (
   score_1hour NUMERIC(3, 1) DEFAULT 0.0,
   score_mid_term NUMERIC(3, 1) DEFAULT 0.0,
   score_final_term NUMERIC(3, 1) DEFAULT 0.0,
-  average_score NUMERIC(3, 1) DEFAULT 0.0,
+  average_score NUMERIC(3, 1) DEFAULT NULL,
   grade_letter VARCHAR(20) DEFAULT 'Chưa xếp loại',
   teacher_name VARCHAR(100),
   status VARCHAR(20) DEFAULT 'APPROVED',
