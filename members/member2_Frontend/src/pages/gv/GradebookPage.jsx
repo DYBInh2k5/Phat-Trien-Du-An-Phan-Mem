@@ -1522,7 +1522,10 @@ export default function GradebookPage() {
               }}
               className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition-all">
               <option value="ALL">Tất cả môn</option>
-              {subjects.map((sub) => <option key={sub.id} value={sub.id}>{sub.name}</option>)}
+              {subjects.filter((sub, idx, arr) => {
+                const norm = String(sub.name || '').trim().toLowerCase().replace(/^toán học$/, 'toán');
+                return arr.findIndex((x) => String(x.name || '').trim().toLowerCase().replace(/^toán học$/, 'toán') === norm) === idx;
+              }).map((sub) => <option key={sub.id} value={sub.id}>{sub.name}</option>)}
             </select>
           </div>
 

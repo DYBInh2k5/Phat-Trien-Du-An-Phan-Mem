@@ -125,7 +125,25 @@ export class GradeBookService {
       name: c.class_name,
     }));
 
-    const subjects = rawSubjects.map((s) => ({
+    // Loại bỏ các môn học trùng lặp do dữ liệu cũ có cả mã tiếng Anh (MATH/LIT/ENG...) và mã tiếng Việt (TOAN/VAN/ANH...)
+    const LEGACY_EN_CODES = new Set(['MATH', 'LIT', 'ENG', 'PHYS', 'CHEM', 'BIO', 'HIST', 'GEO']);
+    const normalizeSubjectKey = (name) => String(name || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^toán học$/, 'toán');
+
+    const subjectMap = new Map();
+    for (const s of rawSubjects) {
+      const key = normalizeSubjectKey(s.name);
+      if (!key) continue;
+      const existing = subjectMap.get(key);
+      // Ưu tiên giữ bản ghi dùng mã chuẩn tiếng Việt (không nằm trong LEGACY_EN_CODES)
+      if (!existing || (LEGACY_EN_CODES.has(String(existing.code || '').toUpperCase()) && !LEGACY_EN_CODES.has(String(s.code || '').toUpperCase()))) {
+        subjectMap.set(key, s);
+      }
+    }
+
+    const subjects = Array.from(subjectMap.values()).map((s) => ({
       id:             s.code || s.name,
       name:           s.name,
       evaluationMode: s.evaluation_mode || s.evaluationMode || 'SCORE',

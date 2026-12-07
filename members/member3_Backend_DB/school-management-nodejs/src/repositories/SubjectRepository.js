@@ -23,24 +23,48 @@ const memSubjects = [
   { id: 5, code: 'NGHETHUAT', name: 'Nghệ thuật', credits: 1, evaluation_mode: 'COMMENT', evaluationMode: 'COMMENT' }
 ];
 
+// Bộ mã môn học tiếng Anh cũ có thể tồn tại song song trong CSDL cần được ưu tiên loại bỏ khi trùng tên
+const LEGACY_EN_CODES = new Set(['MATH', 'LIT', 'ENG', 'PHYS', 'CHEM', 'BIO', 'HIST', 'GEO']);
+
+/**
+ * Chuẩn hóa tên môn học và loại bỏ các bản ghi trùng lặp giữa bộ mã tiếng Anh cũ và bộ mã tiếng Việt chuẩn.
+ * @param {Array<Object>} rows - Danh sách bản ghi môn học từ CSDL
+ * @returns {Array<Object>} Danh sách môn học đã lọc trùng và chuẩn hóa evaluationMode
+ */
+function deduplicateSubjects(rows = []) {
+  const subjectMap = new Map();
+  for (const s of rows) {
+    const key = String(s.name || '').trim().toLowerCase().replace(/^toán học$/, 'toán');
+    if (!key) continue;
+    const existing = subjectMap.get(key);
+    const isExistingLegacy = existing && LEGACY_EN_CODES.has(String(existing.code || '').toUpperCase());
+    const isCurrentLegacy = LEGACY_EN_CODES.has(String(s.code || '').toUpperCase());
+
+    if (!existing || (isExistingLegacy && !isCurrentLegacy)) {
+      subjectMap.set(key, {
+        ...s,
+        evaluationMode: s.evaluation_mode || s.evaluationMode || 'SCORE',
+      });
+    }
+  }
+  return Array.from(subjectMap.values());
+}
+
 /**
  * Lớp SubjectRepository - Quản lý danh mục môn học
  */
 export class SubjectRepository {
   /**
-   * Lấy toàn bộ danh sách môn học sắp xếp theo mã môn
+   * Lấy toàn bộ danh sách môn học (đã lọc trùng lặp giữa mã cũ/mới) sắp xếp theo mã môn
    * @async
    * @returns {Promise<Array<Object>>}
    */
   async findAll() {
     const res = await query('SELECT * FROM subjects ORDER BY code ASC');
     if (res && res.rows) {
-      return res.rows.map((r) => ({
-        ...r,
-        evaluationMode: r.evaluation_mode || r.evaluationMode || 'SCORE',
-      }));
+      return deduplicateSubjects(res.rows);
     }
-    return memSubjects;
+    return deduplicateSubjects(memSubjects);
   }
 
   /**
