@@ -1,18 +1,26 @@
+import { readFileSync } from 'node:fs';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import pinoHttp from 'pino-http';
+import swaggerUi from 'swagger-ui-express';
+import { buildRouter } from './common/http/route.js';
 import { createErrorHandler } from './common/middleware/error-handler.js';
 import { notFoundHandler } from './common/middleware/not-found.js';
 import { requestId } from './common/middleware/request-id.js';
 import { buildContainer } from './container.js';
+import { buildOpenApi } from './docs/openapi.js';
 
 export const API_PREFIX = '/api/v1';
 
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+
 /** Tạo express app (KHÔNG listen) để dễ test. */
-export function createApp({ config, pool, logger }) {
+export function createApp({ config, pool, logger, pusher, redis, google }) {
   const app = express();
-  const container = buildContainer({ config, pool, logger });
+  const container = buildContainer({ config, pool, logger, pusher, redis, google });
+  // server.js start/stop dispatcher; test gọi app.locals.dispatcher.runNow()
+  app.locals.dispatcher = container.dispatcher;
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.nodeEnv === 'production' ? 1 : false);
@@ -24,43 +32,60 @@ export function createApp({ config, pool, logger }) {
       logger,
       genReqId: (req) => req.id,
       quietReqLogger: true,
-      customLogLevel: (_req, res, err) => {
-        if (err || res.statusCode >= 500) {
-          return 'error';
-        }
-        return res.statusCode >= 400 ? 'warn' : 'info';
+      autoLogging: { ignore: (req) => req.url === '/health' },
+      customLogLevel: (_req, res, err) =>
+        err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
+      serializers: {
+        req: (req) => ({ id: req.id, method: req.method, url: req.url }),
+        res: (res) => ({ statusCode: res.statusCode }),
       },
-      serializers: { req: (req) => ({ id: req.id, method: req.method, url: req.url }) },
     }),
   );
   app.use(helmet());
   app.use(cors({ origin: config.corsOrigins.length > 0 ? config.corsOrigins : false }));
   app.use(express.json({ limit: '1mb' }));
+  if (container.dispatcher) {
+    // Request ghi thành công có thể vừa tạo thông báo => đánh thức dispatcher (không poll DB liên tục).
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res.on('finish', () => res.statusCode < 400 && container.dispatcher.kick());
+      }
+      next();
+    });
+  }
 
-  app.get('/health', async (_req, res) => {
+  const health = async (req, res) => {
     try {
       await pool.query('SELECT 1');
-      res.json({ success: true, data: { status: 'ok' } });
+      res.json({ success: true, data: { status: 'ok', database: 'up', version } });
     } catch {
       res.status(503).json({
         success: false,
         error: { code: 'INTERNAL_ERROR', message: 'Database không sẵn sàng' },
+        requestId: req.id,
       });
     }
-  });
+  };
+  app.get('/health', health);
+  app.get(`${API_PREFIX}/health`, health);
 
-  const routes = [{ method: 'GET', path: '/health' }];
-  for (const { path, router } of container.routers) {
-    const base = `${API_PREFIX}${path === '/' ? '' : path}`;
-    app.use(base, router);
-    for (const layer of router.stack.filter((item) => item.route)) {
-      for (const method of Object.keys(layer.route.methods)) {
-        const sub = layer.route.path === '/' ? '' : layer.route.path;
-        routes.push({ method: method.toUpperCase(), path: `${base}${sub}` });
-      }
-    }
+  if (config.swaggerEnabled) {
+    const spec = buildOpenApi(container.modules, { apiPrefix: API_PREFIX, version });
+    app.get(`${API_PREFIX}/openapi.json`, (_req, res) => res.json(spec));
+    app.get('/', (_req, res) => res.redirect(`${API_PREFIX}/docs/`));
+    app.use(
+      `${API_PREFIX}/docs`,
+      swaggerUi.serve,
+      swaggerUi.setup(spec, {
+        customSiteTitle: 'HTQLLH API',
+        swaggerOptions: { persistAuthorization: true, displayRequestDuration: true },
+      }),
+    );
   }
-  app.locals.routes = routes; // server.js in ra lúc khởi động (kiểu "Mapped {...} route" của Nest)
+
+  for (const module of container.modules) {
+    app.use(`${API_PREFIX}${module.prefix}`, buildRouter(module, container));
+  }
 
   app.use(notFoundHandler);
   app.use(createErrorHandler({ logger, isProduction: config.nodeEnv === 'production' }));

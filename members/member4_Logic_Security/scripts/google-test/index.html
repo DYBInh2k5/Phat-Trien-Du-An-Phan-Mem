@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Thử đăng nhập Google – HTQLLH</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root { color-scheme: light dark; --line: #8884; --muted: #888; --ok: #1a7f37; --err: #cf222e; }
+    body { font: 15px/1.5 system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.4rem; margin-bottom: .25rem; }
+    .muted { color: var(--muted); font-size: .9rem; }
+    section { border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.2rem; margin: 1rem 0; }
+    h2 { font-size: 1.05rem; margin: 0 0 .6rem; }
+    label { display: block; margin: .4rem 0 .15rem; font-size: .9rem; }
+    input { width: 100%; box-sizing: border-box; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+    button { font: inherit; padding: .45rem .9rem; border-radius: 6px; border: 1px solid var(--line); cursor: pointer; margin: .5rem .4rem 0 0; }
+    button.primary { background: #0969da; color: #fff; border-color: #0969da; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .status { font-weight: 600; }
+    .ok { color: var(--ok); } .err { color: var(--err); }
+    pre { background: #8881; border-radius: 6px; padding: .7rem; overflow: auto; max-height: 340px; white-space: pre-wrap; word-break: break-word; font-size: .82rem; }
+    ol { padding-left: 1.2rem; margin: .3rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Thử đăng nhập bằng Google</h1>
+  <p class="muted">Trang dev, chỉ chạy trên máy. API: <code id="api"></code></p>
+
+  <section>
+    <h2>Cách thử</h2>
+    <ol>
+      <li><b>Gmail bất kỳ:</b> bấm nút Google, rồi bấm <b>Đăng nhập bằng Google</b>. Lần đầu sẽ tự tạo tài khoản HS
+        (<code>newAccount: true</code>), lần sau vào lại đúng tài khoản đó.</li>
+      <li><b>Tài khoản có sẵn</b> (ví dụ <code>HS001</code>): đăng nhập mật khẩu ở mục 1, lấy token Google, bấm
+        <b>Liên kết Google</b>; từ đó đăng nhập bằng Google được.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>1. Tài khoản hệ thống</h2>
+    <p>Trạng thái: <span id="who" class="status">chưa đăng nhập</span></p>
+    <label for="username">Tên đăng nhập</label>
+    <input id="username" value="HS001" autocomplete="username" />
+    <label for="password">Mật khẩu</label>
+    <input id="password" type="password" autocomplete="current-password" />
+    <button type="button" class="primary" id="btn-login">Đăng nhập bằng mật khẩu</button>
+    <button type="button" id="btn-logout" disabled>Đăng xuất</button>
+  </section>
+
+  <section>
+    <h2>2. Google</h2>
+    <div id="gbtn"></div>
+    <p id="gstate" class="muted">Chưa có ID token. Mỗi token dùng được khoảng 1 giờ.</p>
+    <button type="button" class="primary" id="btn-google-login" disabled>Đăng nhập bằng Google</button>
+    <button type="button" id="btn-link" disabled>Liên kết Google (cần mật khẩu ở mục 1)</button>
+    <button type="button" id="btn-identities" disabled>Xem liên kết</button>
+    <button type="button" id="btn-unlink" disabled>Hủy liên kết</button>
+  </section>
+
+  <section>
+    <h2>Kết quả</h2>
+    <p id="result-status" class="status muted">Chưa gọi API.</p>
+    <pre id="result">—</pre>
+  </section>
+
+  <script>
+    const CONFIG = /*__CONFIG__*/null;
+    const $ = (id) => document.getElementById(id);
+    const state = { accessToken: null, refreshToken: null, idToken: null, user: null };
+    $('api').textContent = CONFIG?.apiBase ?? '(không có)';
+
+    // Ẩn token trong kết quả hiển thị
+    const redact = (value) =>
+      JSON.parse(JSON.stringify(value, (k, v) =>
+        /token$/i.test(k) && typeof v === 'string' ? `${v.slice(0, 12)}… (${v.length} ký tự)` : v));
+
+    function show(label, status, body) {
+      const ok = status >= 200 && status < 300;
+      const el = $('result-status');
+      el.className = `status ${ok ? 'ok' : 'err'}`;
+      el.textContent = `${label}: HTTP ${status}${body?.error?.code ? ` ${body.error.code}` : ''}`;
+      if (body?.error?.code === 'GOOGLE_NOT_LINKED') {
+        el.textContent += ' — Google này chưa gắn với tài khoản nào: đăng nhập mật khẩu ở mục 1, lấy token Google rồi bấm Liên kết trước.';
+      }
+      $('result').textContent = JSON.stringify(redact(body), null, 2);
+    }
+
+    async function api(label, method, path, body) {
+      try {
+        const res = await fetch(`${CONFIG.apiBase}${path}`, {
+          method,
+          headers: {
+            ...(body ? { 'content-type': 'application/json' } : {}),
+            ...(state.accessToken ? { authorization: `Bearer ${state.accessToken}` } : {}),
+          },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        const json = await res.json().catch(() => null);
+        show(label, res.status, json);
+        return { status: res.status, body: json };
+      } catch (err) {
+        show(label, 0, { error: { message: `Không gọi được API (server chạy chưa? CORS?): ${err.message}` } });
+        return { status: 0, body: null };
+      }
+    }
+
+    function render() {
+      const logged = Boolean(state.accessToken);
+      $('who').textContent = logged ? `${state.user.username} (${state.user.fullName ?? ''})` : 'chưa đăng nhập';
+      $('who').className = `status ${logged ? 'ok' : ''}`;
+      $('btn-logout').disabled = !logged;
+      $('btn-identities').disabled = !logged;
+      $('btn-unlink').disabled = !logged;
+      $('btn-link').disabled = !logged || !state.idToken;
+      $('btn-google-login').disabled = !state.idToken;
+    }
+
+    function setSession(data) {
+      state.accessToken = data.accessToken;
+      state.refreshToken = data.refreshToken;
+      state.user = data.user;
+      render();
+    }
+
+    $('btn-login').onclick = async () => {
+      const r = await api('Đăng nhập mật khẩu', 'POST', '/auth/login', {
+        username: $('username').value.trim(),
+        password: $('password').value,
+      });
+      if (r.status === 200) {
+        setSession(r.body.data);
+        $('result-status').textContent += r.body.data.newAccount
+          ? ' — Tài khoản HS MỚI vừa được tạo (chưa gắn học sinh)'
+          : ' — Vào tài khoản đã liên kết';
+      }
+    };
+
+    $('btn-logout').onclick = async () => {
+      await api('Đăng xuất', 'POST', '/auth/logout');
+      Object.assign(state, { accessToken: null, refreshToken: null, user: null });
+      render();
+    };
+
+    // Token Google chỉ dùng 1 lần cho mỗi thao tác => xóa sau khi gửi để buộc lấy token mới
+    const useIdToken = () => {
+      const t = state.idToken;
+      state.idToken = null;
+      $('gstate').textContent = 'Đã dùng token. Bấm nút Google lần nữa để lấy token mới.';
+      render();
+      return t;
+    };
+
+    $('btn-google-login').onclick = async () => {
+      const r = await api('Đăng nhập Google', 'POST', '/auth/google', { idToken: useIdToken() });
+      if (r.status === 200) setSession(r.body.data);
+    };
+
+    $('btn-link').onclick = async () => {
+      if (!$('password').value) {
+        show('Liên kết Google', 0, { error: { message: 'Nhập mật khẩu ở mục 1 trước.' } });
+        return;
+      }
+      await api('Liên kết Google', 'POST', '/auth/google/link', {
+        idToken: useIdToken(),
+        password: $('password').value,
+      });
+    };
+
+    $('btn-identities').onclick = () => api('Xem liên kết', 'GET', '/auth/identities');
+    $('btn-unlink').onclick = () => api('Hủy liên kết', 'DELETE', '/auth/google/link');
+
+    window.addEventListener('load', () => {
+      if (!CONFIG?.clientId) {
+        $('gbtn').innerHTML = '<p class="err">Thiếu GOOGLE_CLIENT_ID trong .env.</p>';
+        return;
+      }
+      google.accounts.id.initialize({
+        client_id: CONFIG.clientId,
+        callback: ({ credential }) => {
+          state.idToken = credential;
+          const payload = JSON.parse(atob(credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+          $('gstate').textContent = `Đã có ID token của ${payload.email}. Giờ bấm Liên kết hoặc Đăng nhập bằng Google.`;
+          $('gstate').className = 'ok';
+          render();
+        },
+        auto_select: false,
+        cancel_on_tap_outside: true,
+      });
+      google.accounts.id.renderButton($('gbtn'), { theme: 'outline', size: 'large', text: 'signin_with', locale: 'vi' });
+    });
+    render();
+  </script>
+</body>
+</html>
