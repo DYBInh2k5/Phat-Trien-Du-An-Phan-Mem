@@ -245,4 +245,17 @@ Trong buổi rà soát cùng Member 3 và Leader, nhóm đã tiến hành đối
      - Cập nhật 4 unit test (`communication-rbac.test.js`, `tuition-payment.test.js`, `email-service.test.js`, `gradebook.test.js`) sang Constructor DI, đảm bảo giữ nguyên 100% pass cho Backend Unit tests và bộ QA Member 5.
    - **03/12/2026** — Hoàn tất refactor trên bản đồng bộ upstream. `ExamController` và `ConductRecordController` truy cập dữ liệu qua service, các repository được nối tại `server.js`. Hai ca hồi quy xác nhận phạm vi học sinh trong luồng lịch thi và rèn luyện. Bộ QA Member 5 kiểm tra cấu trúc Playwright hiện hành và đạt 261/261 khi có đủ thư viện Excel.
 
+---
+
+## VIII. Cập Nhật Bổ Sung Ngày 07/12/2026 (Member 3 — `KAN-160` & `KAN-150`)
+
+1. **`KAN-160` (`PBI-43`) — CRUD Khoản Thu Học Phí & Xuất / Import Excel Học Phí BGH**:
+   - Bổ sung 4 API phân quyền `requireBGH` tại `server.js`, `TuitionController.js`, `TuitionService.js`, `TuitionRepository.js`: `POST /api/tuition`, `PUT /api/tuition/:id`, `DELETE /api/tuition/:id` (chặn xóa khoản đã thu `PAID`/`PARTIAL`), và `POST /api/tuition/import`.
+   - Frontend (`BGHTuitionPage.jsx`, `exportEngine.js`, `stubs.js`): bổ sung modal Thêm/Sửa khoản thu, nút Xuất Excel, modal Import Excel hàng loạt (hỗ trợ cả file mẫu và file xuất có đơn vị `(VNĐ)`).
+   - Không thay đổi lược đồ CSDL (sử dụng bảng `tuitions` hiện hành trong `database/schema.sql`).
+2. **`KAN-150` (`PBI-33`) — Môn Học Đánh Giá Bằng Nhận Xét (`Đ`/`CĐ`) Theo Thông Tư 22**:
+   - **Cập nhật CSDL (`database/schema.sql` & `src/config/db.js`)**: bổ sung cột `evaluation_mode VARCHAR(20) NOT NULL DEFAULT 'SCORE' CHECK (evaluation_mode IN ('SCORE', 'COMMENT'))` cho bảng `public.subjects` và đặt `average_score NUMERIC(3, 1) DEFAULT NULL` cho bảng `public.grade_books`; `dataInitializer.js` seed bổ sung 2 môn `GDTC` (Giáo dục thể chất) và `NGHETHUAT` (Nghệ thuật) với `evaluation_mode = 'COMMENT'`.
+   - **Backend & Frontend**: cập nhật `Subject.js`, `SubjectRepository.js` (kèm `deduplicateSubjects()` lọc trùng bộ mã cũ/mới), `GradeBook.js`, `GradeBookService.js`, `GradebookPage.jsx` (chọn `Đ`/`CĐ`), `StudentGradebookPage.jsx` (loại trừ môn nhận xét khỏi GPA).
+   - **Kiểm thử**: bổ sung 4 tests `KAN-160` (`tuition-payment.test.js`) và 5 tests `KAN-150` (`gradebook.test.js`), đạt **106/106** Backend Unit Tests PASS, **13/13** Frontend Vitest PASS, Vite production build PASS.
+
 
