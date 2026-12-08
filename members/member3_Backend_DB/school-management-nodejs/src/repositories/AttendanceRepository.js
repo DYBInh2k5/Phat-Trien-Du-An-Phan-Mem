@@ -105,7 +105,8 @@ export class AttendanceRepository {
          sc.gvcn_name,
          COUNT(DISTINCT a.student_code)                        AS total_students,
          COUNT(*)                                              AS total_records,
-         COUNT(*) FILTER (WHERE a.status = 'PRESENT')         AS present_count
+         COUNT(*) FILTER (WHERE a.status = 'PRESENT')         AS present_count,
+         COUNT(*) FILTER (WHERE a.status = 'LATE')            AS late_count
        FROM attendances a
        LEFT JOIN school_classes sc ON sc.class_name = a.class_name
        ${whereClause}
