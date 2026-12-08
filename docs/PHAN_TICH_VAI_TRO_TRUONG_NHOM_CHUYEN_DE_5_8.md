@@ -18,13 +18,25 @@ NGÀY CẬP NHẬT: 08/12/2026
 
 ## 1. CHUYÊN ĐỀ 5: ĐỊNH HƯỚNG KIẾN TRÚC PHÂN HỆ EXPORT ENGINE & TRÍCH XUẤT DỮ LIỆU HÀNH CHÍNH
 
-### 1.1 Phân Tích Nhu Cầu Trích Xuất Dữ Liệu Hành Chính Trường Học
-Hệ thống quản lý trường học THPT theo **Thông tư 22/2021/TT-BGDĐT** đòi hỏi chuẩn hóa 3 nhóm dữ liệu trích xuất/nhập liệu:
-1. **Excel (`.xlsx`)**: Sổ điểm bộ môn, file mẫu Import điểm (`Mau_Import_BangDiem.xlsx`), danh sách học sinh, lịch thi, báo cáo rèn luyện, và bảng điểm danh chuyên cần BGH/GVCN.
-2. **PDF / In A4 (`.pdf`)**: Phiếu báo điểm / Học bạ Thông tư 22 (có Quốc hiệu, Tiêu ngữ, 6 đầu điểm, xếp loại 4 mức) và Biên lai thu học phí SePay QR (`REC-...`).
-3. **CSV (`.csv`)**: Đồng bộ Product Backlog (`docs/jira_import_product_backlog.csv`) phục vụ import Jira Cloud (`KAN`).
+### 1.1 Phân Tích Nhu Cầu Trích Xuất Dữ Liệu Hành Chính Trường Học (Góc Nhìn BA / Trưởng Nhóm)
+Trong vận hành thực tế của một trường THPT theo **Thông tư 22/2021/TT-BGDĐT**, việc xuất/nhập dữ liệu không chỉ là "tải file về máy" mà phục vụ 3 bài toán pháp lý – hành chính cốt lõi:
+1. **Excel (`.xlsx`) — Đối soát & Nhập liệu hàng loạt**:
+   - Giáo viên bộ môn cần tải **file mẫu chuẩn** (`Mau_Import_BangDiem.xlsx` có 2 sheet: dữ liệu mẫu + hướng dẫn), nhập điểm offline rồi import lại hệ thống kèm kiểm tra biên `[0.0, 10.0]` và nhận cả dấu phẩy thập phân kiểu Việt Nam (`7,5`).
+   - BGH/GVCN cần xuất báo cáo **Chuyên cần (`PBI-44`)**, **Danh sách học sinh**, **Lịch thi**, và **Rèn luyện** để phục vụ họp hội đồng sư phạm và lưu hồ sơ kiểm tra định kỳ.
+2. **PDF / In A4 (`.pdf`) — Văn bản Pháp lý Lưu trữ & Giao Phụ huynh**:
+   - Phiếu báo điểm / Học bạ Thông tư 22 cần bố cục trang A4 chuẩn hành chính Việt Nam (Quốc hiệu, Tiêu ngữ, đủ 6 cột điểm, xếp loại 4 mức **Tốt, Khá, Đạt, Chưa đạt**, hạnh kiểm).
+   - Biên lai Thu Học phí Điện tử SePay QR cần mã biên lai duy nhất (`REC-...`) để phụ huynh đối chiếu công nợ.
+3. **CSV (`.csv`) — Chuẩn hóa Quản trị Dự án**:
+   - Tệp `docs/jira_import_product_backlog.csv` đồng bộ 77 PBIs giữa Jira Cloud (`KAN`), ClickUp và Trello.
 
-### 1.2 Ánh Xạ Chi Tiết Từng Tệp Mã Nguồn & Hàm Trong Phân Hệ Export Engine
+### 1.2 Phân Tích & Lựa Chọn Kiến Trúc Phân Hệ Export Engine
+- **Bài toán kỹ thuật**: Nếu để mỗi màn hình React (`GradebookPage`, `AttendancePage`, `StudentListPage`, `ParentPortalPage`) tự cài đặt thư viện xuất Excel/PDF riêng sẽ dẫn đến **3 rủi ro**: (1) trùng lặp code định dạng tiếng Việt/UTF-8, (2) sai lệch cấu trúc cột giữa file mẫu Export và hàm Import, và (3) tăng kích thước bundle trang chủ do thư viện SheetJS nặng (~424 kB).
+- **Quyết định kiến trúc của Trưởng nhóm**:
+  - **Tách Module Dùng Chung (Shared Engine Pattern)**: Gom toàn bộ logic xuất/nhập vào [`members/member2_Frontend/src/utils/exportEngine.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member2_Frontend/src/utils/exportEngine.js) (giao diện) và [`members/member5_Modules_QA/exportEngine.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member5_Modules_QA/exportEngine.js) (nghiệp vụ lõi & kiểm thử QA).
+  - **Code-Splitting (Lazy Loading)**: Tách `vendor-xlsx` thành chunk riêng trong Vite; trình duyệt chỉ tải thư viện Excel khi người dùng bấm nút Xuất/Import.
+  - **Client-side Export kết hợp Fallback Style**: Xuất file ngay trên trình duyệt giảm tải cho Vercel Serverless Backend, ưu tiên `xlsx-js-style` (in đậm header, kẻ viền, xen kẽ dòng) và tự động fallback về `xlsx` khi cần.
+
+### 1.3 Ánh Xạ Chi Tiết Từng Tệp Mã Nguồn & Hàm Trong Phân Hệ Export Engine
 
 #### A. Export Engine Frontend (`members/member2_Frontend/src/utils/exportEngine.js`)
 | Hàm (Vị trí) | Vai trò Kỹ thuật & Nghiệp vụ | Nơi Gọi Thực Tế Trong UI (`pages/`) |
@@ -51,7 +63,15 @@ Hệ thống quản lý trường học THPT theo **Thông tư 22/2021/TT-BGDĐT
 
 ## 2. CHUYÊN ĐỀ 6: THIẾT KẾ KIẾN TRÚC BẢO MẬT TỔNG THỂ & MÔ HÌNH AN TOÀN THÔNG TIN
 
-### 2.1 Kiến Trúc Phòng Thủ 5 Tầng (Defense in Depth) & Mã Nguồn Cài Đặt
+### 2.1 Phân Tích Mô Hình An Toàn Thông Tin Trường Học (Threat Modeling)
+Dữ liệu học đường có tính nhạy cảm pháp lý cao và phân cấp chặt theo vai trò. Dưới góc nhìn Kiến trúc sư Bảo mật & Trưởng nhóm, hệ thống phải hóa giải **4 nhóm nguy cơ tấn công thực tế**:
+1. **Leo thang đặc quyền chức năng (Broken Function Level Authorization)**: Học sinh, Phụ huynh hoặc GVBM gọi thẳng API của BGH (khóa sổ điểm, thêm/xóa lớp học, duyệt học phí, xem audit log).
+2. **Truy cập trái phép dữ liệu chéo (IDOR / BOLA)**: GVCN lớp `10A1` gửi request sửa điểm danh/hồ sơ học sinh lớp `10A2`, hoặc Phụ huynh `HS001` xem bảng điểm/tạo phiên thanh toán học phí cho `HS002`.
+3. **Chiếm dụng phiên & Giả mạo thanh toán**: JWT bị lộ vẫn còn hiệu lực sau khi người dùng đổi mật khẩu/đăng xuất; hoặc kẻ xấu giả lập callback Webhook ngân hàng để gạch nợ học phí khống.
+4. **Tấn công tầng dữ liệu & Xung đột đồng thời**: SQL Injection, tấn công Brute-force mật khẩu/OTP, xóa nhầm mất vĩnh viễn lịch sử học bạ, hoặc 2 giáo viên cùng sửa 1 bản ghi gây ghi đè âm thầm.
+
+### 2.2 Phân Tích Thiết Kế Kiến Trúc Bảo Mật Đa Tầng (Defense in Depth)
+Thay vì chỉ kiểm tra quyền sơ sài ở giao diện React (dễ bị vượt qua bằng `curl`/Postman), Trưởng nhóm thiết kế **5 lớp phòng vệ độc lập**:
 
 ```mermaid
 flowchart TD
@@ -62,7 +82,9 @@ flowchart TD
     T4 --> T5["Tầng 5: SQL $1,$2 + Soft Delete + Locking 409<br/>(Repositories & database/schema.sql)"]
 ```
 
-### 2.2 Ánh Xạ Chi Tiết Từng Tệp Mã Nguồn Bảo Mật
+- **Tại sao chọn Stateless JWT + `token_version` thay cho Cookie Session?**: Phù hợp kiến trúc Serverless (Vercel Backend) không cần lưu session RAM giữa các request, **miễn nhiễm CSRF truyền thống** (vì dùng Header `Authorization: Bearer`), nhưng vẫn thu hồi được token ngay lập tức nhờ đối chiếu `token_version` trong DB.
+
+### 2.3 Ánh Xạ Chi Tiết Từng Tệp Mã Nguồn Bảo Mật
 
 | Tầng Bảo Mật | Tệp Mã Nguồn & Hàm Chính | Cơ Chế Bảo Vệ Cụ Thể |
 | :--- | :--- | :--- |
@@ -77,8 +99,11 @@ flowchart TD
 
 ## 3. CHUYÊN ĐỀ 7: TIÊU CHUẨN LƯU VẾT GIÁO DỤC & KIẾN TRÚC CENTRALIZED AUDIT LOGGER
 
-### 3.1 Tiêu Chuẩn Lưu Vết 5W1H & Bất Biến Dữ Liệu (Immutability)
-Mọi hành vi nhạy cảm (sửa điểm, khóa/mở khóa sổ điểm, xóa mềm/khôi phục học sinh, đổi phân quyền, khởi tạo thanh toán học phí) bắt buộc lưu đủ 5W1H (`username`, `role`, `action`, `entity`, `entity_id`, `previous_value`, `new_value`, `timestamp`, `ip_address`) và **không thể xóa/sửa** kể cả bởi Admin/DBA.
+### 3.1 Phân Tích Tiêu Chuẩn Lưu Vết An Toàn Thông Tin Giáo Dục (5W1H + Immutability)
+Trong quản trị học vụ, điểm số và hồ sơ học bạ là căn cứ pháp lý để xét lên lớp và tốt nghiệp. Do đó, Trưởng nhóm đặt ra **3 tiêu chuẩn bắt buộc** cho phân hệ lưu vết:
+1. **Chuẩn dữ liệu 5W1H**: Mọi thao tác nhạy cảm (sửa điểm, khóa/mở khóa sổ điểm, xóa mềm/khôi phục học sinh, phân quyền, checkout học phí) đều phải ghi đủ: *Ai làm (`username`, `role`)*, *Làm gì (`action`)*, *Trên đối tượng nào (`entity`, `entity_id`)*, *Giá trị cũ $\to$ mới (`previous_value` $\to$ `new_value`)*, *Thời điểm & IP (`timestamp`, `ip_address`)*.
+2. **Tính bất biến tuyệt đối (Append-Only Immutability)**: Nhật ký kiểm toán chỉ có ý nghĩa pháp lý khi **không ai có thể sửa hoặc xóa** (kể cả Admin hay DBA thao tác trực tiếp vào PostgreSQL).
+3. **Tính tách biệt & Chịu lỗi (Decoupled & Fault-Tolerant)**: Các Service nghiệp vụ không tự viết SQL log rải rác mà nhận `auditLogger` qua **Constructor DI**; nếu DB tạm ngắt kết nối ở môi trường dev, hệ thống chuyển sang memory store dự phòng để không làm gián đoạn nghiệp vụ chính.
 
 ### 3.2 Ánh Xạ Chi Tiết Mã Nguồn Centralized Audit Logger
 
@@ -93,7 +118,11 @@ Mọi hành vi nhạy cảm (sửa điểm, khóa/mở khóa sổ điểm, xóa 
 
 ## 4. CHUYÊN ĐỀ 8: CHIẾN LƯỢC KIỂM THỬ TỔNG THỂ (QA STRATEGY) & PHÂN PHỐI CA KIỂM THỬ
 
-### 4.1 Kiến Trúc Tháp Kiểm Thử 5 Tầng & Cổng CI Summary Gate
+### 4.1 Phân Tích & Thiết Lập Chiến Lược Kiểm Thử Tổng Thể (QA Strategy)
+Khi nhóm 5 thành viên phát triển song song cả Frontend, Backend, Logic TT22 và Export Engine, rủi ro lớn nhất là **"lỗi tích hợp cuối kỳ" (một người sửa làm hỏng module của người khác)** và **"báo cáo quá phạm vi thực tế"**. Trưởng nhóm xây dựng **Chiến lược Kiểm thử 5 Tầng** dựa trên 3 nguyên tắc:
+1. **Cô lập & Nhanh ở tầng đáy (Constructor DI + Mock)**: Nhờ chuẩn hóa Constructor DI (`PBI-75`), toàn bộ Unit Test Backend và Logic/Security chạy độc lập trong chưa tới 1 giây mà không cần dựng PostgreSQL thật.
+2. **Kiểm toán Khoảng trống Trung thực (`gapDetection.test.js`)**: Chủ động viết test quét mã nguồn để nhận diện các tính năng còn thiếu trên UI và công khai thành GitHub Issues (`#10–#16`) thay vì giấu lỗi.
+3. **Cổng Gác Tự Động (`CI Summary Gate` 6/6 checks)**: Nhánh `main` bật Branch Protection, chặn merge mọi Pull Request nếu bất kỳ bộ test nào (Backend, Security, QA, Vitest, Playwright E2E, Docker Build) thất bại.
 
 ```mermaid
 flowchart TB
