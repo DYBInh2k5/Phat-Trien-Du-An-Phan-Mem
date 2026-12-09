@@ -118,6 +118,22 @@ CREATE TABLE IF NOT EXISTS grade_books (
 ALTER TABLE grade_books ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ DEFAULT NULL;
 ALTER TABLE grade_books ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
 
+-- 6b. Bảng Đơn Phúc Khảo Điểm (grade_review_requests) - KAN-163 / PBI-46
+CREATE TABLE IF NOT EXISTS grade_review_requests (
+  id SERIAL PRIMARY KEY,
+  student_code VARCHAR(30) NOT NULL,
+  subject_name VARCHAR(50) NOT NULL,
+  semester VARCHAR(10) DEFAULT 'HK1',
+  school_year VARCHAR(20) DEFAULT '2024-2025',
+  reason TEXT DEFAULT '',
+  current_score NUMERIC(4, 1),
+  status VARCHAR(20) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+  reviewer_note TEXT,
+  reviewed_by VARCHAR(50),
+  reviewed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- 7. Bảng Điểm Danh Chuyên Cần (attendances)
 -- Nâng cấp UAT-06: hỗ trợ điểm danh 2 cấp (GVCN đầu giờ period=0 & GVBM theo tiết period=1..10)
 CREATE TABLE IF NOT EXISTS attendances (

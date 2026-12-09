@@ -75,7 +75,7 @@ export class GradeBookController {
         effectiveClass = req.gvcnClassName;
       }
 
-      const pageNum  = Math.max(1, parseInt(page, 10)  || 1);
+      const pageNum = Math.max(1, parseInt(page, 10) || 1);
       const limitNum = Math.min(200, Math.max(1, parseInt(limit, 10) || 20));
 
       const result = await this.gradeBookService.getGradeBookPaginated({
@@ -84,8 +84,8 @@ export class GradeBookController {
         search: search.trim(),
         className: effectiveClass,
         subjectName: subjectName || '',
-        semester:    semester    || '',
-        schoolYear:  schoolYear  || '',
+        semester: semester || '',
+        schoolYear: schoolYear || '',
         studentCode: studentCode || '',
       });
 
@@ -294,19 +294,51 @@ export class GradeBookController {
   }
 
   /**
-   * GET /api/gradebook/review-requests - Giáo viên xem danh sách đơn phúc khảo chờ xử lý
+   * GET /api/gradebook/review-requests - Giáo viên/BGH xem danh sách đơn phúc khảo (hỗ trợ lọc status/subjectName)
    * @async
    * @param {import('express').Request} req
    * @param {import('express').Response} res
    */
   async getReviewRequests(req, res) {
     try {
-      const { subjectName } = req.query;
-      const pending = this.gradeBookService.getReviewRequests({ subjectName });
-      return res.json({ success: true, data: pending });
+      const { subjectName, status } = req.query;
+      let studentCode = req.query?.studentCode;
+      if (req.user?.role === 'HS') {
+        studentCode = await this.gradeBookService.resolveStudentCodeForUser(req.user);
+      }
+      const list = await this.gradeBookService.getReviewRequests({ subjectName, status, studentCode });
+      return res.json({ success: true, data: list });
     } catch (err) {
       console.error('[GradeBookController] getReviewRequests error:', err);
       return res.status(500).json({ success: false, message: err.message });
+    }
+  }
+
+  /**
+   * PATCH /api/gradebook/review-requests/:id - Duyệt hoặc từ chối đơn phúc khảo điểm (KAN-163 / PBI-46)
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async reviewGradeRequest(req, res) {
+    try {
+      const { status, reviewerNote } = req.body ?? {};
+      const updated = await this.gradeBookService.reviewGradeRequest(
+        req.params.id,
+        { status, reviewerNote },
+        {
+          username: req.user?.username,
+          role: req.user?.role,
+          ipAddress: req.ip,
+        }
+      );
+      return res.json({
+        success: true,
+        message: status === 'APPROVED' ? 'Đã duyệt đơn phúc khảo điểm.' : 'Đã từ chối đơn phúc khảo điểm.',
+        data: updated,
+      });
+    } catch (err) {
+      return res.status(err.status || 400).json({ success: false, message: err.message });
     }
   }
 

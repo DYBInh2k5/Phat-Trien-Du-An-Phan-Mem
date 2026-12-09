@@ -431,3 +431,72 @@ describe('H. Môn học Đánh giá bằng Nhận xét (Đ/CĐ) – KAN-150', ()
     assert.equal(savedPayload.evaluationMode, 'COMMENT');
   });
 });
+
+// ============================================================
+// TESTS – I. Đơn phúc khảo điểm PostgreSQL & Duyệt đơn (KAN-163 / PBI-46)
+// ============================================================
+describe('I. Đơn phúc khảo điểm (grade_review_requests) – KAN-163', () => {
+  it('submitReviewRequest lưu đơn qua GradeReviewRequestRepository và trả về trạng thái PENDING', async () => {
+    let createdPayload = null;
+    const service = new GradeBookService({
+      gradeBookRepo: {},
+      gradeReviewRequestRepo: {
+        create: async (data) => {
+          createdPayload = data;
+          return { id: 101, ...data, status: 'PENDING' };
+        },
+      },
+    });
+
+    const res = await service.submitReviewRequest({
+      studentCode: 'HS001',
+      subjectName: 'Toán',
+      semester: 'HK1',
+      reason: 'Nhờ thầy kiểm tra lại bài cuối kỳ',
+      currentScore: 7.5,
+    });
+
+    assert.equal(res.id, 101);
+    assert.equal(res.status, 'PENDING');
+    assert.equal(createdPayload.studentCode, 'HS001');
+  });
+
+  it('reviewGradeRequest duyệt / từ chối đơn hợp lệ và ghi AuditLogger', async () => {
+    let loggedAction = null;
+    const service = new GradeBookService({
+      gradeBookRepo: {},
+      gradeReviewRequestRepo: {
+        findById: async (id) => (id === 101 ? { id: 101, studentCode: 'HS001', status: 'PENDING' } : null),
+        updateReviewStatus: async (id, { status, reviewerNote, reviewedBy }) => ({
+          id,
+          status,
+          reviewerNote,
+          reviewedBy,
+        }),
+      },
+      auditLogger: {
+        log: (entry) => { loggedAction = entry.action; },
+      },
+    });
+
+    const approved = await service.reviewGradeRequest(
+      101,
+      { status: 'APPROVED', reviewerNote: 'Đã chấm lại và cộng 0.5đ' },
+      { username: 'gv.an', role: 'GV' }
+    );
+
+    assert.equal(approved.status, 'APPROVED');
+    assert.equal(approved.reviewedBy, 'gv.an');
+    assert.equal(loggedAction, 'APPROVE_GRADE_REVIEW');
+
+    await assert.rejects(
+      () => service.reviewGradeRequest(999, { status: 'REJECTED' }),
+      /Không tìm thấy đơn phúc khảo/
+    );
+
+    await assert.rejects(
+      () => service.reviewGradeRequest(101, { status: 'INVALID' }),
+      /Trạng thái xử lý đơn phúc khảo không hợp lệ/
+    );
+  });
+});

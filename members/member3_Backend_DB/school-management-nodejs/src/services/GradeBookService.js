@@ -48,6 +48,7 @@ export class GradeBookService {
     auditLogger = null,
     emailGateway = null,
     notificationService = null,
+    gradeReviewRequestRepo = null,
   } = {}) {
     this.gradeBookRepo = gradeBookRepo;
     this.studentRepo = studentRepo;
@@ -59,6 +60,7 @@ export class GradeBookService {
     this.auditLogger = auditLogger;
     this.emailGateway = emailGateway;
     this.notificationService = notificationService;
+    this.gradeReviewRequestRepo = gradeReviewRequestRepo;
   }
 
   /**
@@ -121,7 +123,7 @@ export class GradeBookService {
     ]);
 
     const classes = rawClasses.map((c) => ({
-      id:   c.class_name,
+      id: c.class_name,
       name: c.class_name,
     }));
 
@@ -144,37 +146,37 @@ export class GradeBookService {
     }
 
     const subjects = Array.from(subjectMap.values()).map((s) => ({
-      id:             s.code || s.name,
-      name:           s.name,
+      id: s.code || s.name,
+      name: s.name,
       evaluationMode: s.evaluation_mode || s.evaluationMode || 'SCORE',
     }));
 
     const students = rawStudents.map((s) => ({
-      id:      s.student_code || s.studentCode,
-      name:    s.full_name    || s.fullName,
-      classId: s.class_name   || s.className,
-      code:    s.student_code || s.studentCode,
+      id: s.student_code || s.studentCode,
+      name: s.full_name || s.fullName,
+      classId: s.class_name || s.className,
+      code: s.student_code || s.studentCode,
     }));
 
     const gradeRows = rawGrades.map((g) => ({
-      id:             g.id,
-      studentCode:    g.student_code || g.studentCode,
-      studentName:    g.student_name || g.studentName,
-      className:      g.class_name   || g.className,
-      subjectName:    g.subject_name || g.subjectName,
-      subjectId:      g.subject_name || g.subjectName,
-      semester:       g.semester,
-      schoolYear:     g.school_year  || g.schoolYear,
-      scoreOral:      g.score_oral   != null ? parseFloat(g.score_oral)   : null,
-      scoreOral2:     g.score_oral_2 != null ? parseFloat(g.score_oral_2) : null,
-      score15m:       g.score_15m    != null ? parseFloat(g.score_15m)    : null,
-      score15m2:      g.score_15m_2  != null ? parseFloat(g.score_15m_2)  : null,
-      score1Hour:     g.score_1hour  != null ? parseFloat(g.score_1hour)  : null,
-      scoreMidTerm:   g.score_mid_term   != null ? parseFloat(g.score_mid_term)   : null,
+      id: g.id,
+      studentCode: g.student_code || g.studentCode,
+      studentName: g.student_name || g.studentName,
+      className: g.class_name || g.className,
+      subjectName: g.subject_name || g.subjectName,
+      subjectId: g.subject_name || g.subjectName,
+      semester: g.semester,
+      schoolYear: g.school_year || g.schoolYear,
+      scoreOral: g.score_oral != null ? parseFloat(g.score_oral) : null,
+      scoreOral2: g.score_oral_2 != null ? parseFloat(g.score_oral_2) : null,
+      score15m: g.score_15m != null ? parseFloat(g.score_15m) : null,
+      score15m2: g.score_15m_2 != null ? parseFloat(g.score_15m_2) : null,
+      score1Hour: g.score_1hour != null ? parseFloat(g.score_1hour) : null,
+      scoreMidTerm: g.score_mid_term != null ? parseFloat(g.score_mid_term) : null,
       scoreFinalTerm: g.score_final_term != null ? parseFloat(g.score_final_term) : null,
-      averageScore:   g.average_score    != null ? parseFloat(g.average_score)    : null,
-      gradeLetter:    g.grade_letter || g.gradeLetter || '',
-      status:         g.status,
+      averageScore: g.average_score != null ? parseFloat(g.average_score) : null,
+      gradeLetter: g.grade_letter || g.gradeLetter || '',
+      status: g.status,
     }));
 
     return { classes, subjects, students, gradeRows };
@@ -195,22 +197,22 @@ export class GradeBookService {
       const results = [];
       for (const item of items) {
         const gb = {
-          studentCode:    item.studentCode,
-          studentName:    item.studentName,
-          className:      item.className,
-          subjectName:    item.subjectId,
-          semester:       item.semester,
-          schoolYear:     item.schoolYear,
-          scoreOral:      item.scoreOral,
-          scoreOral2:     item.scoreOral2  ?? null,
-          score15m:       item.score15m,
-          score15m2:      item.score15m2   ?? null,
-          score1Hour:     item.score1Hour,
-          scoreMidTerm:   item.scoreMidTerm,
+          studentCode: item.studentCode,
+          studentName: item.studentName,
+          className: item.className,
+          subjectName: item.subjectId,
+          semester: item.semester,
+          schoolYear: item.schoolYear,
+          scoreOral: item.scoreOral,
+          scoreOral2: item.scoreOral2 ?? null,
+          score15m: item.score15m,
+          score15m2: item.score15m2 ?? null,
+          score1Hour: item.score1Hour,
+          scoreMidTerm: item.scoreMidTerm,
           scoreFinalTerm: item.scoreFinalTerm,
-          gradeLetter:    item.gradeLetter ?? item.grade_letter ?? null,
+          gradeLetter: item.gradeLetter ?? item.grade_letter ?? null,
           evaluationMode: item.evaluationMode ?? item.evaluation_mode ?? null,
-          status:         'APPROVED',
+          status: 'APPROVED',
         };
         const mode = await this.resolveEvaluationMode(gb.subjectName, gb.evaluationMode);
         const calculated = this.calculateTBM(gb, mode);
@@ -392,39 +394,35 @@ export class GradeBookService {
   }
 
   /**
-   * Học sinh nộp đơn phúc khảo điểm môn học và gửi thông báo cho giáo viên bộ môn
+   * Học sinh nộp đơn phúc khảo điểm môn học và lưu bền vững vào PostgreSQL (grade_review_requests)
    * @async
    * @param {{ studentCode: string, subjectName: string, semester: string, schoolYear?: string, reason?: string, currentScore?: number|null }} payload
-   * @returns {Promise<{ id: string, status: string }>}
+   * @returns {Promise<Object>} Bản ghi đơn phúc khảo vừa tạo (có id và status = 'PENDING')
    */
   async submitReviewRequest({ studentCode, subjectName, semester, schoolYear, reason, currentScore }) {
-    const id = `REVIEW-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-    const record = {
-      id,
+    if (!this.gradeReviewRequestRepo) {
+      throw new Error('Kho dữ liệu đơn phúc khảo (gradeReviewRequestRepo) chưa được cấu hình.');
+    }
+
+    const record = await this.gradeReviewRequestRepo.create({
       studentCode,
       subjectName,
       semester: semester ?? 'HK1',
       schoolYear: schoolYear ?? '2024-2025',
       reason: reason ?? '',
       currentScore: currentScore ?? null,
-      status: 'PENDING',
-      createdAt: new Date().toISOString(),
-      requestType: 'GRADE_REVIEW',
-    };
-
-    if (!global._gradeReviewRequests) global._gradeReviewRequests = [];
-    global._gradeReviewRequests.push(record);
+    });
 
     if (this.notificationService) {
       try {
         await this.notificationService.notify({
-          title:           `Phúc khảo điểm: ${subjectName}`,
-          content:         `Học sinh ${studentCode} yêu cầu phúc khảo môn ${subjectName} ${semester}. Lý do: ${reason ?? '(không có)'}`,
-          type:            'GRADE_REVIEW_REQUEST',
-          senderId:        studentCode,
-          senderRole:      'STUDENT',
-          recipients:      ['GV', 'GVBM'],
-          relatedClass:    null,
+          title: `Phúc khảo điểm: ${subjectName}`,
+          content: `Học sinh ${studentCode} yêu cầu phúc khảo môn ${subjectName} ${semester}. Lý do: ${reason ?? '(không có)'}`,
+          type: 'GRADE_REVIEW_REQUEST',
+          senderId: studentCode,
+          senderRole: 'STUDENT',
+          recipients: ['GV', 'GVBM', 'BGH'],
+          relatedClass: null,
           relatedSemester: semester,
         });
       } catch (_notifyErr) {
@@ -432,20 +430,72 @@ export class GradeBookService {
       }
     }
 
-    return { id, status: 'PENDING' };
+    return record;
   }
 
   /**
-   * Lấy danh sách đơn phúc khảo điểm đang chờ xử lý (PENDING)
-   * @param {{ subjectName?: string }} [filter={}]
-   * @returns {Array<Object>}
+   * Lấy danh sách đơn phúc khảo điểm từ PostgreSQL (hỗ trợ lọc theo môn, trạng thái, học sinh)
+   * @async
+   * @param {{ subjectName?: string, status?: string, studentCode?: string }} [filter={}]
+   * @returns {Promise<Array<Object>>}
    */
-  getReviewRequests({ subjectName } = {}) {
-    let list = global._gradeReviewRequests ?? [];
-    if (subjectName) {
-      list = list.filter((r) => r.subjectName === subjectName);
+  async getReviewRequests({ subjectName, status = 'PENDING', studentCode } = {}) {
+    if (!this.gradeReviewRequestRepo) return [];
+    const normalizedStatus = status && String(status).toUpperCase() !== 'ALL'
+      ? String(status).toUpperCase()
+      : undefined;
+    return await this.gradeReviewRequestRepo.findAll({
+      subjectName,
+      status: normalizedStatus,
+      studentCode,
+    });
+  }
+
+  /**
+   * Giáo viên / BGH duyệt hoặc từ chối đơn phúc khảo điểm (KAN-163 / PBI-46)
+   * @async
+   * @param {number|string} id - ID đơn phúc khảo
+   * @param {{ status: 'APPROVED'|'REJECTED', reviewerNote?: string }} payload
+   * @param {Object|null} [userContext=null] - Tài khoản người duyệt (BGH / GVCN / GV)
+   * @returns {Promise<Object>} Đơn phúc khảo sau khi cập nhật
+   * @throws {Error} Khi trạng thái không hợp lệ hoặc không tìm thấy đơn phúc khảo
+   */
+  async reviewGradeRequest(id, { status, reviewerNote = '' } = {}, userContext = null) {
+    if (!this.gradeReviewRequestRepo) {
+      throw new Error('Kho dữ liệu đơn phúc khảo (gradeReviewRequestRepo) chưa được cấu hình.');
     }
-    return list.filter((r) => r.status === 'PENDING');
+
+    const nextStatus = String(status || '').trim().toUpperCase();
+    if (!['APPROVED', 'REJECTED'].includes(nextStatus)) {
+      throw new Error('Trạng thái xử lý đơn phúc khảo không hợp lệ (chỉ chấp nhận APPROVED hoặc REJECTED).');
+    }
+
+    const existing = await this.gradeReviewRequestRepo.findById(id);
+    if (!existing) {
+      const err = new Error(`Không tìm thấy đơn phúc khảo có ID: ${id}`);
+      err.status = 404;
+      throw err;
+    }
+
+    const updated = await this.gradeReviewRequestRepo.updateReviewStatus(id, {
+      status: nextStatus,
+      reviewerNote: typeof reviewerNote === 'string' ? reviewerNote.trim() : '',
+      reviewedBy: userContext?.username || 'teacher',
+    });
+
+    if (this.auditLogger) {
+      this.auditLogger.log({
+        action: nextStatus === 'APPROVED' ? 'APPROVE_GRADE_REVIEW' : 'REJECT_GRADE_REVIEW',
+        user: userContext?.username || 'system',
+        role: userContext?.role || 'GV',
+        entity: 'grade_review_requests',
+        entityId: String(id),
+        newValue: { status: nextStatus, reviewerNote: updated?.reviewerNote },
+        ipAddress: userContext?.ipAddress || '127.0.0.1',
+      });
+    }
+
+    return updated;
   }
 
   /**
@@ -600,26 +650,26 @@ export class GradeBookService {
 
     const toNum = (v) => (v != null && !isNaN(parseFloat(v))) ? parseFloat(v) : 0;
 
-    const oral  = toNum(gb.scoreOral ?? gb.score_oral);
+    const oral = toNum(gb.scoreOral ?? gb.score_oral);
     const oral2 = toNum(gb.scoreOral2 ?? gb.score_oral_2);
-    const m15   = toNum(gb.score15m ?? gb.score_15m);
+    const m15 = toNum(gb.score15m ?? gb.score_15m);
     const m15_2 = toNum(gb.score15m2 ?? gb.score_15m_2);
-    const h1    = toNum(gb.score1Hour ?? gb.score_1hour);
-    const mid   = toNum(gb.scoreMidTerm ?? gb.score_mid_term);
-    const fin   = toNum(gb.scoreFinalTerm ?? gb.score_final_term);
+    const h1 = toNum(gb.score1Hour ?? gb.score_1hour);
+    const mid = toNum(gb.scoreMidTerm ?? gb.score_mid_term);
+    const fin = toNum(gb.scoreFinalTerm ?? gb.score_final_term);
 
     const DENOMINATOR = 9;
     const sum = oral * 1 + oral2 * 1 + m15 * 1 + m15_2 * 1 + h1 * 2 + mid * 2 + fin * 3;
     const avg = Math.round((sum / DENOMINATOR) * 10) / 10;
 
-    gb.averageScore  = avg;
+    gb.averageScore = avg;
     gb.average_score = avg;
 
-    if (avg >= 9.0)      gb.gradeLetter = 'Xuất sắc';
+    if (avg >= 9.0) gb.gradeLetter = 'Xuất sắc';
     else if (avg >= 8.0) gb.gradeLetter = 'Giỏi';
     else if (avg >= 6.5) gb.gradeLetter = 'Khá';
     else if (avg >= 5.0) gb.gradeLetter = 'Trung bình';
-    else                 gb.gradeLetter = 'Yếu';
+    else gb.gradeLetter = 'Yếu';
     gb.grade_letter = gb.gradeLetter;
 
     return gb;

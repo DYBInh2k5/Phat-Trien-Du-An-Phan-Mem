@@ -47,6 +47,8 @@ import {
   fetchClosureStatus,
   submitClosure,
   requestUnlock,
+  fetchGradeReviewRequests,
+  reviewGradeRequest,
 } from '../../api/stubs.js';
 import { exportToExcel, exportToPDF } from '../../utils/exportEngine.js';
 import { ROLES } from '../../constants/roles.js';
@@ -903,6 +905,51 @@ export default function GradebookPage() {
   // ── Closure state ─────────────────────────────────────────────────────────
   const [closureStatus,       setClosureStatus]       = useState(null);
   const [isClosureSubmitting, setIsClosureSubmitting] = useState(false);
+
+  // ── KAN-163: State Duyệt Đơn Phúc Khảo Điểm (PostgreSQL) ──────────────────
+  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+  const [reviewRequests,    setReviewRequests]    = useState([]);
+  const [reviewFilter,      setReviewFilter]      = useState('PENDING'); // 'PENDING' | 'ALL'
+  const [reviewLoading,     setReviewLoading]     = useState(false);
+  const [reviewNotes,       setReviewNotes]       = useState({});
+  const [reviewActionId,    setReviewActionId]    = useState(null);
+  const [reviewError,       setReviewError]       = useState('');
+
+  /**
+   * Tải danh sách đơn phúc khảo điểm từ Backend PostgreSQL
+   * @param {string} [statusFilter=reviewFilter] - 'PENDING' hoặc 'ALL'
+   */
+  async function loadReviewRequests(statusFilter = reviewFilter) {
+    setReviewLoading(true);
+    setReviewError('');
+    try {
+      const list = await fetchGradeReviewRequests({ status: statusFilter });
+      setReviewRequests(Array.isArray(list) ? list : []);
+    } catch (err) {
+      setReviewError(err.message || 'Không thể tải danh sách đơn phúc khảo.');
+    } finally {
+      setReviewLoading(false);
+    }
+  }
+
+  /**
+   * Xử lý duyệt (APPROVED) hoặc từ chối (REJECTED) một đơn phúc khảo điểm
+   * @param {number|string} requestId - ID đơn phúc khảo
+   * @param {'APPROVED'|'REJECTED'} nextStatus - Trạng thái kết quả
+   */
+  async function handleReviewAction(requestId, nextStatus) {
+    setReviewActionId(requestId);
+    setReviewError('');
+    try {
+      const note = reviewNotes[requestId] || '';
+      await reviewGradeRequest(requestId, { status: nextStatus, reviewerNote: note });
+      await loadReviewRequests(reviewFilter);
+    } catch (err) {
+      setReviewError(err.message || 'Không thể cập nhật trạng thái đơn phúc khảo.');
+    } finally {
+      setReviewActionId(null);
+    }
+  }
   const [isClosureModalOpen,  setIsClosureModalOpen]  = useState(false);
 
   // ── Modal unlock ─────────────────────────────────────────────────────────
@@ -1270,32 +1317,41 @@ export default function GradebookPage() {
 
   // ── Export ────────────────────────────────────────────────────────────────
 
-  function handleExportExcel() {
-    const className = selectedClass;
-    const headers = ['STT', 'Mã HS', 'Họ tên', 'TBM Môn', 'Học lực'];
-    const rows = classStudents.map((st, idx) => {
-      const entry = gradeMap[st.id]?.[selectedSubject !== 'ALL' ? selectedSubject : subjects[0]?.id];
+  /**
+   * Chuẩn hóa dữ liệu bảng điểm hiện tại của lớp thành các dòng dùng chung cho Excel/PDF.
+   * @returns {Array<Array<string|number>>} Danh sách dòng gồm [STT, Mã HS, Họ tên, TBM, Xếp loại]
+   */
+  function buildGradeExportRows() {
+    const activeSubjectId = selectedSubject !== 'ALL' ? selectedSubject : subjects[0]?.id;
+    return classStudents.map((st, idx) => {
+      const entry = gradeMap[st.id]?.[activeSubjectId];
       const avg = entry?.average ?? '—';
+      // Quy đổi điểm trung bình môn sang mức xếp loại học lực
       const rank = typeof avg === 'number'
         ? (avg >= 8 ? 'Giỏi' : avg >= 6.5 ? 'Khá' : avg >= 5 ? 'Trung bình' : 'Yếu')
         : '—';
       return [idx + 1, st.id, st.name, avg, rank];
     });
+  }
+
+  /**
+   * Xuất bảng điểm lớp hiện tại ra tệp Excel (.xlsx).
+   */
+  function handleExportExcel() {
+    const className = selectedClass;
+    const headers = ['STT', 'Mã HS', 'Họ tên', 'TBM Môn', 'Học lực'];
+    const rows = buildGradeExportRows();
     exportToExcel(`BangDiem_${className}_${selectedSemester}`, `Lớp ${className}`, headers, rows);
   }
 
+  /**
+   * Mở cửa sổ xem trước và xuất bảng điểm lớp hiện tại ra PDF khổ A4.
+   */
   function handleExportPDF() {
     const className = selectedClass;
     const subjectName = selectedSubject === 'ALL' ? 'Tất cả các môn' : subjects.find((s) => s.id === selectedSubject)?.name || '';
     const headers = ['STT', 'Mã Học Sinh', 'Họ và Tên', 'Điểm Trung Bình', 'Xếp Loại'];
-    const rows = classStudents.map((st, idx) => {
-      const entry = gradeMap[st.id]?.[selectedSubject !== 'ALL' ? selectedSubject : subjects[0]?.id];
-      const avg = entry?.average ?? '—';
-      const rank = typeof avg === 'number'
-        ? (avg >= 8 ? 'Giỏi' : avg >= 6.5 ? 'Khá' : avg >= 5 ? 'Trung bình' : 'Yếu')
-        : '—';
-      return [idx + 1, st.id, st.name, avg, rank];
-    });
+    const rows = buildGradeExportRows();
     exportToPDF(
       `BẢNG ĐIỂM TỔNG HỢP LỚP ${className}`,
       `Môn: ${subjectName} | ${selectedSemester} - Năm học 2024–2025`,
@@ -1391,6 +1447,18 @@ export default function GradebookPage() {
               Xin mở khóa
             </button>
           )}
+          {/* KAN-163: Nút mở Modal Duyệt Đơn Phúc Khảo Điểm (BGH / GVCN / GV) */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsReviewModalOpen(true);
+              loadReviewRequests(reviewFilter);
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#fefce8] hover:bg-[#fef9c3] text-[#a16207] border border-[#fde047] text-body-sm font-medium transition-all"
+          >
+            <span className="material-symbols-outlined text-[18px]">rate_review</span>
+            Duyệt phúc khảo
+          </button>
           {/* KAN-159: Tải file mẫu + Import Excel (chỉ hiện với người được sửa điểm) */}
           {!isReadOnly && (
             <>
@@ -1916,6 +1984,136 @@ export default function GradebookPage() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* ── KAN-163: Modal Duyệt Đơn Phúc Khảo Điểm (PostgreSQL) ── */}
+      <Modal
+        isOpen={isReviewModalOpen}
+        onClose={() => setIsReviewModalOpen(false)}
+        title="Danh sách & Duyệt Đơn Phúc Khảo Điểm"
+        size="lg"
+      >
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="inline-flex rounded-lg border border-[#e2e8f0] p-0.5 bg-[#f8fafc]">
+              <button
+                type="button"
+                onClick={() => { setReviewFilter('PENDING'); loadReviewRequests('PENDING'); }}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                  reviewFilter === 'PENDING' ? 'bg-white text-[#004ac6] shadow-xs' : 'text-[#64748b]'
+                }`}
+              >
+                Chờ duyệt
+              </button>
+              <button
+                type="button"
+                onClick={() => { setReviewFilter('ALL'); loadReviewRequests('ALL'); }}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                  reviewFilter === 'ALL' ? 'bg-white text-[#004ac6] shadow-xs' : 'text-[#64748b]'
+                }`}
+              >
+                Tất cả
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => loadReviewRequests(reviewFilter)}
+              disabled={reviewLoading}
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#004ac6] hover:underline disabled:opacity-50"
+            >
+              <span className="material-symbols-outlined text-[16px]">refresh</span>
+              Làm mới
+            </button>
+          </div>
+
+          {reviewError && (
+            <div className="p-3 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-xs font-medium">
+              {reviewError}
+            </div>
+          )}
+
+          {reviewLoading ? (
+            <div className="py-8 text-center text-sm text-[#64748b]">Đang tải danh sách đơn phúc khảo...</div>
+          ) : reviewRequests.length === 0 ? (
+            <div className="py-8 text-center text-sm text-[#94a3b8]">
+              Không có đơn phúc khảo nào ở trạng thái đã chọn.
+            </div>
+          ) : (
+            <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+              {reviewRequests.map((reqItem) => {
+                const isPending = reqItem.status === 'PENDING';
+                const badgeCls = reqItem.status === 'APPROVED'
+                  ? 'bg-[#f0fdf4] text-[#15803d] border-[#86efac]'
+                  : reqItem.status === 'REJECTED'
+                    ? 'bg-[#fef2f2] text-[#b91c1c] border-[#fecaca]'
+                    : 'bg-[#fefce8] text-[#a16207] border-[#fde047]';
+                const statusLabel = reqItem.status === 'APPROVED'
+                  ? 'Đã duyệt'
+                  : reqItem.status === 'REJECTED'
+                    ? 'Từ chối'
+                    : 'Chờ duyệt';
+
+                return (
+                  <div key={reqItem.id} className="p-4 rounded-xl border border-[#e2e8f0] bg-white space-y-2.5">
+                    <div className="flex items-start justify-between gap-2 flex-wrap">
+                      <div>
+                        <p className="text-sm font-bold text-[#0f172a]">
+                          Mã HS: <span className="font-mono text-[#004ac6]">{reqItem.studentCode}</span> · Môn: {reqItem.subjectName}
+                        </p>
+                        <p className="text-xs text-[#64748b]">
+                          {reqItem.semester} ({reqItem.schoolYear}) · Điểm hiện tại: <strong>{reqItem.currentScore ?? '—'}</strong>
+                        </p>
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full border text-xs font-semibold ${badgeCls}`}>
+                        {statusLabel}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-[#334155] bg-[#f8fafc] p-2.5 rounded-lg border border-[#f1f5f9]">
+                      <strong>Lý do HS:</strong> {reqItem.reason || 'Không có lý do chi tiết'}
+                    </p>
+
+                    {isPending ? (
+                      <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                        <input
+                          type="text"
+                          placeholder="Ghi chú phản hồi cho học sinh (tùy chọn)..."
+                          value={reviewNotes[reqItem.id] || ''}
+                          onChange={(e) => setReviewNotes((prev) => ({ ...prev, [reqItem.id]: e.target.value }))}
+                          className="flex-1 border border-[#cbd5e1] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-[#004ac6]"
+                        />
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={reviewActionId === reqItem.id}
+                            onClick={() => handleReviewAction(reqItem.id, 'APPROVED')}
+                            className="px-3 py-1.5 rounded-lg bg-[#15803d] hover:bg-[#166534] text-white text-xs font-semibold disabled:opacity-50"
+                          >
+                            Duyệt
+                          </button>
+                          <button
+                            type="button"
+                            disabled={reviewActionId === reqItem.id}
+                            onClick={() => handleReviewAction(reqItem.id, 'REJECTED')}
+                            className="px-3 py-1.5 rounded-lg bg-[#dc2626] hover:bg-[#b91c1c] text-white text-xs font-semibold disabled:opacity-50"
+                          >
+                            Từ chối
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[#64748b]">
+                        Xử lý bởi: <strong>{reqItem.reviewedBy || '—'}</strong>
+                        {reqItem.reviewerNote ? ` · Ghi chú: "${reqItem.reviewerNote}"` : ''}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </Modal>
     </div>
   );
