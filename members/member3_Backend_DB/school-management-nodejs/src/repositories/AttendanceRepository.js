@@ -99,17 +99,38 @@ export class AttendanceRepository {
     if (className) { params.push(className); conditions.push(`a.class_name = $${params.length}`); }
 
     const whereClause = `WHERE ${conditions.join(' AND ')}`;
+    // Tính thêm số học sinh thực tế dưới ngưỡng 80% chuyên cần theo từng lớp (tránh đếm nhầm số lượt)
     const res = await query(
-      `SELECT
+      `WITH per_student AS (
+         SELECT
+           a.class_name,
+           a.student_code,
+           COUNT(*) AS st_total,
+           COUNT(*) FILTER (WHERE a.status = 'PRESENT') AS st_present
+         FROM attendances a
+         ${whereClause}
+         GROUP BY a.class_name, a.student_code
+       ),
+       below_counts AS (
+         SELECT
+           class_name,
+           COUNT(*) FILTER (WHERE st_total > 0 AND (st_present::float / st_total) < 0.8) AS below_threshold_students
+         FROM per_student
+         GROUP BY class_name
+       )
+       SELECT
          a.class_name,
          sc.gvcn_name,
          COUNT(DISTINCT a.student_code)                        AS total_students,
          COUNT(*)                                              AS total_records,
-         COUNT(*) FILTER (WHERE a.status = 'PRESENT')         AS present_count
+         COUNT(*) FILTER (WHERE a.status = 'PRESENT')         AS present_count,
+         COUNT(*) FILTER (WHERE a.status = 'LATE')            AS late_count,
+         COALESCE(bc.below_threshold_students, 0)              AS below_threshold_students
        FROM attendances a
        LEFT JOIN school_classes sc ON sc.class_name = a.class_name
+       LEFT JOIN below_counts bc ON bc.class_name = a.class_name
        ${whereClause}
-       GROUP BY a.class_name, sc.gvcn_name
+       GROUP BY a.class_name, sc.gvcn_name, bc.below_threshold_students
        HAVING COUNT(*) > 0
        ORDER BY a.class_name ASC`,
       params

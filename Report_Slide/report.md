@@ -92,10 +92,10 @@ Các số liệu kiểm thử, đường dẫn triển khai trực tuyến (Verc
 ## TRÍCH YẾU (ABSTRACT)
 
 ### Tiếng Việt
-Đồ án **"Hệ thống Quản lý Lớp học & Học vụ THPT (HTQLLH / EduManage Pro)"** được xây dựng nhằm giải quyết bài toán số hóa toàn diện quy trình quản lý học vụ, sổ điểm và kết nối phụ huynh tại trường trung học phổ thông theo đúng quy chế pháp lý **Thông tư 22/2021/TT-BGDĐT**. Hệ thống phát triển theo mô hình **Web SPA** sử dụng **React 18 + Vite 6 + Tailwind CSS v3** ở tầng giao diện; **Node.js + Express** tuân thủ **Clean Architecture 4 tầng** (áp dụng **Constructor Dependency Injection**, **Repository Pattern**, **Unit of Work ACID**) ở tầng máy chủ; và **PostgreSQL 18 Serverless (Neon Cloud)** ở tầng cơ sở dữ liệu (kèm **Soft Delete `deleted_at`** và **Optimistic Locking `version`**). Ngoài các nghiệp vụ cốt lõi (RBAC 5 vai trò, sổ điểm spreadsheet + Import/Export Excel, điểm danh 2 cấp UAT-06, xếp TKB chống xung đột, nhật ký rèn luyện, xuất phiếu điểm/biên lai PDF A4), hệ thống còn tích hợp thanh toán trực tuyến **SePay QR (`qr.sepay.vn`)** đối soát Webhook **HMAC-SHA256**, quy trình **GitHub CI/CD + Branch Protection + CodeQL SAST**, và đạt **100% PASS** trên toàn bộ bộ kiểm thử tự động (**100/100 Backend**, **94/94 Logic/Security**, **261/261 QA Suite**, **13/13 Frontend Vitest**, **23/23 Playwright E2E**).
+Đồ án **"Hệ thống Quản lý Lớp học & Học vụ THPT (HTQLLH / EduManage Pro)"** được xây dựng nhằm giải quyết bài toán số hóa toàn diện quy trình quản lý học vụ, sổ điểm và kết nối phụ huynh tại trường trung học phổ thông theo đúng quy chế pháp lý **Thông tư 22/2021/TT-BGDĐT**. Hệ thống phát triển theo mô hình **Web SPA** sử dụng **React 18 + Vite 6 + Tailwind CSS v3** ở tầng giao diện; **Node.js + Express** tuân thủ **Clean Architecture 4 tầng** (áp dụng **Constructor Dependency Injection**, **Repository Pattern**, **Unit of Work ACID**) ở tầng máy chủ; và **PostgreSQL 18 Serverless (Neon Cloud)** ở tầng cơ sở dữ liệu (kèm **Soft Delete `deleted_at`** và **Optimistic Locking `version`**). Ngoài các nghiệp vụ cốt lõi (RBAC 5 vai trò, sổ điểm spreadsheet + Môn nhận xét Đ/CĐ + Tổng kết cả năm TT22, Import/Export Excel, điểm danh 2 cấp UAT-06, xếp TKB chống xung đột, nhật ký rèn luyện, chuyển/lên lớp hàng loạt `PBI-58`, xuất phiếu điểm/biên lai PDF A4), hệ thống còn tích hợp thanh toán trực tuyến **SePay QR (`qr.sepay.vn`)** đối soát Webhook **HMAC-SHA256**, hệ sinh thái **Vercel Cloud** (Analytics, Speed Insights, Cron Jobs, Blob Storage, Gemini AI Trợ lý TT22, Upstash Redis Cache), quy trình **GitHub CI/CD + Branch Protection + CodeQL SAST**, và đạt **100% PASS** trên toàn bộ bộ kiểm thử tự động (**119/119 Backend**, **94/94 Logic/Security**, **261/261 QA Suite**, **13/13 Frontend Vitest**, **23/23 Playwright E2E**).
 
 ### English (Abstract)
-The capstone project **"High School Classroom & Academic Management System (HTQLLH / EduManage Pro)"** delivers an end-to-end web platform tailored to the Vietnamese Ministry of Education and Training's **Circular 22/2021/TT-BGDĐT**. Built as a responsive **React 18 + Vite 6 + Tailwind CSS v3 SPA**, backed by a **Node.js/Express** server strictly adhering to **Clean Architecture** (**Constructor Dependency Injection**, **Dependency Inversion**, **Repository Pattern**, and **ACID Unit of Work**), and persisted on **Neon Serverless PostgreSQL 18** with **Soft Delete (`deleted_at`)** and **Optimistic Locking (`version`)**, the platform unifies five role-based portals (`BGH`, `GVCN`, `GVBM`, `HS`, `PH`). Key capabilities include weighted Circular-22 grading with Excel import/export, two-tier period-based attendance, conflict-free timetable scheduling, immutable audit logging, **SePay QR** tuition checkout with HMAC-SHA256 webhook verification, and A4 PDF generation. Quality and security are continuously enforced via **GitHub Branch Protection**, **CodeQL SAST**, **Dependabot**, and automated test suites achieving **100% pass rate** across Backend (`100/100`), Security (`94/94`), QA (`261/261`), Frontend Vitest (`13/13`), and Playwright E2E (`23/23`).
+The capstone project **"High School Classroom & Academic Management System (HTQLLH / EduManage Pro)"** delivers an end-to-end web platform tailored to the Vietnamese Ministry of Education and Training's **Circular 22/2021/TT-BGDĐT**. Built as a responsive **React 18 + Vite 6 + Tailwind CSS v3 SPA**, backed by a **Node.js/Express** server strictly adhering to **Clean Architecture** (**Constructor Dependency Injection**, **Dependency Inversion**, **Repository Pattern**, and **ACID Unit of Work**), and persisted on **Neon Serverless PostgreSQL 18** with **Soft Delete (`deleted_at`)** and **Optimistic Locking (`version`)**, the platform unifies five role-based portals (`BGH`, `GVCN`, `GVBM`, `HS`, `PH`). Key capabilities include weighted Circular-22 grading with Excel import/export, two-tier period-based attendance, conflict-free timetable scheduling, immutable audit logging, **SePay QR** tuition checkout with HMAC-SHA256 webhook verification, and A4 PDF generation. Quality and security are continuously enforced via **GitHub Branch Protection**, **CodeQL SAST**, **Dependabot**, and automated test suites achieving **100% pass rate** across Backend (`119/119`), Security (`94/94`), QA (`261/261`), Frontend Vitest (`13/13`), and Playwright E2E (`23/23`).
 
 ---
 
@@ -137,10 +137,13 @@ The capstone project **"High School Classroom & Academic Management System (HTQL
 1. **Hình 1.1**: Sơ đồ lộ trình triển khai Agile/Scrum 6 Sprints (Mermaid Flowchart — Chương 1).
 2. **Hình 2.1**: Sơ đồ kiến trúc Clean Architecture 4 tầng đồng tâm & Dependency Rule (Mermaid Graph — Chương 2).
 3. **Hình 2.2**: Sơ đồ hạ tầng đám mây Hybrid Serverless (Vercel + Neon PostgreSQL — Chương 2).
-4. **Hình 3.1**: Sơ đồ tuần tự Luồng thanh toán SePay QR & Webhook HMAC-SHA256 (Mermaid Sequence — Chương 3).
-5. **Hình 3.2**: Sơ đồ tuần tự Cơ chế Optimistic Locking HTTP `409 Conflict` (Mermaid Sequence — Chương 3).
-6. **Hình 3.3**: Sơ đồ tuần tự Quy trình CI/CD Branch Protection & CodeQL (Mermaid Sequence — Chương 3).
-7. **Hình 3.4**: Sơ đồ thực thể quan hệ ERD cốt lõi (Mermaid ER Diagram — Chương 3).
+4. **Hình 3.1 – 3.5**: Bộ 5 Sơ đồ Use Case theo vai trò (`BGH`, `GVCN`, `GVBM`, `HS`, `PH` — `USECASE_DIAGRAM/`).
+5. **Hình 3.6**: Sơ đồ tuần tự Luồng thanh toán SePay QR & Webhook HMAC-SHA256 (Mermaid Sequence — Chương 3).
+6. **Hình 3.7**: Sơ đồ tuần tự Cơ chế Optimistic Locking HTTP `409 Conflict` (Mermaid Sequence — Chương 3).
+7. **Hình 3.8**: Sơ đồ tuần tự Quy trình CI/CD Branch Protection & CodeQL (Mermaid Sequence — Chương 3).
+8. **Hình 3.9**: Sơ đồ thực thể quan hệ ERD cốt lõi (Mermaid ER Diagram — Chương 3).
+9. **Hình 4.1 – 4.11**: Bộ ảnh chụp màn hình giao diện thực tế 5 vai trò (`Images/01` → `Images/24`).
+10. **Hình 4.12 – 4.14**: Bộ ảnh chụp kiểm thử tự động Playwright E2E (`members/member5_Modules_QA/testing-screenshots/`).
 
 ---
 
@@ -291,7 +294,7 @@ flowchart LR
 | **Bảo mật & Kiểm thử** | **CORS** | ✅ **Có sử dụng** | Middleware `cors` trên Express giới hạn nguồn gốc truy cập hợp lệ theo biến môi trường `FRONTEND_URL`. |
 | **Bảo mật & Kiểm thử** | **CSRF (Phòng chống)** | ✅ **Có áp dụng cơ chế phòng vệ** | API sử dụng **Stateless Bearer JWT** trong Header `Authorization` (không lưu session cookie tự gửi) nên miễn nhiễm CSRF truyền thống; Webhook SePay QR xác thực bằng **HMAC-SHA256** (`crypto.timingSafeEqual`). |
 | **Bảo mật & Kiểm thử** | **Logging (Audit Trail)** | ✅ **Có sử dụng** | [`AuditLogger.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/AuditLogger.js) ghi vết mọi thao tác nhạy cảm vào bảng `audit_logs` bất biến (Trigger PostgreSQL chặn `UPDATE`/`DELETE`/`TRUNCATE`). |
-| **Bảo mật & Kiểm thử** | **Unit Test (& E2E)** | ✅ **Có sử dụng** | Node.js `node --test` (**100/100 Backend**, **94/94 Security**, **261/261 QA Suite**), Vitest (**13/13 Frontend**) và Playwright E2E (**23/23 Chrome**). |
+| **Bảo mật & Kiểm thử** | **Unit Test (& E2E)** | ✅ **Có sử dụng** | Node.js `node --test` (**119/119 Backend**, **94/94 Security**, **261/261 QA Suite**), Vitest (**13/13 Frontend**) và Playwright E2E (**23/23 Chrome**). |
 
 ---
 
@@ -299,6 +302,16 @@ flowchart LR
 
 ### 3.1 Đặc Tả Yêu Cầu Phần Mềm (SRS IEEE 830, 11 Phân Hệ & 43 Use Cases)
 Toàn bộ yêu cầu nghiệp vụ được đặc tả chuẩn IEEE 830 tại [`docs/USE_CASES.md`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/USE_CASES.md) và truy xuất qua [`docs/Requirements_Traceability_Matrix.md`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/Requirements_Traceability_Matrix.md), phủ **43 Use Cases** trên **11 Phân hệ** (`Auth & RBAC`, `Học sinh & Lớp/Môn`, `Thời khóa biểu & Lịch thi`, `Điểm danh 2 cấp UAT-06`, `Sổ điểm TT22 & Rèn luyện`, `ACID & CSDL`, `Audit Trail`, `Sổ liên lạc & Thông báo`, `Học phí SePay QR`, `Báo cáo Excel/PDF`, `Hiệu năng & CI/CD`).
+
+#### Bộ 5 Sơ Đồ Use Case Theo Từng Tác Nhân (`USECASE_DIAGRAM/`)
+
+| Vai trò BGH | Vai trò GVCN |
+| :---: | :---: |
+| ![Use Case BGH](../USECASE_DIAGRAM/usecase_diagram-BGH.png) | ![Use Case GVCN](../USECASE_DIAGRAM/usecase_diagram-GVCN.png) |
+
+| Vai trò GVBM | Vai trò Học Sinh (`HS`) | Vai trò Phụ Huynh (`PH`) |
+| :---: | :---: | :---: |
+| ![Use Case GVBM](../USECASE_DIAGRAM/usecase_diagram-GVBM.png) | ![Use Case HS](../USECASE_DIAGRAM/usecase_diagram-HS.png) | ![Use Case PH](../USECASE_DIAGRAM/usecase_diagram-PH.png) |
 
 ### 3.2 Thiết Kế Kiến Trúc & Sơ Đồ Tuần Tự (Sequence Diagrams)
 
@@ -403,28 +416,63 @@ erDiagram
    Xếp loại 4 mức (`Tốt`, `Khá`, `Đạt`, `Chưa đạt`), làm tròn 1 chữ số thập phân và kiểm tra biên `[0.0, 10.0]`.
 2. **Chống xung đột TKB (`409 Conflict`)**: Phát hiện trùng giáo viên hoặc trùng phòng cùng thứ/tiết/tuần.
 3. **Thanh toán Học phí SePay QR (`PBI-76`)**: Sinh ảnh QR qua `https://qr.sepay.vn/img`, đếm ngược TTL 15 phút, polling mỗi 3 giây, xác thực Webhook HMAC-SHA256 và xuất biên lai PDF A4.
-4. **CRUD Lớp học/Môn học & Xuất Excel Chuyên cần (`PBI-44`)**: Tab `ClassesSubjectsTab.jsx` trong `SystemSettingsPage.jsx` gọi `POST/PUT/DELETE /api/classes` và `/api/subjects` (`requireBGH`); nút **Xuất Excel** chuyên cần trên `BGHAttendanceMonitorPage.jsx` và `AttendancePage.jsx`.
+4. **CRUD Lớp học/Môn học & Xuất Excel Chuyên cần (`PBI-44`)**: Tab `ClassesSubjectsTab.jsx` trong `SystemSettingsPage.jsx` gọi `POST/PUT/DELETE /api/classes` và `/api/subjects` (`requireBGH`); nút **Xuất Excel** chuyên cần trên `BGHAttendanceMonitorPage.jsx` và `AttendancePage.jsx` (kèm sửa `AttendanceRepository.js` đếm đúng số học sinh `< 80%`).
 5. **Soft Delete & Optimistic Locking (`PBI-36`)**: Xóa mềm `deleted_at` trên `students` (kèm `restoreById`) và kiểm tra `version` trả `HTTP 409` khi xung đột cập nhật.
+6. **Tổng kết Cả Năm & Môn Đ/CĐ Thông tư 22 (`PBI-48`, `KAN-150`)**: Xử lý môn nhận xét `Đ`/`CĐ`, tính tổng kết cả năm `(HK1 + 2×HK2)/3` và xếp loại `evaluateTT22AcademicRank` qua endpoint `GET /api/gradebooks/annual-summary`.
+7. **Chuyển lớp / Lên lớp hàng loạt (`PBI-58`) & CRUD Học phí BGH (`KAN-160`)**: Endpoint `POST /api/students/promote` kèm Audit Log; quản trị khoản thu và Import/Export Excel học phí trên `BGHTuitionPage.jsx`.
+8. **Hệ sinh thái Vercel Cloud & Component Tái sử dụng (`PBI-55`, `PBI-70..74`)**: `ChartCard`, `NoticeBoard`, `EventCalendar` trên BGH Dashboard; `@vercel/analytics` + `@vercel/speed-insights`; Vercel Cron `/api/cron/daily-alerts`; `blobStorage.js`, `AiAssistantService.js` (Gemini/TT22) và `redisCache.js` (Upstash Redis/TTL fallback).
 
-### 4.3 An Toàn, Bảo Mật Thông Tin & Quy Trình CI/CD
+### 4.3 Minh Họa Giao Diện Thực Tế Hệ Thống (5 Vai Trò)
+
+| Màn hình Đăng nhập (1-Click 5 Roles) | Tổng quan Ban Giám Hiệu (BGH Dashboard) |
+| :---: | :---: |
+| ![Đăng nhập](../Images/01_Dang_Nhap.png) | ![BGH Dashboard](../Images/02_BGH_Dashboard.png) |
+
+| Sổ điểm Điện tử TT22 (BGH/GV) | Hồ sơ Học sinh (Phân trang & Soft Delete) |
+| :---: | :---: |
+| ![Sổ điểm BGH](../Images/03_BGH_So_Diem.png) | ![Hồ sơ Học sinh](../Images/04_BGH_Hoc_Sinh.png) |
+
+| Giám sát Chuyên cần Toàn trường | Xếp Thời khóa biểu Chống trùng tiết |
+| :---: | :---: |
+| ![Giám sát chuyên cần](../Images/05_BGH_Diem_Danh.png) | ![Thời khóa biểu](../Images/06_BGH_Thoi_Khoa_Bieu.png) |
+
+| Trung tâm Báo cáo & Xét danh hiệu | Cài đặt Hệ thống & Quản trị Lớp/Môn/RBAC |
+| :---: | :---: |
+| ![Báo cáo BGH](../Images/07_BGH_Bao_Cao.png) | ![Cài đặt hệ thống](../Images/08_BGH_Cai_Dat_He_Thong.png) |
+
+| Dashboard GVCN (Rèn luyện & Điểm danh) | Cổng Học sinh & Cổng Phụ huynh |
+| :---: | :---: |
+| ![Dashboard GVCN](../Images/10_GVCN_Dashboard.png) | ![Bảng điểm HS](../Images/20_HS_Bang_Diem.png) |
+
+| Cổng Phụ huynh (Học phí VietQR & Xin nghỉ phép) |
+| :---: |
+| ![Cổng Phụ huynh](../Images/24_PH_Cong_Phu_Huynh.png) |
+
+### 4.4 An Toàn, Bảo Mật Thông Tin & Quy Trình CI/CD
 - **Stateless JWT + `token_version`**: Token HS256 kèm cơ chế vô hiệu hóa phiên khi đổi mật khẩu.
-- **RBAC 5 Vai trò** (`authenticateToken` + `authorizeRoles` / `requireBGH` + `gvcnScopeMiddleware`).
+- **RBAC 5 Vai trò** (`authenticateToken` + `authorizeRoles` / `requireBGH` + `gvcnScopeMiddleware`), siết chặt phân quyền trên các route nhạy cảm (`schedules`, `reports`, `gradebook/lock`, `tuition` `sensitiveWriteLimiter`, `cron/daily-alerts`).
 - **Phòng chống SQL Injection & XSS**: 100% truy vấn dùng `$1, $2` parameterized queries; Helmet + CORS giới hạn `FRONTEND_URL`.
 - **Audit Logs bất biến**: Trigger PostgreSQL chặn `UPDATE`/`DELETE`/`TRUNCATE` trên `audit_logs`.
 - **GitHub Governance & SAST (`PBI-77`)**: Branch Protection trên `main` (`CI Summary Gate` 6/6 checks), `CodeQL` quét tĩnh JS/TS hàng tuần, `Dependabot` tự động cảnh báo lỗ hổng npm/Actions.
 
-### 4.4 Kịch Bản Kiểm Thử & Kết Quả Thực Tế (Cập nhật 05/12/2026)
+### 4.5 Kịch Bản Kiểm Thử & Kết Quả Thực Tế (Cập nhật 09/12/2026)
 
 | Phân Hệ Kiểm Thử | Thành Viên Phụ Trách | Số Lượng Test Cases | Tỷ Lệ Đạt | Kết Quả Thực Tế | Lệnh Kiểm Thử Tự Động |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **Backend Unit & DI / PBI-36 / PBI-44 / SePay** | Huỳnh Trung Tính & Võ Duy Bình | **100 / 100** | **100%** | ✅ **ALL PASS** | `npm run test:backend` |
+| **Backend Unit & DI / PBI-36 / PBI-44 / PBI-48 / PBI-58 / SePay** | Huỳnh Trung Tính & Võ Duy Bình | **119 / 119** | **100%** | ✅ **ALL PASS** | `npm run test:backend` |
 | **Core Logic & Security TT22** | Trần Quang Vinh | **94 / 94** | **100%** | ✅ **ALL PASS** | `npm run test:security` |
 | **QA Automation Suite** | Nguyễn Minh Quốc Bảo | **261 / 261** | **100%** | ✅ **ALL PASS** | `npm run test:qa` |
 | **Frontend Component (Vitest)** | Võ Hoàng Sơn | **13 / 13** | **100%** | ✅ **ALL PASS** | `npx vitest run` |
-| **Frontend Production Build** | Võ Hoàng Sơn | **692 modules** | **100%** | ✅ **0 Error** | `npm run build` |
+| **Frontend Production Build** | Võ Hoàng Sơn | **696 modules** | **100%** | ✅ **0 Error** | `npm run build` |
 | **Playwright E2E (Chrome)** | Nguyễn Minh Quốc Bảo | **23 / 23** | **100%** | ✅ **ALL PASS** | `npm run test:playwright` |
 
-### 4.5 Kết Quả Triển Khai Thực Tế
+#### Ảnh Chụp Minh Chứng Kiểm Thử Tự Động Playwright E2E
+
+| Sổ điểm & Import Excel (`KAN-159`) | Giám sát Chuyên cần BGH (`KAN-171`) | Nhật ký Rèn luyện GVCN (`KAN-177`) |
+| :---: | :---: | :---: |
+| ![E2E Gradebook](../members/member5_Modules_QA/testing-screenshots/03-sổ-điểm-và-import-excel/03-gradebook-import--luoi-diem-nhan-du-lieu-tu-api-page-data.png) | ![E2E Attendance](../members/member5_Modules_QA/testing-screenshots/05-giám-sát-chuyên-cần/05-bgh-attendance--hien-thi-4-khoi-kpi-chuyen-can-kan-171.png) | ![E2E Conduct](../members/member5_Modules_QA/testing-screenshots/06-nhật-ký-rèn-luyện/06-conduct-record--gvcn-mo-duoc-dashboard-chu-nhiem-chua-tab-ren-luyen.png) |
+
+### 4.6 Kết Quả Triển Khai Thực Tế
 - **Frontend Production (Vercel)**: [https://htqllh-frontend.vercel.app](https://htqllh-frontend.vercel.app)
 - **Backend Production (Vercel)**: [https://htqllh-backend.vercel.app](https://htqllh-backend.vercel.app) (`/api/health`)
 - **Neon PostgreSQL (`neondb`)**: Đã chạy thực tế `public` (20 bảng + `deleted_at`/`version` `PBI-36`, `18` học sinh, `264` sổ điểm, `5` lớp, `18` môn) và `v2_enterprise` (26 bảng + 10 Views).
@@ -438,19 +486,18 @@ erDiagram
 Hệ thống đã hoàn thành đầy đủ **10 phân hệ cốt lõi**, đáp ứng đúng chuẩn pháp lý **Thông tư 22/2021/TT-BGDĐT**, đạt **Clean Architecture Constructor DI**, bảo vệ dữ liệu với **Soft Delete & Optimistic Locking**, thanh toán trực tuyến **SePay QR**, và kiểm thử đạt **100% PASS** trên tất cả bộ test tự động. Khối lượng công việc được phân bổ công bằng **20.0% mỗi thành viên** (xem Bảng thông tin nhóm trang đầu).
 
 ### 5.2 Hạn Chế Còn Tồn Đọng (Theo `gapDetection.test.js` & GitHub Issues)
-Nhóm ghi nhận minh bạch các hạng mục UI/nghiệp vụ mở rộng đang quản lý tại [GitHub Issues (#10–#15)](https://github.com/DYBInh2k5/Phat-Trien-Du-An-Phan-Mem/issues):
-- **Issue #10 (`PBI-68`)**: Màn hình BGH duyệt/từ chối giao dịch học phí trực tiếp trên `BGHTuitionPage.jsx`.
-- **Issue #11 (`PBI-46`)**: Bảng `grade_review_requests` trên PostgreSQL và giao diện duyệt đơn phúc khảo điểm.
-- **Issue #12 (`PBI-52` & `PBI-48`)**: Nối nút gửi phiếu điểm qua Email và nút tính lại GPA cả năm `(HK1 + 2×HK2)/3` lên giao diện.
-- **Issue #13 (`PBI-43`)**: Form CRUD Khoản thu học phí trên `BGHTuitionPage.jsx` *(phần Lớp/Môn `PBI-44` đã hoàn thành)*.
-- **Issue #14 & #15**: Đồng bộ DI cho `ConductRecordRepository.js`/`ExamRepository.js` và các nghiệp vụ mở rộng v2.0 (`PBI-53`, `PBI-56`, `PBI-57`, `PBI-58`, `PBI-62`).
+Sau khi hoàn thành các hạng mục lõi (`PBI-36`, `PBI-43`, `PBI-44`, `PBI-48`, `PBI-55`, `PBI-58`, `PBI-70..74`), hệ thống chỉ còn một số điểm nhỏ đang tiếp tục hoàn thiện UI:
+- **Issue #10 (`PBI-68`)**: Bổ sung nút duyệt/từ chối giao dịch chuyển khoản thủ công trực tiếp trên `BGHTuitionPage.jsx`.
+- **Issue #11 (`PBI-46`)**: Màn hình BGH/GV xem và duyệt đơn phúc khảo điểm (`GET /api/gradebook/review-requests`).
+- **Issue #12 (`PBI-52`)**: Gắn nút gọi `POST /api/gradebook/send-report-email` và `POST /api/students/:id/calculate-gpa` trực tiếp trên giao diện Sổ điểm/Học sinh.
+- **ESLint Frontend**: Chưa cài gói `eslint` trong `members/member2_Frontend/devDependencies` nên lệnh `npm run lint` chưa chạy được ở local.
 
-### 5.3 Hướng Phát Triển Mở Rộng (Sprint 6 Cloud & AI Roadmap — Issue `#16`)
-1. **Vercel Speed Insights & Web Analytics (`PBI-70`)**: Giám sát RUM và Core Web Vitals (`LCP`, `INP`, `CLS`).
-2. **Vercel Cron Jobs (`PBI-71`)**: Tự động gửi email cảnh báo chuyên cần 17:00 hàng ngày và nhắc hạn học phí định kỳ.
-3. **Vercel Blob Storage (`PBI-72`)**: Lưu trữ bền vững ảnh thẻ học sinh, minh chứng đơn xin nghỉ phép và tệp xuất PDF/Excel.
-4. **Vercel AI SDK & Gemini AI (`PBI-73`)**: Trợ lý học đường tư vấn quy chế Thông tư 22 và gợi ý nhận xét học bạ tự động.
-5. **Upstash Redis Caching & Rate Limiting (`PBI-74`)**: Cache danh mục/bảng điểm đã khóa và chống brute-force API Auth.
+### 5.3 Hướng Phát Triển Mở Rộng (Cloud Production Configuration)
+Các module tích hợp Vercel Cloud đã được viết sẵn adapter và fallback an toàn; khi triển khai quy mô trường thật chỉ cần gắn thêm biến môi trường trên Vercel Dashboard:
+1. **`BLOB_READ_WRITE_TOKEN` (`PBI-72`)**: Kích hoạt lưu trữ Vercel Blob thật thay cho local metadata fallback.
+2. **`GEMINI_API_KEY` (`PBI-73`)**: Kích hoạt Gemini 2.0 Flash thật song song với TT22 Rule Engine.
+3. **`UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN` (`PBI-74`)**: Kích hoạt cache phân tán đa node thay cho Memory TTL fallback.
+4. **`CRON_SECRET` (`PBI-71`)**: Bảo vệ lịch chạy tự động Vercel Cron `0 1 * * *` mỗi sáng.
 
 ---
 
@@ -482,7 +529,7 @@ Nhóm ghi nhận minh bạch các hạng mục UI/nghiệp vụ mở rộng đan
 npm run dev
 
 # Chạy từng bộ kiểm thử tự động
-npm run test:backend       # 100/100 PASS
+npm run test:backend       # 119/119 PASS
 npm run test:security      # 94/94 PASS
 npm run test:qa            # 261/261 PASS
 npm run test:playwright    # 23/23 PASS (Chrome E2E)

@@ -63,17 +63,25 @@ export class AttendanceService {
       this.attendanceRepo.getDistinctClassNames(),
     ]);
 
+    // Chuẩn hóa số liệu tổng hợp chuyên cần kèm totalRecords, presentCount, lateCount cho KPI & biểu đồ BGH
     const summaries = rawSummaries.map((row) => {
-      const total    = parseInt(row.total_records, 10);
-      const present  = parseInt(row.present_count, 10);
-      const students = parseInt(row.total_students, 10);
+      const total    = parseInt(row.total_records, 10) || 0;
+      const present  = parseInt(row.present_count, 10) || 0;
+      const late     = parseInt(row.late_count, 10) || 0;
+      const students = parseInt(row.total_students, 10) || 0;
       const rate     = total > 0 ? Math.round((present / total) * 100) : 0;
-      const below    = total - present;
+      // Ưu tiên số lượng HS có tỷ lệ chuyên cần < 80% do DB thống kê; fallback bị chặn không vượt quá tổng sĩ số
+      const below    = row.below_threshold_students != null
+        ? parseInt(row.below_threshold_students, 10)
+        : Math.min(students, Math.max(0, total - present));
       return {
         classId:        row.class_name,
         className:      row.class_name,
         gvcnName:       row.gvcn_name || 'Chưa phân công',
         totalStudents:  students,
+        totalRecords:   total,
+        presentCount:   present,
+        lateCount:      late,
         tileChuyenCan:  rate,
         soHSduoiNguong: below < 0 ? 0 : below,
       };

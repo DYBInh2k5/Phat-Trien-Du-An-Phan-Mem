@@ -684,4 +684,140 @@ export class GradeBookService {
   calculateTBM(gb, evaluationMode = null) {
     return GradeBookService.calculateTBM(gb, evaluationMode);
   }
+
+  /**
+   * Tính Điểm trung bình môn Cả Năm theo Thông tư 22: (ĐTBmhk1 + 2 × ĐTBmhk2) / 3
+   * (PBI-48 / KAN-165)
+   * @param {number|null|undefined} hk1Avg - Điểm trung bình học kỳ 1
+   * @param {number|null|undefined} hk2Avg - Điểm trung bình học kỳ 2
+   * @returns {number|null} Điểm tổng kết cả năm làm tròn 1 chữ số thập phân
+   */
+  static calculateAnnualSubjectScore(hk1Avg, hk2Avg) {
+    const hasHk1 = hk1Avg != null && !Number.isNaN(Number(hk1Avg));
+    const hasHk2 = hk2Avg != null && !Number.isNaN(Number(hk2Avg));
+    if (!hasHk1 && !hasHk2) return null;
+    if (hasHk1 && !hasHk2) return Math.round(Number(hk1Avg) * 10) / 10;
+    if (!hasHk1 && hasHk2) return Math.round(Number(hk2Avg) * 10) / 10;
+    return Math.round(((Number(hk1Avg) + 2 * Number(hk2Avg)) / 3) * 10) / 10;
+  }
+
+  /**
+   * Chuẩn hóa xếp loại Kết quả học tập Thông tư 22/2021/TT-BGDĐT (Điều 9)
+   * dựa trên cả điểm trung bình từng môn lẫn kết quả Đ/CĐ các môn nhận xét.
+   * (PBI-48 / KAN-165)
+   * @param {Object} params
+   * @param {Array<number>} [params.scoreSubjects=[]] - Danh sách ĐTB các môn tính điểm
+   * @param {Array<string>} [params.commentSubjects=[]] - Danh sách kết quả ('Đ'|'CĐ') các môn nhận xét
+   * @returns {'Tốt'|'Khá'|'Đạt'|'Chưa đạt'} Kết quả xếp loại học tập chuẩn Thông tư 22
+   */
+  static evaluateTT22AcademicRank({ scoreSubjects = [], commentSubjects = [] } = {}) {
+    const scores = scoreSubjects.map(Number).filter((n) => !Number.isNaN(n));
+    const comments = commentSubjects.map((c) => GradeBookService.normalizeCommentResult(c));
+    const allCommentsPass = comments.every((c) => c === 'Đ');
+    const failedCommentsCount = comments.filter((c) => c !== 'Đ').length;
+
+    if (scores.length === 0) {
+      return allCommentsPass ? 'Đạt' : 'Chưa đạt';
+    }
+
+    const reqSixOrAll = (threshold) => {
+      const count = scores.filter((s) => s >= threshold).length;
+      return scores.length >= 6 ? count >= 6 : count === scores.length;
+    };
+
+    // Mức Tốt: tất cả môn nhận xét Đạt, tất cả môn điểm >= 6.5 và >= 6 môn >= 8.0
+    if (allCommentsPass && scores.every((s) => s >= 6.5) && reqSixOrAll(8.0)) {
+      return 'Tốt';
+    }
+    // Mức Khá: tất cả môn nhận xét Đạt, tất cả môn điểm >= 5.0 và >= 6 môn >= 6.5
+    if (allCommentsPass && scores.every((s) => s >= 5.0) && reqSixOrAll(6.5)) {
+      return 'Khá';
+    }
+    // Mức Đạt: tối đa 1 môn nhận xét CĐ, >= 6 môn >= 5.0, không môn nào < 3.5
+    if (failedCommentsCount <= 1 && scores.every((s) => s >= 3.5) && reqSixOrAll(5.0)) {
+      return 'Đạt';
+    }
+    return 'Chưa đạt';
+  }
+
+  /**
+   * Tổng hợp bảng điểm Cả Năm (HK1 + 2×HK2)/3 và xếp loại Thông tư 22 cho cả lớp
+   * @async
+   * @param {string} className - Tên lớp học
+   * @param {string} [schoolYear='2024-2025'] - Năm học
+   * @returns {Promise<Array<Object>>}
+   */
+  async getAnnualSummary(className, schoolYear = '2024-2025') {
+    const [hk1Rows, hk2Rows] = await Promise.all([
+      this.gradeBookRepo.findByClassNameAndSemester(className, 'HK1', schoolYear),
+      this.gradeBookRepo.findByClassNameAndSemester(className, 'HK2', schoolYear),
+    ]);
+
+    const byStudent = new Map();
+    const ensureStudent = (row) => {
+      const code = row.student_code || row.studentCode;
+      if (!byStudent.has(code)) {
+        byStudent.set(code, {
+          studentCode: code,
+          studentName: row.student_name || row.studentName || code,
+          className: row.class_name || row.className || className,
+          schoolYear,
+          subjects: new Map(),
+        });
+      }
+      return byStudent.get(code);
+    };
+
+    for (const r of hk1Rows || []) {
+      const st = ensureStudent(r);
+      const subj = r.subject_name || r.subjectName;
+      const entry = st.subjects.get(subj) || { subjectName: subj, hk1: null, hk2: null, commentHk1: null, commentHk2: null };
+      const mode = await this.resolveEvaluationMode(subj, r.evaluation_mode || r.evaluationMode);
+      if (mode === 'COMMENT') entry.commentHk1 = GradeBookService.normalizeCommentResult(r.grade_letter || r.gradeLetter);
+      else entry.hk1 = r.average_score != null ? Number(r.average_score) : null;
+      entry.evaluationMode = mode;
+      st.subjects.set(subj, entry);
+    }
+
+    for (const r of hk2Rows || []) {
+      const st = ensureStudent(r);
+      const subj = r.subject_name || r.subjectName;
+      const entry = st.subjects.get(subj) || { subjectName: subj, hk1: null, hk2: null, commentHk1: null, commentHk2: null };
+      const mode = await this.resolveEvaluationMode(subj, r.evaluation_mode || r.evaluationMode);
+      if (mode === 'COMMENT') entry.commentHk2 = GradeBookService.normalizeCommentResult(r.grade_letter || r.gradeLetter);
+      else entry.hk2 = r.average_score != null ? Number(r.average_score) : null;
+      entry.evaluationMode = mode;
+      st.subjects.set(subj, entry);
+    }
+
+    return Array.from(byStudent.values()).map((st) => {
+      const scoreSubjects = [];
+      const commentSubjects = [];
+      const subjects = Array.from(st.subjects.values()).map((s) => {
+        if (s.evaluationMode === 'COMMENT') {
+          const annualResult = s.commentHk2 || s.commentHk1 || 'Đ';
+          commentSubjects.push(annualResult);
+          return { ...s, annualScore: null, annualResult };
+        }
+        const annualScore = GradeBookService.calculateAnnualSubjectScore(s.hk1, s.hk2);
+        if (annualScore != null) scoreSubjects.push(annualScore);
+        return { ...s, annualScore, annualResult: null };
+      });
+
+      const annualGpa = scoreSubjects.length > 0
+        ? Math.round((scoreSubjects.reduce((a, b) => a + b, 0) / scoreSubjects.length) * 10) / 10
+        : null;
+      const tt22Rank = GradeBookService.evaluateTT22AcademicRank({ scoreSubjects, commentSubjects });
+
+      return {
+        studentCode: st.studentCode,
+        studentName: st.studentName,
+        className: st.className,
+        schoolYear: st.schoolYear,
+        annualGpa,
+        tt22Rank,
+        subjects,
+      };
+    });
+  }
 }
