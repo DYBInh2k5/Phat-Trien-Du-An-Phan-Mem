@@ -258,4 +258,19 @@ Trong buổi rà soát cùng Member 3 và Leader, nhóm đã tiến hành đối
    - **Backend & Frontend**: cập nhật `Subject.js`, `SubjectRepository.js` (kèm `deduplicateSubjects()` lọc trùng bộ mã cũ/mới), `GradeBook.js`, `GradeBookService.js`, `GradebookPage.jsx` (chọn `Đ`/`CĐ`), `StudentGradebookPage.jsx` (loại trừ môn nhận xét khỏi GPA).
    - **Kiểm thử**: bổ sung 4 tests `KAN-160` (`tuition-payment.test.js`) và 5 tests `KAN-150` (`gradebook.test.js`), đạt **106/106** Backend Unit Tests PASS, **13/13** Frontend Vitest PASS, Vite production build PASS.
 
+---
+
+## IX. Cập Nhật Bổ Sung Ngày 09/12/2026 (Member 3 — Học Phí Phân Trang/Tìm Kiếm, SePay QR & Đơn Phúc Khảo `KAN-163`)
+
+1. **Phân hệ Quản lý Học phí & Thanh toán SePay QR (`KAN-160`, `KAN-185`, `KAN-193`)**:
+   - **Khắc phục lỗi lưu khoản thu & đồng bộ SePay**: Bổ sung migration `ALTER TABLE tuitions ADD COLUMN IF NOT EXISTS item_name VARCHAR(150)` trong `src/config/db.js`; đồng bộ thông số cổng thanh toán SePay MBBank (`0981316779`), trả kèm `tuitionId` khi checkout và bổ sung regex dự phòng + log đối soát webhook trong `TuitionController.js`.
+   - **Phân trang Server-side & Tìm kiếm toàn cục**: Cài đặt `TuitionRepository.findPaginated` kết nối `LEFT JOIN students` lấy `full_name` chuẩn từ hồ sơ học sinh, tìm kiếm `ILIKE` trên toàn bộ CSDL theo họ tên / mã HS, phân trang **20 khoản thu/trang** (`LIMIT/OFFSET`) và tính tổng hợp 4 chỉ số KPI toàn trường.
+   - **Tối ưu UX trên `BGHTuitionPage.jsx`**: Bổ sung cột **Họ và tên**, ô tìm kiếm (debounce 300ms), áp dụng cơ chế giữ dữ liệu hiện tại (*Keep Previous Data*) triệt tiêu chớp giao diện khi tìm kiếm/chuyển trang, tự động cuộn mượt lên đầu danh sách khi chuyển trang và xuất Excel toàn tập lọc (`limit = 0`).
+2. **Phân hệ Sổ điểm & Đơn phúc khảo PostgreSQL (`KAN-150`, `KAN-163`)**:
+   - Xây dựng `GradeReviewRequestRepository.js` lưu trữ đơn phúc khảo trên bảng `grade_review_requests` và API duyệt/từ chối `PATCH /api/gradebook/review-requests/:id`.
+   - Lược bỏ nút Xuất CSV trên `GradebookPage.jsx` và hàm `exportToCSV` trong `exportEngine.js`.
+3. **Đồng bộ `upstream/main` & Kiểm thử toàn hệ thống**:
+   - Giải quyết xung đột merge tại `server.js`, sửa lời gọi `tuitionService.getTuitions({})` cho endpoint `/api/cron/daily-alerts`, cài đặt `@vercel/analytics` và `@vercel/speed-insights` ở Frontend.
+   - **Kết quả kiểm thử**: **123/123** Backend Unit Tests PASS (bao gồm 20/20 tests `tuition-payment.test.js`), **261/261** QA Suite PASS, **13/13** Frontend Vitest PASS, Vite Production Build PASS (`696 modules`).
+
 
