@@ -30,7 +30,7 @@
     "cypress": "^16.4.0"
   },
   "dependencies": {
-    "@neon/config": "^1.14.6",
+    "@neon/config": "^1.14.11",
     "@neon/env": "^2.1.11",
     "htqllh-school-management": "file:",
     "xlsx-js-style": "^1.2.0"
