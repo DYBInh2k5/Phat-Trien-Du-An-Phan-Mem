@@ -74,9 +74,16 @@ export default function StudentGradebookPage() {
   // Filter by selected semester
   const studentGrades = allGrades.filter(g => g.semester === selectedSemester);
 
-  // GPA
-  const avgGPA = studentGrades.length > 0 && studentGrades.every(g => g.scores.average != null)
-    ? (studentGrades.reduce((sum, g) => sum + g.scores.average, 0) / studentGrades.length).toFixed(2)
+  // Nhận diện môn đánh giá bằng nhận xét (Đ/CĐ) — không tính vào ĐTB học kỳ (KAN-150)
+  const isCommentGrade = (g) => {
+    const label = String(g?.gradeLetter || '').trim().toUpperCase();
+    return label === 'Đ' || label === 'CĐ';
+  };
+
+  // GPA chỉ tính trên các môn đánh giá bằng điểm số (loại trừ môn Đ/CĐ)
+  const scoredGrades = studentGrades.filter(g => !isCommentGrade(g) && g.scores.average != null);
+  const avgGPA = scoredGrades.length > 0
+    ? (scoredGrades.reduce((sum, g) => sum + g.scores.average, 0) / scoredGrades.length).toFixed(2)
     : '—';
 
   // Grade color helpers
@@ -321,18 +328,23 @@ export default function StudentGradebookPage() {
                 {studentGrades.length === 0 ? (
                   <tr><td colSpan={8} className="px-4 py-10 text-center text-[#94a3b8]">Chưa có dữ liệu điểm học kỳ này.</td></tr>
                 ) : studentGrades.map(g => {
-                  const avg = g.scores.average;
-                  const xl2 = xepLoai(avg ?? 0);
+                  const isComment = isCommentGrade(g);
+                  const avg = isComment ? null : g.scores.average;
+                  const xl2 = isComment
+                    ? (String(g.gradeLetter).trim().toUpperCase() === 'Đ'
+                      ? { label: 'Đ (Đạt)', cls: 'bg-[#f0fdf4] text-[#15803d] border border-[#86efac]' }
+                      : { label: 'CĐ (Chưa đạt)', cls: 'bg-[#fef2f2] text-[#b91c1c] border border-[#fecaca]' })
+                    : xepLoai(avg ?? 0);
                   const semLabel = selectedSemester === 1 ? 'HK1' : 'HK2';
                   return (
                     <tr key={g.subjectId} className="border-b border-[#f1f5f9] hover:bg-[#f8fafc] transition-colors" style={{ height: '48px' }}>
                       <td className="px-4 py-2 font-medium text-[#0f172a] whitespace-nowrap">{g.subjectName}</td>
-                      <td className="px-4 py-2 text-center text-[#475569]">{g.scores.oral.join(', ') || '—'}</td>
-                      <td className="px-4 py-2 text-center text-[#475569]">{g.scores.test15min.join(', ') || '—'}</td>
-                      <td className="px-4 py-2 text-center text-[#475569]">{g.scores.test45min.join(', ') || '—'}</td>
-                      <td className="px-4 py-2 text-center text-[#475569]">{g.scores.final ?? '—'}</td>
-                      <td className={`px-4 py-2 text-center font-semibold text-body-md whitespace-nowrap ${gradeBg(avg)} ${gradeColor(avg)}`}>
-                        {avg?.toFixed(1) ?? '—'}
+                      <td className="px-4 py-2 text-center text-[#475569]">{isComment ? '—' : (g.scores.oral.join(', ') || '—')}</td>
+                      <td className="px-4 py-2 text-center text-[#475569]">{isComment ? '—' : (g.scores.test15min.join(', ') || '—')}</td>
+                      <td className="px-4 py-2 text-center text-[#475569]">{isComment ? '—' : (g.scores.test45min.join(', ') || '—')}</td>
+                      <td className="px-4 py-2 text-center text-[#475569]">{isComment ? '—' : (g.scores.final ?? '—')}</td>
+                      <td className={`px-4 py-2 text-center font-semibold text-body-md whitespace-nowrap ${isComment ? '' : gradeBg(avg)} ${isComment ? 'text-[#64748b]' : gradeColor(avg)}`}>
+                        {avg != null ? avg.toFixed(1) : '—'}
                       </td>
                       <td className="px-4 py-2 text-center whitespace-nowrap">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-label-sm font-medium ${xl2.cls}`}>{xl2.label}</span>

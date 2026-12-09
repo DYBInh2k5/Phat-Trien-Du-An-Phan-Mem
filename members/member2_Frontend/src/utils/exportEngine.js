@@ -553,3 +553,235 @@ export function parseStudentImportFile(file) {
     reader.readAsArrayBuffer(file);
   });
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// XUẤT & IMPORT EXCEL HỌC PHÍ BGH (KAN-160 / PBI-43)
+// ═════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Xuất danh sách khoản thu học phí ra file Excel (.xlsx) phục vụ báo cáo tài chính BGH.
+ * @param {Array<Object>} tuitions - Danh sách bản ghi học phí (đã lọc hoặc toàn bộ)
+ * @param {Object} [meta={}] - Thông tin phụ đề (lớp đang lọc)
+ * @param {string} [meta.className] - Tên lớp đang lọc (nếu có)
+ * @returns {boolean} true nếu xuất thành công
+ */
+export function exportTuitionsToExcel(tuitions = [], meta = {}) {
+  try {
+    const rows = tuitions.map((r, idx) => {
+      const amountDue = parseFloat(r.amount_due ?? r.amountDue ?? 0);
+      const amountPaid = parseFloat(r.amount_paid ?? r.amountPaid ?? 0);
+      const debt = Math.max(0, amountDue - amountPaid);
+      const rawStatus = String(r.status || '').toUpperCase();
+      let statusLabel = 'Chưa thanh toán';
+      if (rawStatus === 'PAID' || amountPaid >= amountDue) {
+        statusLabel = 'Đã thanh toán';
+      } else if (rawStatus === 'PARTIAL' || amountPaid > 0) {
+        statusLabel = 'Đóng một phần';
+      }
+
+      return {
+        'STT': idx + 1,
+        'Mã học sinh': r.student_code ?? r.studentCode ?? '',
+        'Họ và tên': r.student_name ?? r.studentName ?? '',
+        'Lớp': r.class_name ?? r.className ?? '',
+        'Học kỳ': r.semester ?? 'HK1',
+        'Năm học': r.school_year ?? r.schoolYear ?? '2024-2025',
+        'Khoản thu': r.item_name ?? r.itemName ?? '',
+        'Phải nộp (VNĐ)': amountDue,
+        'Đã nộp (VNĐ)': amountPaid,
+        'Còn nợ (VNĐ)': debt,
+        'Trạng thái': statusLabel,
+        'Số biên lai': r.receipt_no ?? r.receiptNo ?? '',
+      };
+    });
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = Object.keys(rows[0] || { 'STT': '' }).map((key) => {
+      const maxLen = Math.max(key.length, ...rows.map((r) => String(r[key] ?? '').length));
+      return { wch: Math.min(Math.max(maxLen + 3, 10), 34) };
+    });
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'BaoCaoHocPhi');
+
+    const now = new Date();
+    const ts = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+    const suffix = meta.className && meta.className !== 'all' ? `_${meta.className}` : '';
+    XLSX.writeFile(wb, `BaoCaoHocPhi${suffix}_${ts}.xlsx`);
+    return true;
+  } catch (err) {
+    console.error('Lỗi khi xuất Excel học phí:', err);
+    alert('Không thể xuất file Excel học phí. Vui lòng thử lại.');
+    return false;
+  }
+}
+
+/**
+ * Tải file Excel mẫu (.xlsx) dùng cho chức năng Import hàng loạt khoản thu học phí.
+ * @returns {boolean} true nếu tải xuống thành công
+ */
+export function downloadTuitionImportTemplate() {
+  try {
+    const guideRows = [
+      { 'A': 'HƯỚNG DẪN IMPORT KHOẢN THU HỌC PHÍ HÀNG LOẠT' },
+      { 'A': '' },
+      { 'A': '1. Điền dữ liệu vào sheet "DuLieuMau", giữ nguyên dòng tiêu đề cột đầu tiên.' },
+      { 'A': '2. Cột bắt buộc: MaHocSinh (VD: HS001), PhaiNop (số tiền > 0, không chứa dấu phẩy chữ).' },
+      { 'A': '3. Các cột tùy chọn: HoTen, Lop, KhoanThu, HocKy (HK1/HK2), NamHoc (VD: 2024-2025), DaNop (mặc định 0).' },
+      { 'A': '4. Nếu bỏ trống HoTen/Lop, hệ thống sẽ tự động tra cứu theo MaHocSinh trong CSDL.' },
+    ];
+    const wsGuide = XLSX.utils.json_to_sheet(guideRows, { skipHeader: true });
+    wsGuide['!cols'] = [{ wch: 100 }];
+
+    const sampleRows = [
+      {
+        'MaHocSinh': 'HS001',
+        'HoTen': 'Nguyễn Thị Ánh',
+        'Lop': '10A1',
+        'KhoanThu': 'Học phí HK2 2024-2025',
+        'HocKy': 'HK2',
+        'NamHoc': '2024-2025',
+        'PhaiNop': 1500000,
+        'DaNop': 0,
+      },
+      {
+        'MaHocSinh': 'HS002',
+        'HoTen': 'Trần Văn Bảo',
+        'Lop': '10A1',
+        'KhoanThu': 'Phí bán trú tháng 12',
+        'HocKy': 'HK1',
+        'NamHoc': '2024-2025',
+        'PhaiNop': 850000,
+        'DaNop': 0,
+      },
+    ];
+    const wsData = XLSX.utils.json_to_sheet(sampleRows);
+    wsData['!cols'] = [
+      { wch: 12 }, { wch: 22 }, { wch: 8 }, { wch: 28 },
+      { wch: 8 }, { wch: 12 }, { wch: 14 }, { wch: 12 },
+    ];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, wsGuide, 'HuongDan');
+    XLSX.utils.book_append_sheet(wb, wsData, 'DuLieuMau');
+    XLSX.writeFile(wb, 'Mau_Import_HocPhi.xlsx');
+    return true;
+  } catch (err) {
+    console.error('Lỗi khi tạo file mẫu import học phí:', err);
+    alert('Không thể tạo file mẫu. Vui lòng thử lại.');
+    return false;
+  }
+}
+
+/**
+ * Bảng ánh xạ tên cột Excel sang thuộc tính khoản thu học phí backend.
+ */
+const TUITION_COLUMN_ALIASES = {
+  studentCode: ['mahocsinh', 'mahs', 'masohocsinh', 'studentcode'],
+  studentName: ['hoten', 'hovaten', 'tenhocsinh', 'studentname'],
+  className:   ['lop', 'tenlop', 'lophoc', 'classname'],
+  itemName:    ['khoanthu', 'tenkhoanthu', 'noidung', 'itemname', 'feetype'],
+  semester:    ['hocky', 'ky', 'semester'],
+  schoolYear:  ['namhoc', 'nienkhoa', 'schoolyear'],
+  amountDue:   ['phainop', 'phainopvnd', 'sotienphainop', 'sotien', 'hocphi', 'amountdue'],
+  amountPaid:  ['danop', 'danopvnd', 'sotiendanop', 'dathu', 'amountpaid'],
+};
+
+/**
+ * Đọc và parse file Excel import khoản thu học phí thành danh sách bản ghi chuẩn.
+ * Hỗ trợ cả file mẫu (MaHocSinh, PhaiNop) lẫn file xuất từ hệ thống (Phải nộp (VNĐ), Đã nộp (VNĐ)).
+ * @param {File} file - File Excel người dùng tải lên
+ * @returns {Promise<Array<Object>>} Danh sách bản ghi kèm _row và _error
+ */
+export function parseTuitionImportFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Không thể đọc file Excel.'));
+
+    reader.onload = (e) => {
+      try {
+        const wb = XLSX.read(e.target.result, { type: 'array' });
+        const preferredSheet = wb.SheetNames.find((n) => normalizeKey(n).includes('dulieu') || normalizeKey(n).includes('data'));
+        const sheetName = preferredSheet
+          ?? wb.SheetNames.find((n) => !normalizeKey(n).includes('huongdan') && !normalizeKey(n).includes('guide'))
+          ?? wb.SheetNames[0];
+
+        const ws = wb.Sheets[sheetName];
+        if (!ws) throw new Error('Không tìm thấy sheet dữ liệu trong file.');
+
+        const raw = XLSX.utils.sheet_to_json(ws, { defval: '' });
+        if (raw.length === 0) throw new Error('File Excel không có dòng dữ liệu nào.');
+
+        const sampleRow = raw[0];
+        const colMap = {};
+
+        // Loại bỏ dấu ngoặc đơn/vuông (VD: "Phải nộp (VNĐ)" -> "phainopvnd") khi so khớp tên cột
+        const stripPunctuation = (key) => normalizeKey(key).replace(/[()[\]{}.,:/\\]/g, '');
+
+        // Pass 1: Khớp chính xác theo alias
+        for (const excelKey of Object.keys(sampleRow)) {
+          const nk = stripPunctuation(excelKey);
+          for (const [fieldName, aliases] of Object.entries(TUITION_COLUMN_ALIASES)) {
+            if (aliases.includes(nk)) {
+              colMap[excelKey] = fieldName;
+              break;
+            }
+          }
+        }
+
+        // Pass 2: Khớp theo tiền tố (fallback cho cột có đơn vị/chú thích đi kèm)
+        for (const excelKey of Object.keys(sampleRow)) {
+          if (colMap[excelKey]) continue;
+          const nk = stripPunctuation(excelKey);
+          for (const [fieldName, aliases] of Object.entries(TUITION_COLUMN_ALIASES)) {
+            if (Object.values(colMap).includes(fieldName)) continue;
+            if (aliases.some((alias) => nk.startsWith(alias) || alias.startsWith(nk))) {
+              colMap[excelKey] = fieldName;
+              break;
+            }
+          }
+        }
+
+        const items = raw.map((r, i) => {
+          const getField = (fieldName) => {
+            const excelKey = Object.keys(colMap).find((k) => colMap[k] === fieldName);
+            if (!excelKey) return '';
+            const val = r[excelKey];
+            return val !== '' && val != null ? String(val).trim() : '';
+          };
+
+          const rawDue = getField('amountDue').replace(/[^\d.-]/g, '');
+          const rawPaid = getField('amountPaid').replace(/[^\d.-]/g, '');
+          const amountDue = parseFloat(rawDue) || 0;
+          const amountPaid = parseFloat(rawPaid) || 0;
+
+          const row = {
+            studentCode: getField('studentCode').toUpperCase(),
+            studentName: getField('studentName'),
+            className:   getField('className'),
+            itemName:    getField('itemName') || 'Học phí học kỳ',
+            semester:    getField('semester') || 'HK1',
+            schoolYear:  getField('schoolYear') || '2024-2025',
+            amountDue,
+            amountPaid,
+            _row: i + 2,
+          };
+
+          const errors = [];
+          if (!row.studentCode) errors.push('Thiếu mã HS');
+          if (!Number.isFinite(row.amountDue) || row.amountDue <= 0) errors.push('Số tiền phải nộp > 0');
+          if (row.amountPaid < 0) errors.push('Số tiền đã nộp không hợp lệ');
+          row._error = errors.join(', ');
+
+          return row;
+        });
+
+        resolve(items);
+      } catch (err) {
+        reject(err);
+      }
+    };
+
+    reader.readAsArrayBuffer(file);
+  });
+}

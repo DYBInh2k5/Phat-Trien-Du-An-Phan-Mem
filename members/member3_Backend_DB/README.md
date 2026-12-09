@@ -112,3 +112,18 @@ NGÀY CẬP NHẬT: 17/11/2026 (TUẦN 10 / 15 TUẦN HỌC KỲ 2631 - TUITION 
 - **`ScheduleService.js` / `ScheduleController.js`**: Kiểm tra trùng giáo viên/phòng học ở tầng Backend, ném lỗi `CONFLICT_409` → HTTP `409`.
 - **`NotificationRepository.js` / `Service` / `Controller`**: Thêm `PATCH /api/notifications/read-all`, `POST /api/notifications/broadcast` (theo Khối/Vai trò/Lớp) và `memNotifications[]` fallback đồng bộ.
 - **`AuthController.js` & `UserRepository.js`**: Thêm `PUT /api/auth/profile` cập nhật động `full_name`, `email`, `phone` kèm fallback in-memory.
+
+---
+
+## Cập Nhật Backend & Cơ Sở Dữ Liệu (07/12/2026 — `KAN-160` & `KAN-150`)
+
+### 1. CRUD Học phí & Import Excel Hàng Loạt (`KAN-160` / PBI-43)
+- **`server.js` / `TuitionController.js` / `TuitionService.js` / `TuitionRepository.js`**:
+  - Bổ sung `POST /api/tuition`, `PUT /api/tuition/:id`, `DELETE /api/tuition/:id` (chặn xóa khoản thu đã phát sinh thanh toán `PAID`/`PARTIAL`), `POST /api/tuition/import` (chỉ `BGH`), ghi `AuditLogger` và hỗ trợ In-Memory Fallback.
+  - Bổ sung 4 unit tests trong `src/tests/tuition-payment.test.js`.
+
+### 2. Môn học Đánh giá Bằng Nhận xét `Đ`/`CĐ` & Lọc trùng Môn học (`KAN-150` / PBI-33)
+- **`database/schema.sql` & `src/config/db.js`**: Bổ sung cột `evaluation_mode VARCHAR(20) NOT NULL DEFAULT 'SCORE'` (`SCORE` / `COMMENT`) trên bảng `public.subjects` và đặt `average_score NUMERIC(3, 1) DEFAULT NULL` trên bảng `public.grade_books`.
+- **`src/seeders/dataInitializer.js`**: Seed bổ sung `GDTC` (Giáo dục thể chất) và `NGHETHUAT` (Nghệ thuật) với `evaluation_mode = 'COMMENT'`.
+- **`Subject.js` / `SubjectRepository.js`**: Thêm `evaluationMode`, `findByCodeOrName()`, và `deduplicateSubjects()` lọc trùng lặp giữa bộ mã tiếng Anh cũ (`MATH`, `LIT`, `ENG`...) và tiếng Việt chuẩn.
+- **`GradeBook.js` / `GradeBookService.js`**: Xử lý môn `COMMENT` không tính `ĐTBmhk` (`averageScore = null`), chuẩn hóa `Đ`/`CĐ` vào `gradeLetter`, bổ sung 5 unit tests trong `src/tests/gradebook.test.js` (**106/106** Backend tests PASS).

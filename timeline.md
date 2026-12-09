@@ -44,6 +44,8 @@ Trưởng nhóm & Quản lý: **Võ Duy Bình (PM / Lead BA)**
 
 Ngày 03/12/2026, backend hoàn tất phần triển khai PBI-75 (KAN-192). Hai controller lịch thi và rèn luyện chuyển truy vấn xuống repository qua service, đồng thời bổ sung hai ca hồi quy cho phạm vi truy cập học sinh.
 
+Ngày 07/12/2026, hoàn tất triển khai **KAN-160 (PBI-43)** (CRUD khoản thu học phí & Xuất/Import Excel BGH) và **KAN-150 (PBI-33)** (Môn học đánh giá bằng nhận xét `Đ`/`CĐ` theo Thông tư 22, bổ sung `evaluation_mode` vào `public.subjects` và `average_score DEFAULT NULL` vào `public.grade_books` trong `database/schema.sql`, lọc trùng môn học tại `SubjectRepository.js`), đạt **106/106** Backend Unit Tests PASS & **13/13** Frontend Vitest PASS.
+
 1. **Tuần 1 (Phân tích Yêu cầu SRS)**: 43 Use Cases, RBAC 5 Roles, RTM Matrix & Legal Rules.
 2. **Tuần 2 (Thiết kế UX/UI & Frontend SPA)**: Web Portal SPA trên React.js 18 + Vite (Chuyên đề 1).
 3. **Tuần 3 (Cơ sở Dữ liệu PostgreSQL & REST API)**: PostgreSQL 8 Tables DDL & Schema (Chuyên đề 2).

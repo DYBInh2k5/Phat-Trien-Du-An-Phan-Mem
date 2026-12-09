@@ -57,6 +57,10 @@ export class GradeBook {
     this.grade_letter = this.gradeLetter;
     this.teacherName = data.teacherName ?? data.teacher_name ?? null; // Giáo viên phụ trách môn
     this.teacher_name = this.teacherName;
+    this.evaluationMode = String(data.evaluationMode ?? data.evaluation_mode ?? 'SCORE').toUpperCase() === 'COMMENT'
+      ? 'COMMENT'
+      : 'SCORE';
+    this.evaluation_mode = this.evaluationMode;
     this.status = data.status || 'APPROVED';                                      // Trạng thái: DRAFT / APPROVED / LOCKED
   }
 
@@ -100,6 +104,13 @@ export class GradeBook {
    * @returns {number} Điểm trung bình môn đã làm tròn 1 chữ số thập phân
    */
   calculateAverage() {
+    // Môn đánh giá bằng nhận xét (Đ/CĐ) không tính ĐTBmhk số học theo Thông tư 22
+    if (this.evaluationMode === 'COMMENT') {
+      this.averageScore = null;
+      this.average_score = null;
+      return null;
+    }
+
     // Trọng số Thông tư 22: Miệng*1 + 15p*1 + 1tiết*2 + GiữaKỳ*2 + CuốiKỳ*3 chia cho 9
     const avg = (this.scoreOral * 1 + this.score15m * 1 + this.score1Hour * 2 + this.scoreMidTerm * 2 + this.scoreFinalTerm * 3) / 9;
     this.averageScore = Math.round(avg * 10) / 10;

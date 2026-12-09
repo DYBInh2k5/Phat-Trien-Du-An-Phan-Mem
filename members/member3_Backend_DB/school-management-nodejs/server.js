@@ -383,8 +383,12 @@ app.get('/api/leave-requests',             authenticateToken,                   
 app.post('/api/leave-requests',            authenticateToken,                                 (req, res) => leaveRequestController.submitLeaveRequest(req, res));
 app.put('/api/leave-requests/:id/approve', authenticateToken, authorizeRoles('BGH', 'GVCN'), (req, res) => leaveRequestController.approveLeaveRequest(req, res));
 
-// 7. Tuition & VietQR Payment Routes (SD-04)
+// 7. Tuition & VietQR Payment Routes (SD-04 & PBI-43 CRUD/Import)
 app.get('/api/tuition',                            authenticateToken, authorizeRoles('BGH', 'PH', 'HS'), (req, res) => tuitionController.getTuitions(req, res));
+app.post('/api/tuition',                           authenticateToken, requireBGH,                       (req, res) => tuitionController.createTuition(req, res));
+app.post('/api/tuition/import',                    authenticateToken, requireBGH,                       (req, res) => tuitionController.importTuitions(req, res));
+app.put('/api/tuition/:id',                        authenticateToken, requireBGH,                       (req, res) => tuitionController.updateTuition(req, res));
+app.delete('/api/tuition/:id',                     authenticateToken, requireBGH,                       (req, res) => tuitionController.deleteTuition(req, res));
 app.post('/api/tuition/:id/checkout',              authenticateToken, authorizeRoles('BGH', 'PH'),       (req, res) => tuitionController.checkout(req, res));
 app.post('/api/tuition/payments/claim',            authenticateToken, authorizeRoles('BGH', 'PH'),       (req, res) => tuitionController.claimPayment(req, res));
 app.get('/api/tuition/payments/pending',           authenticateToken, authorizeRoles('BGH'),             (req, res) => tuitionController.getPendingPayments(req, res));

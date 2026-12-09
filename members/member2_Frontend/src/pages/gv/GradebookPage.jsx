@@ -68,6 +68,20 @@ function fmtScore(value) {
   return isNaN(n) ? '—' : n % 1 === 0 ? n.toFixed(1) : String(n);
 }
 
+/**
+ * Kiểm tra môn học có đánh giá bằng nhận xét (Đ/CĐ) theo Thông tư 22 (KAN-150 / PBI-33)
+ * @param {Object} sub - Thông tin môn học
+ * @returns {boolean} true nếu evaluationMode === 'COMMENT'
+ */
+function isCommentSubject(sub) {
+  if (!sub) return false;
+  if (String(sub.evaluationMode || sub.evaluation_mode || '').toUpperCase() === 'COMMENT') {
+    return true;
+  }
+  const norm = String(sub.id || sub.name || '').trim().toLowerCase();
+  return ['gdtc', 'nghethuat', 'giáo dục thể chất', 'nghệ thuật', 'hoạt động trải nghiệm'].includes(norm);
+}
+
 function computeAverage(entry) {
   if (!entry) return null;
   const { oral = [], test15min = [], test45min = [], semester } = entry;
@@ -96,12 +110,13 @@ function computeAverage(entry) {
  */
 function dbRowToEntry(row) {
   return {
-    oral:      [row.scoreOral  ?? null, row.scoreOral2 ?? null],
-    test15min: [row.score15m   ?? null, row.score15m2  ?? null],
-    test45min: [row.score1Hour ?? null, row.scoreMidTerm ?? null],
-    semester:  row.scoreFinalTerm ?? null,
-    average:   row.averageScore   ?? null,
-    _id:       row.id ?? null,
+    oral:        [row.scoreOral  ?? null, row.scoreOral2 ?? null],
+    test15min:   [row.score15m   ?? null, row.score15m2  ?? null],
+    test45min:   [row.score1Hour ?? null, row.scoreMidTerm ?? null],
+    semester:    row.scoreFinalTerm ?? null,
+    average:     row.averageScore   ?? null,
+    gradeLetter: row.gradeLetter    ?? row.grade_letter ?? '',
+    _id:         row.id ?? null,
   };
 }
 
@@ -130,9 +145,10 @@ function deepCopyMap(map) {
         oral:      [...(entry.oral      ?? [])],
         test15min: [...(entry.test15min ?? [])],
         test45min: [...(entry.test45min ?? [])],
-        semester:  entry.semester,
-        average:   entry.average,
-        _id:       entry._id ?? null,
+        semester:    entry.semester,
+        average:     entry.average,
+        gradeLetter: entry.gradeLetter ?? '',
+        _id:         entry._id ?? null,
       };
     }
   }
@@ -1100,6 +1116,8 @@ export default function GradebookPage() {
           score1Hour:     entry?.test45min?.[0] ?? null,
           scoreMidTerm:   entry?.test45min?.[1] ?? null,
           scoreFinalTerm: entry?.semester        ?? null,
+          gradeLetter:    entry?.gradeLetter     ?? null,
+          evaluationMode: isCommentSubject(subject) ? 'COMMENT' : 'SCORE',
         });
       }
     }
@@ -1504,7 +1522,10 @@ export default function GradebookPage() {
               }}
               className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition-all">
               <option value="ALL">Tất cả môn</option>
-              {subjects.map((sub) => <option key={sub.id} value={sub.id}>{sub.name}</option>)}
+              {subjects.filter((sub, idx, arr) => {
+                const norm = String(sub.name || '').trim().toLowerCase().replace(/^toán học$/, 'toán');
+                return arr.findIndex((x) => String(x.name || '').trim().toLowerCase().replace(/^toán học$/, 'toán') === norm) === idx;
+              }).map((sub) => <option key={sub.id} value={sub.id}>{sub.name}</option>)}
             </select>
           </div>
 
@@ -1660,6 +1681,62 @@ export default function GradebookPage() {
                       {displaySubjects.map((sub) => {
                         const rowKey = `${student.id}__${sub.id}`;
                         const entry  = gradeMap[student.id]?.[sub.id];
+                        const isComment = isCommentSubject(sub);
+                        const totalScoreCols = COL_GROUPS.reduce((acc, g) => acc + MAX_COLS[g.key], 0);
+
+                        if (isComment) {
+                          const commentVal = ['Đ', 'CĐ'].includes(entry?.gradeLetter) ? entry.gradeLetter : '';
+                          return (
+                            <React.Fragment key={`${sub.id}_comment_row`}>
+                              <td
+                                colSpan={totalScoreCols}
+                                className="px-3 py-1.5 text-center border-l border-[#f1f5f9] bg-[#f8fafc] text-xs text-[#64748b] italic"
+                              >
+                                Môn đánh giá bằng nhận xét (Thông tư 22 — không tính ĐTBmhk)
+                              </td>
+                              <td
+                                key={`${sub.id}_avg_cell`}
+                                className="px-2 py-1.5 text-center bg-[#f8fafc] border-l border-[#e2e8f0]"
+                                style={{ minWidth: '5.5rem' }}
+                              >
+                                {isReadOnly ? (
+                                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                                    commentVal === 'Đ'
+                                      ? 'bg-[#f0fdf4] text-[#15803d] border border-[#86efac]'
+                                      : commentVal === 'CĐ'
+                                        ? 'bg-[#fef2f2] text-[#b91c1c] border border-[#fecaca]'
+                                        : 'bg-[#f1f5f9] text-[#64748b]'
+                                  }`}>
+                                    {commentVal || '—'}
+                                  </span>
+                                ) : (
+                                  <select
+                                    value={commentVal}
+                                    onChange={(e) => {
+                                      const nextVal = e.target.value;
+                                      setGradeMap((prev) => {
+                                        const next = deepCopyMap(prev);
+                                        if (!next[student.id]) next[student.id] = {};
+                                        if (!next[student.id][sub.id]) {
+                                          next[student.id][sub.id] = { oral: [null, null], test15min: [null, null], test45min: [null, null], semester: null, average: null, gradeLetter: '' };
+                                        }
+                                        next[student.id][sub.id].gradeLetter = nextVal;
+                                        next[student.id][sub.id].average = null;
+                                        return next;
+                                      });
+                                    }}
+                                    className="border border-[#cbd5e1] rounded-md px-2 py-1 text-xs font-semibold bg-white text-[#0f172a] focus:outline-none focus:border-[#004ac6]"
+                                  >
+                                    <option value="">— Chọn —</option>
+                                    <option value="Đ">Đ (Đạt)</option>
+                                    <option value="CĐ">CĐ (Chưa đạt)</option>
+                                  </select>
+                                )}
+                              </td>
+                            </React.Fragment>
+                          );
+                        }
+
                         return (
                           <>
                             {COL_GROUPS.map((group) =>

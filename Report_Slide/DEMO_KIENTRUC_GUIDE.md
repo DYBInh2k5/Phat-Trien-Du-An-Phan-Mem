@@ -60,7 +60,7 @@ curl http://localhost:8081/api/health
 |  |  Controllers, Routes, Repositories                   |  |
 |  |  +-------------------------------------------------+ |  |
 |  |  |  TẦNG 2 — APPLICATION USE CASES               | |  |
-|  |  |  GradeBookController.js (logic nghiệp vụ)     | |  |
+|  |  |  GradeBookService.js (logic nghiệp vụ)        | |  |
 |  |  |  +---------------------------------------+    | |  |
 |  |  |  |  TẦNG 1 — DOMAIN ENTITIES (Lõi)      |    | |  |
 |  |  |  |  GradeBook.js (tinh khiết nghiệp vụ) |    | |  |

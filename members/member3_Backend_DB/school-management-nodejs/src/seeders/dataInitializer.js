@@ -144,24 +144,29 @@ export async function seedDemoData() {
     // 3. DANH MỤC MÔN HỌC (SUBJECTS)
     // --------------------------------------------------------------------------
     const subjects = [
-      { code: 'TOAN', name: 'Toán', credits: 2 },
-      { code: 'VAN',  name: 'Ngữ văn', credits: 2 },
-      { code: 'ANH',  name: 'Tiếng Anh', credits: 2 },
-      { code: 'LY',   name: 'Vật lý', credits: 1 },
-      { code: 'HOA',  name: 'Hóa học', credits: 1 },
-      { code: 'SINH', name: 'Sinh học', credits: 1 },
-      { code: 'SU',   name: 'Lịch sử', credits: 1 },
-      { code: 'DIA',  name: 'Địa lý', credits: 1 },
-      { code: 'GDCD', name: 'GDKT & Pháp luật', credits: 1 },
-      { code: 'TIN',  name: 'Tin học', credits: 1 }
+      { code: 'TOAN',      name: 'Toán',               credits: 2, evaluationMode: 'SCORE' },
+      { code: 'VAN',       name: 'Ngữ văn',            credits: 2, evaluationMode: 'SCORE' },
+      { code: 'ANH',       name: 'Tiếng Anh',          credits: 2, evaluationMode: 'SCORE' },
+      { code: 'LY',        name: 'Vật lý',             credits: 1, evaluationMode: 'SCORE' },
+      { code: 'HOA',       name: 'Hóa học',            credits: 1, evaluationMode: 'SCORE' },
+      { code: 'SINH',      name: 'Sinh học',           credits: 1, evaluationMode: 'SCORE' },
+      { code: 'SU',        name: 'Lịch sử',            credits: 1, evaluationMode: 'SCORE' },
+      { code: 'DIA',       name: 'Địa lý',             credits: 1, evaluationMode: 'SCORE' },
+      { code: 'GDCD',      name: 'GDKT & Pháp luật',   credits: 1, evaluationMode: 'SCORE' },
+      { code: 'TIN',       name: 'Tin học',            credits: 1, evaluationMode: 'SCORE' },
+      { code: 'GDTC',      name: 'Giáo dục thể chất',  credits: 1, evaluationMode: 'COMMENT' },
+      { code: 'NGHETHUAT', name: 'Nghệ thuật',         credits: 1, evaluationMode: 'COMMENT' }
     ];
 
     for (const s of subjects) {
       await query(`
-        INSERT INTO subjects (code, name, credits)
-        VALUES ($1, $2, $3)
-        ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, credits = EXCLUDED.credits
-      `, [s.code, s.name, s.credits]);
+        INSERT INTO subjects (code, name, credits, evaluation_mode)
+        VALUES ($1, $2, $3, $4)
+        ON CONFLICT (code) DO UPDATE
+        SET name = EXCLUDED.name,
+            credits = EXCLUDED.credits,
+            evaluation_mode = EXCLUDED.evaluation_mode
+      `, [s.code, s.name, s.credits, s.evaluationMode]);
     }
 
     // --------------------------------------------------------------------------

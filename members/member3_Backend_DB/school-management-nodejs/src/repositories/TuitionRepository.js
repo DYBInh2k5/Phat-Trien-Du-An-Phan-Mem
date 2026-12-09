@@ -189,10 +189,123 @@ export class TuitionRepository {
         if (res && res.rows && res.rows[0]) return new Tuition(res.rows[0]);
       }
 
-      const newId = inMemoryTuitions.length + 1;
-      const newRec = { id: newId, ...t };
+      // Khởi tạo bản ghi mới trong In-Memory Fallback khi DB offline (chuẩn hóa cả snake_case và camelCase)
+      const newId = inMemoryTuitions.length > 0
+        ? Math.max(...inMemoryTuitions.map((item) => Number(item.id) || 0)) + 1
+        : 1;
+      const newRec = {
+        id: newId,
+        student_code: t.studentCode,
+        studentCode: t.studentCode,
+        student_name: t.studentName,
+        studentName: t.studentName,
+        class_name: t.className,
+        className: t.className,
+        semester: t.semester || 'HK1',
+        school_year: t.schoolYear || '2025-2026',
+        schoolYear: t.schoolYear || '2025-2026',
+        item_name: t.itemName || t.item_name || null,
+        itemName: t.itemName || t.item_name || null,
+        amount_due: Number(t.amountDue) || 0,
+        amountDue: Number(t.amountDue) || 0,
+        amount_paid: Number(t.amountPaid) || 0,
+        amountPaid: Number(t.amountPaid) || 0,
+        status: t.status || 'UNPAID',
+        receipt_no: t.receiptNo || null,
+        receiptNo: t.receiptNo || null,
+      };
       inMemoryTuitions.push(newRec);
       return new Tuition(newRec);
     }
+  }
+
+  /**
+   * Cập nhật đầy đủ thông tin khoản thu học phí (dành cho BGH/Kế toán chỉnh sửa khoản thu)
+   * @async
+   * @param {number|string} id - ID khoản thu học phí cần cập nhật
+   * @param {Object} fields - Tập trường dữ liệu cần cập nhật
+   * @returns {Promise<Tuition|null>} Thực thể Tuition sau khi cập nhật hoặc null nếu không tìm thấy
+   */
+  async updateDetails(id, fields) {
+    // Câu truy vấn SQL tham số hóa ($1..$11) cập nhật thông tin khoản thu
+    const sql = `UPDATE tuitions
+                 SET student_code = $1,
+                     student_name = $2,
+                     class_name   = $3,
+                     semester     = $4,
+                     school_year  = $5,
+                     item_name    = $6,
+                     amount_due   = $7,
+                     amount_paid  = $8,
+                     status       = $9,
+                     receipt_no   = $10
+                 WHERE id = $11
+                 RETURNING *`;
+    const params = [
+      fields.studentCode,
+      fields.studentName,
+      fields.className,
+      fields.semester,
+      fields.schoolYear,
+      fields.itemName,
+      fields.amountDue,
+      fields.amountPaid,
+      fields.status,
+      fields.receiptNo,
+      id,
+    ];
+
+    const res = await query(sql, params);
+    if (res && res.rows && res.rows[0]) {
+      return new Tuition(res.rows[0]);
+    }
+
+    // Cập nhật trên In-Memory Fallback khi DB không khả dụng
+    const found = inMemoryTuitions.find((item) => String(item.id) === String(id));
+    if (!found) return null;
+
+    Object.assign(found, {
+      student_code: fields.studentCode,
+      studentCode: fields.studentCode,
+      student_name: fields.studentName,
+      studentName: fields.studentName,
+      class_name: fields.className,
+      className: fields.className,
+      semester: fields.semester,
+      school_year: fields.schoolYear,
+      schoolYear: fields.schoolYear,
+      item_name: fields.itemName,
+      itemName: fields.itemName,
+      amount_due: fields.amountDue,
+      amountDue: fields.amountDue,
+      amount_paid: fields.amountPaid,
+      amountPaid: fields.amountPaid,
+      status: fields.status,
+      receipt_no: fields.receiptNo,
+      receiptNo: fields.receiptNo,
+    });
+    return new Tuition(found);
+  }
+
+  /**
+   * Xóa khoản thu học phí theo khóa chính ID
+   * @async
+   * @param {number|string} id - ID khoản thu học phí cần xóa
+   * @returns {Promise<boolean>} true nếu xóa thành công, false nếu không tồn tại
+   */
+  async deleteById(id) {
+    // Câu truy vấn SQL tham số hóa ($1) xóa bản ghi khỏi bảng tuitions
+    const res = await query('DELETE FROM tuitions WHERE id = $1 RETURNING id', [id]);
+    if (res && res.rows && res.rows.length > 0) {
+      return true;
+    }
+
+    // Xóa trên In-Memory Fallback khi DB offline
+    const idx = inMemoryTuitions.findIndex((item) => String(item.id) === String(id));
+    if (idx !== -1) {
+      inMemoryTuitions.splice(idx, 1);
+      return true;
+    }
+    return false;
   }
 }

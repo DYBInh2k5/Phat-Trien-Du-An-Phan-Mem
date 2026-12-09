@@ -303,3 +303,115 @@ describe('E. QR Demo Sandbox (Camera Scan) Signature Tests', () => {
     assert.strictEqual(TuitionController.verifySandboxSignature('', sig), false);
   });
 });
+
+describe('F. Tuition CRUD & Bulk Import Tests (KAN-160 / PBI-43)', () => {
+  test('createTuition tự tra cứu thông tin học sinh và khởi tạo trạng thái UNPAID/PARTIAL/PAID', async () => {
+    let savedEntity = null;
+    const tuitionService = new TuitionService({
+      tuitionRepo: {
+        save: async (entity) => {
+          savedEntity = { ...entity, id: 501 };
+          return savedEntity;
+        },
+      },
+      paymentRepo: {},
+      studentRepo: {
+        findByStudentCode: async (code) => (code === 'HS010' ? { full_name: 'Lê Minh Tuấn', class_name: '10A2' } : null),
+      },
+      unitOfWorkFactory: createMockUnitOfWork,
+    });
+
+    const created = await tuitionService.createTuition({
+      studentCode: 'hs010',
+      itemName: 'Học phí HK2',
+      amountDue: 1500000,
+    }, { username: 'bgh.admin', role: 'BGH' });
+
+    assert.strictEqual(created.id, 501);
+    assert.strictEqual(created.studentCode, 'HS010');
+    assert.strictEqual(created.studentName, 'Lê Minh Tuấn');
+    assert.strictEqual(created.className, '10A2');
+    assert.strictEqual(created.status, 'UNPAID');
+  });
+
+  test('updateTuition cập nhật số tiền và tự động chuyển trạng thái PARTIAL/PAID', async () => {
+    const existing = new Tuition({
+      id: 502,
+      student_code: 'HS011',
+      student_name: 'Trần Thu Hà',
+      class_name: '11A1',
+      amount_due: 2000000,
+      amount_paid: 0,
+      status: 'UNPAID',
+    });
+
+    const tuitionService = new TuitionService({
+      tuitionRepo: {
+        findById: async (id) => (id === 502 ? existing : null),
+        updateDetails: async (id, fields) => new Tuition({ id, ...fields }),
+      },
+      paymentRepo: {},
+      unitOfWorkFactory: createMockUnitOfWork,
+    });
+
+    const updated = await tuitionService.updateTuition(502, { amountPaid: 1000000 });
+    assert.strictEqual(updated.status, 'PARTIAL');
+    assert.strictEqual(updated.amountPaid, 1000000);
+  });
+
+  test('deleteTuition chặn xóa khoản thu đã thanh toán hoặc đã thu một phần', async () => {
+    const paidTuition = new Tuition({
+      id: 503,
+      student_code: 'HS012',
+      amount_due: 1500000,
+      amount_paid: 1500000,
+      status: 'PAID',
+    });
+    const unpaidTuition = new Tuition({
+      id: 504,
+      student_code: 'HS013',
+      amount_due: 1500000,
+      amount_paid: 0,
+      status: 'UNPAID',
+    });
+
+    const tuitionService = new TuitionService({
+      tuitionRepo: {
+        findById: async (id) => (id === 503 ? paidTuition : id === 504 ? unpaidTuition : null),
+        deleteById: async () => true,
+      },
+      paymentRepo: {},
+      unitOfWorkFactory: createMockUnitOfWork,
+    });
+
+    await assert.rejects(
+      () => tuitionService.deleteTuition(503),
+      /Không thể xóa khoản thu đã phát sinh thanh toán/
+    );
+
+    const deleted = await tuitionService.deleteTuition(504);
+    assert.strictEqual(deleted.deleted, true);
+  });
+
+  test('importTuitions thêm các dòng hợp lệ và trả về danh sách dòng lỗi bị bỏ qua', async () => {
+    let nextId = 600;
+    const tuitionService = new TuitionService({
+      tuitionRepo: {
+        save: async (entity) => ({ ...entity, id: ++nextId }),
+      },
+      paymentRepo: {},
+      unitOfWorkFactory: createMockUnitOfWork,
+    });
+
+    const result = await tuitionService.importTuitions([
+      { studentCode: 'HS020', itemName: 'Học phí HK1', amountDue: 1200000, _row: 2 },
+      { studentCode: '', itemName: 'Thiếu mã HS', amountDue: 500000, _row: 3 },
+      { studentCode: 'HS021', itemName: 'Số tiền 0', amountDue: 0, _row: 4 },
+    ]);
+
+    assert.strictEqual(result.inserted, 1);
+    assert.strictEqual(result.skipped.length, 2);
+    assert.strictEqual(result.skipped[0].row, 3);
+    assert.strictEqual(result.skipped[1].row, 4);
+  });
+});
