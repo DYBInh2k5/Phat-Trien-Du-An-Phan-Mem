@@ -383,12 +383,20 @@ app.get('/api/leave-requests',             authenticateToken,                   
 app.post('/api/leave-requests',            authenticateToken,                                 (req, res) => leaveRequestController.submitLeaveRequest(req, res));
 app.put('/api/leave-requests/:id/approve', authenticateToken, authorizeRoles('BGH', 'GVCN'), (req, res) => leaveRequestController.approveLeaveRequest(req, res));
 
+// Bộ giới hạn tần suất (Rate limiter) cho các thao tác ghi dữ liệu nhạy cảm
+const sensitiveWriteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 phút
+  max: 100, // giới hạn tối đa 100 request mỗi IP trong 15 phút
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // 7. Tuition & VietQR Payment Routes (SD-04 & PBI-43 CRUD/Import)
 app.get('/api/tuition',                            authenticateToken, authorizeRoles('BGH', 'PH', 'HS'), (req, res) => tuitionController.getTuitions(req, res));
-app.post('/api/tuition',                           authenticateToken, requireBGH,                       (req, res) => tuitionController.createTuition(req, res));
-app.post('/api/tuition/import',                    authenticateToken, requireBGH,                       (req, res) => tuitionController.importTuitions(req, res));
-app.put('/api/tuition/:id',                        authenticateToken, requireBGH,                       (req, res) => tuitionController.updateTuition(req, res));
-app.delete('/api/tuition/:id',                     authenticateToken, requireBGH,                       (req, res) => tuitionController.deleteTuition(req, res));
+app.post('/api/tuition',                           sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => tuitionController.createTuition(req, res));
+app.post('/api/tuition/import',                    sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => tuitionController.importTuitions(req, res));
+app.put('/api/tuition/:id',                        sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => tuitionController.updateTuition(req, res));
+app.delete('/api/tuition/:id',                     sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => tuitionController.deleteTuition(req, res));
 app.post('/api/tuition/:id/checkout',              authenticateToken, authorizeRoles('BGH', 'PH'),       (req, res) => tuitionController.checkout(req, res));
 app.post('/api/tuition/payments/claim',            authenticateToken, authorizeRoles('BGH', 'PH'),       (req, res) => tuitionController.claimPayment(req, res));
 app.get('/api/tuition/payments/pending',           authenticateToken, authorizeRoles('BGH'),             (req, res) => tuitionController.getPendingPayments(req, res));
@@ -399,14 +407,6 @@ app.post('/api/tuition/payments/simulate-success', authenticateToken, authorizeR
 app.get('/api/tuition/receipt/:paymentId',         authenticateToken, authorizeRoles('BGH', 'PH', 'HS'), (req, res) => tuitionController.getReceipt(req, res));
 app.post('/api/tuition/webhook',                   (req, res) => tuitionController.handleWebhook(req, res));
 app.get('/api/tuition/sandbox-scan',               (req, res) => tuitionController.handleSandboxScan(req, res));
-
-// Rate limiter for sensitive write operations
-const sensitiveWriteLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // limit each IP to 100 requests per window
-  standardHeaders: true,
-  legacyHeaders: false,
-});
 
 // 8. Classes & Subjects Routes
 app.get('/api/classes',                         (req, res) => classController.getClasses(req, res));
