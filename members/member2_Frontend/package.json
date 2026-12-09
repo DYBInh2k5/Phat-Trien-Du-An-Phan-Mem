@@ -12,6 +12,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
+    "@vercel/speed-insights": "^2.1.1",
     "autoprefixer": "^10.6.1",
     "postcss": "^8.5.28",
     "react": "^18.3.1",

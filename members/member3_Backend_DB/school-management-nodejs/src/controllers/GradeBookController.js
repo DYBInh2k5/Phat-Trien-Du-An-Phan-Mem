@@ -349,4 +349,21 @@ export class GradeBookController {
       return res.status(500).json({ success: false, message: err.message });
     }
   }
+
+  /**
+   * GET /api/gradebooks/annual-summary - Tổng hợp điểm Cả Năm (HK1+2xHK2)/3 & Xếp loại TT22
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async getAnnualSummary(req, res) {
+    try {
+      const { className = '10A1', schoolYear = '2024-2025' } = req.query;
+      const summary = await this.gradeBookService.getAnnualSummary(className, schoolYear);
+      return res.json({ success: true, className, schoolYear, data: summary });
+    } catch (err) {
+      console.error('[GradeBookController] getAnnualSummary error:', err);
+      return res.status(500).json({ success: false, message: err.message });
+    }
+  }
 }

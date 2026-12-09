@@ -247,4 +247,33 @@ export class StudentController {
       return res.status(500).json({ success: false, message: err.message });
     }
   }
+
+  /**
+   * POST /api/students/promote - Chuyển lớp hoặc kết chuyển lên lớp hàng loạt (PBI-58)
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async promoteStudents(req, res) {
+    try {
+      const { studentCodes, targetClassName } = req.body ?? {};
+      const result = await this.studentService.promoteStudents({
+        studentCodes,
+        targetClassName,
+        actor: {
+          username: req.user?.username || 'bgh',
+          role: req.user?.role || 'BGH',
+          ipAddress: req.ip || '127.0.0.1',
+        },
+      });
+      return res.json({
+        success: true,
+        message: `Đã kết chuyển ${result.updatedCount} học sinh sang lớp ${result.targetClassName}.`,
+        ...result,
+      });
+    } catch (err) {
+      const status = err.status || (err.code === 'OPTIMISTIC_LOCK_CONFLICT' ? 409 : 400);
+      return res.status(status).json({ success: false, message: err.message });
+    }
+  }
 }

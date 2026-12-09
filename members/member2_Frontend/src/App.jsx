@@ -7,6 +7,8 @@ import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.jsx';
 import AppRouter from './routes/AppRouter.jsx';
 import ErrorBoundary from './components/shared/ErrorBoundary.jsx';
+import { Analytics } from '@vercel/analytics/react';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 
 export default function App() {
   return (
@@ -14,6 +16,8 @@ export default function App() {
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <AuthProvider>
           <AppRouter />
+          <Analytics />
+          <SpeedInsights />
         </AuthProvider>
       </BrowserRouter>
     </ErrorBoundary>

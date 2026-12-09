@@ -28,6 +28,8 @@ import {
 import { fetchBGHDashboard } from '../../api/stubs.js';
 import { useSemester } from '../../context/SemesterContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import NoticeBoard from '../../components/shared/NoticeBoard.jsx';
+import EventCalendar from '../../components/shared/EventCalendar.jsx';
 
 // ─── Hằng số màu sắc ─────────────────────────────────────────────────────────
 
@@ -615,6 +617,24 @@ export default function BGHDashboardPage() {
             </div>
           )}
         </div>
+      </section>
+
+      {/* PBI-55: Bảng thông báo nội bộ & Widget Lịch công việc Ban Giám Hiệu */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4" aria-label="Thông báo và Lịch công việc BGH">
+        <NoticeBoard
+          notices={[
+            { id: 'n1', title: 'Rà soát chốt sổ điểm HK1 theo Thông tư 22', date: 'Hạn chót: 20/12/2026', tag: 'Khẩn', priority: 'HIGH' },
+            { id: 'n2', title: 'Tổng hợp chuyên cần & cảnh báo lớp dưới 80%', date: 'Định kỳ hàng tuần', tag: 'Học vụ', priority: 'MEDIUM' },
+            { id: 'n3', title: 'Đối soát biên lai học phí SePay VietQR', date: 'Cập nhật tự động', tag: 'Tài chính', priority: 'NORMAL' },
+          ]}
+        />
+        <EventCalendar
+          events={[
+            { id: 'e1', day: '10', month: 'Th12', title: 'Họp giao ban Ban Giám Hiệu & GVCN khối 12', time: '08:00 - 09:30', location: 'Phòng họp A1' },
+            { id: 'e2', day: '15', month: 'Th12', title: 'Kiểm tra tiến độ nhập điểm cuối kỳ I', time: '14:00 - 16:00', location: 'Hệ thống HTQLLH' },
+            { id: 'e3', day: '22', month: 'Th12', title: 'Hội đồng xét danh hiệu & khen thưởng HK1', time: '09:00 - 11:30', location: 'Hội trường HSU' },
+          ]}
+        />
       </section>
 
     </div>

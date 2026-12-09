@@ -1051,3 +1051,37 @@ export const deleteConductRecord = async (id) => {
   if (!data?.success) throw new Error(data?.message || 'Xoá bản ghi rèn luyện thất bại');
   return true;
 };
+
+/**
+ * Chuyển lớp hoặc kết chuyển lên lớp hàng loạt (POST /api/students/promote — PBI-58).
+ * @param {Object} payload { studentCodes: string[], targetClassName: string }
+ * @returns {Promise<Object>}
+ */
+export const promoteStudents = async (payload) => {
+  const data = await apiClient('/students/promote', { method: 'POST', body: payload });
+  if (!data?.success) throw new Error(data?.message || 'Kết chuyển học sinh thất bại');
+  return data;
+};
+
+/**
+ * Lấy bảng tổng kết cả năm (HK1 + 2×HK2)/3 & xếp loại Thông tư 22 (GET /api/gradebooks/annual-summary — PBI-48).
+ * @param {{ className: string, schoolYear?: string }} params
+ * @returns {Promise<Array<Object>>}
+ */
+export const fetchAnnualGradebookSummary = async ({ className, schoolYear = '2024-2025' }) => {
+  const qs = new URLSearchParams({ className, schoolYear }).toString();
+  const data = await apiClient(`/gradebooks/annual-summary?${qs}`);
+  if (!data?.success) throw new Error(data?.message || 'Không tải được tổng kết cả năm');
+  return data.data ?? [];
+};
+
+/**
+ * Hỏi Trợ lý Học đường AI (POST /api/ai/assistant — PBI-73).
+ * @param {{ prompt: string, studentContext?: Object }} payload
+ * @returns {Promise<{ reply: string, provider: string }>}
+ */
+export const askTT22Assistant = async (payload) => {
+  const data = await apiClient('/ai/assistant', { method: 'POST', body: payload });
+  if (!data?.success) throw new Error(data?.message || 'Trợ lý AI không phản hồi');
+  return data;
+};

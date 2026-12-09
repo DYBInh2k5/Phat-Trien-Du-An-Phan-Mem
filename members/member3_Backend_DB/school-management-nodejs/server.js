@@ -28,6 +28,9 @@ import { UnitOfWork } from './src/utils/UnitOfWork.js';
 import { AuditLogger } from './src/utils/AuditLogger.js';
 import { sendViaNodemailer } from './src/utils/nodemailerGateway.js';
 import { buildVietQrData } from './src/utils/vietQrHelper.js';
+import { uploadToBlobStorage } from './src/utils/blobStorage.js';
+import { redisCache } from './src/utils/redisCache.js';
+import { AiAssistantService } from './src/services/AiAssistantService.js';
 
 import { AttendanceRepository } from './src/repositories/AttendanceRepository.js';
 import { ClassRepository } from './src/repositories/ClassRepository.js';
@@ -188,6 +191,7 @@ const communicationService = new CommunicationService({
   userRepo,
 });
 const auditLogService = new AuditLogService({ auditLogger: AuditLogger });
+const aiAssistantService = new AiAssistantService();
 
 // Bước C: Khởi tạo các Middleware & Bộ Điều Khiển HTTP (Controllers)
 const authenticateToken = createAuthenticateToken({ userRepo });
@@ -346,8 +350,17 @@ app.get('/api/conduct-records/student/:studentCode', authenticateToken, resolveG
 app.post('/api/conduct-records',                   authenticateToken, resolveGvcnClass, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => conductRecordController.createRecord(req, res));
 app.delete('/api/conduct-records/:id',             authenticateToken, resolveGvcnClass, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => conductRecordController.deleteRecord(req, res));
 
+// Bộ giới hạn tần suất (Rate limiter) cho các thao tác ghi dữ liệu nhạy cảm
+const sensitiveWriteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 phút
+  max: 100, // giới hạn tối đa 100 request mỗi IP trong 15 phút
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // 2. Students Routes
 app.get('/api/students',                  authenticateToken, resolveGvcnClass, (req, res) => studentController.getStudentsPaginated(req, res));
+app.post('/api/students/promote',         sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => studentController.promoteStudents(req, res));
 app.get('/api/students/:id',              authenticateToken, resolveGvcnClass, (req, res) => studentController.getStudentById(req, res));
 app.post('/api/students/import',          authenticateToken, requireBGH,       (req, res) => studentController.importStudents(req, res));
 app.post('/api/students',                 authenticateToken, resolveGvcnClass, (req, res) => studentController.createStudent(req, res));
@@ -367,6 +380,7 @@ app.get('/api/gradebook/review-requests',  authenticateToken, (req, res) => grad
 // 4. GradeBook Routes
 app.get('/api/gradebook',                    authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.getGradeBookPaginated(req, res));
 app.get('/api/gradebook/page-data',          authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.getPageData(req, res));
+app.get('/api/gradebooks/annual-summary',    authenticateToken,                   (req, res) => gradeBookController.getAnnualSummary(req, res));
 app.post('/api/gradebook/save',              authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.saveGrades(req, res));
 app.post('/api/gradebook/save-spreadsheet',  authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.saveSpreadsheet(req, res));
 app.post('/api/gradebook/lock',              authenticateToken,                   (req, res) => gradeBookController.lockGradeSheet(req, res));
@@ -382,14 +396,6 @@ app.post('/api/attendance/save',    authenticateToken, resolveGvcnClass, (req, r
 app.get('/api/leave-requests',             authenticateToken,                                 (req, res) => leaveRequestController.getLeaveRequests(req, res));
 app.post('/api/leave-requests',            authenticateToken,                                 (req, res) => leaveRequestController.submitLeaveRequest(req, res));
 app.put('/api/leave-requests/:id/approve', authenticateToken, authorizeRoles('BGH', 'GVCN'), (req, res) => leaveRequestController.approveLeaveRequest(req, res));
-
-// Bộ giới hạn tần suất (Rate limiter) cho các thao tác ghi dữ liệu nhạy cảm
-const sensitiveWriteLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 phút
-  max: 100, // giới hạn tối đa 100 request mỗi IP trong 15 phút
-  standardHeaders: true,
-  legacyHeaders: false,
-});
 
 // 7. Tuition & VietQR Payment Routes (SD-04 & PBI-43 CRUD/Import)
 app.get('/api/tuition',                            authenticateToken, authorizeRoles('BGH', 'PH', 'HS'), (req, res) => tuitionController.getTuitions(req, res));
@@ -464,6 +470,59 @@ app.get('/api/communication/students',       authenticateToken, (req, res) => co
 app.get('/api/communication/messages',       authenticateToken, (req, res) => communicationController.getThread(req, res));
 app.post('/api/communication/notifications', authenticateToken, (req, res) => communicationController.sendNotification(req, res));
 app.post('/api/communication/messages',      authenticateToken, (req, res) => communicationController.sendMessage(req, res));
+
+// 16. Vercel Platform Integrations (PBI-71 Cron, PBI-72 Blob, PBI-73 Gemini AI, PBI-74 Redis Cache)
+app.get('/api/cron/daily-alerts', async (req, res) => {
+  try {
+    const authHeader = req.headers.authorization || '';
+    const cronSecret = process.env.CRON_SECRET;
+    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+      return res.status(401).json({ success: false, message: 'Unauthorized Cron trigger' });
+    }
+    const [attendanceRes, tuitionRes] = await Promise.all([
+      attendanceService.getAttendanceSummaryForBGH({}),
+      tuitionService.getTuitionsForUser({ role: 'BGH' }),
+    ]);
+    const lowAttendance = (attendanceRes?.summaries || []).filter((s) => s.tileChuyenCan < 80);
+    const unpaidTuitions = (Array.isArray(tuitionRes) ? tuitionRes : []).filter((t) => t.status !== 'PAID');
+    return res.json({
+      success: true,
+      executedAt: new Date().toISOString(),
+      lowAttendanceCount: lowAttendance.length,
+      unpaidTuitionCount: unpaidTuitions.length,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/storage/upload', sensitiveWriteLimiter, authenticateToken, async (req, res) => {
+  try {
+    const { filename, content, contentType } = req.body ?? {};
+    if (!filename) return res.status(400).json({ success: false, message: 'Thiếu tên tệp (filename).' });
+    const uploaded = await uploadToBlobStorage({ filename, content, contentType });
+    return res.json({ success: true, data: uploaded });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/ai/assistant', sensitiveWriteLimiter, authenticateToken, async (req, res) => {
+  try {
+    const { prompt, studentContext } = req.body ?? {};
+    const result = await aiAssistantService.askAssistant({ prompt, studentContext });
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    return res.status(400).json({ success: false, message: err.message });
+  }
+});
+
+app.get('/api/cache/health', authenticateToken, async (_req, res) => {
+  const key = 'htqllh:health:ping';
+  await redisCache.set(key, { ok: true, ts: Date.now() }, 30);
+  const cached = await redisCache.get(key);
+  return res.json({ success: true, cached, provider: process.env.UPSTASH_REDIS_REST_URL ? 'upstash-redis' : 'memory-ttl' });
+});
 
 // Global 404 Handler
 app.use((req, res) => {

@@ -287,4 +287,57 @@ export class StudentService {
   evaluateAcademicRank(gpa) {
     return StudentService.evaluateAcademicRank(gpa);
   }
+
+  /**
+   * Chuyển lớp hoặc Kết chuyển lên lớp hàng loạt cuối năm học (PBI-58 / KAN-175)
+   * @async
+   * @param {Object} params
+   * @param {Array<string>} params.studentCodes - Danh sách mã học sinh cần chuyển/lên lớp
+   * @param {string} params.targetClassName - Tên lớp đích (ví dụ: '11A1')
+   * @param {Object} [params.actor] - Thông tin người thực hiện để ghi Audit Log
+   * @returns {Promise<{ updatedCount: number, targetClassName: string, updated: Array<Object> }>}
+   */
+  async promoteStudents({ studentCodes, targetClassName, actor = {} }) {
+    if (!Array.isArray(studentCodes) || studentCodes.length === 0) {
+      const err = new Error('Vui lòng chọn ít nhất 1 học sinh để chuyển hoặc lên lớp.');
+      err.status = 400;
+      throw err;
+    }
+    const normalizedTarget = String(targetClassName || '').trim();
+    if (!normalizedTarget) {
+      const err = new Error('Thiếu tên lớp đích (targetClassName).');
+      err.status = 400;
+      throw err;
+    }
+
+    const updated = [];
+    for (const code of studentCodes) {
+      const existing = await this.getStudentById(code);
+      const prevClass = existing.class_name || existing.className;
+      const saved = await this.studentRepo.update(code, {
+        ...existing,
+        className: normalizedTarget,
+      });
+      updated.push(saved);
+
+      if (this.auditLogger?.log) {
+        this.auditLogger.log({
+          action: 'PROMOTE_STUDENT',
+          user: actor.username || 'bgh',
+          role: actor.role || 'BGH',
+          entity: 'students',
+          entityId: code,
+          previousValue: { className: prevClass },
+          newValue: { className: normalizedTarget },
+          ipAddress: actor.ipAddress || '127.0.0.1',
+        });
+      }
+    }
+
+    return {
+      updatedCount: updated.length,
+      targetClassName: normalizedTarget,
+      updated,
+    };
+  }
 }
