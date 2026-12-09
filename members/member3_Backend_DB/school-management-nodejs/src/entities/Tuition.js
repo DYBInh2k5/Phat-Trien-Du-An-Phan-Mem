@@ -27,9 +27,15 @@ export class Tuition {
     this.id = data.id;
     this.studentCode = data.studentCode ?? data.student_code ?? null;
     this.student_code = this.studentCode;
-    this.studentName = data.studentName ?? data.student_name ?? null;
+
+    // Ưu tiên họ tên chuẩn (full_name) kết nối từ bảng hồ sơ học sinh (students), fallback về student_name trên khoản thu
+    const resolvedFullName = data.fullName ?? data.full_name ?? data.studentName ?? data.student_name ?? null;
+    this.fullName = resolvedFullName;
+    this.full_name = resolvedFullName;
+    this.studentName = data.studentName ?? data.student_name ?? resolvedFullName;
     this.student_name = this.studentName;
-    this.className = data.className ?? data.class_name ?? null;
+
+    this.className = data.resolved_class_name ?? data.className ?? data.class_name ?? null;
     this.class_name = this.className;
     this.itemName = data.itemName ?? data.item_name ?? null;
     this.item_name = this.itemName;

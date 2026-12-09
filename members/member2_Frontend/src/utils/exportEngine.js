@@ -210,7 +210,8 @@ export function exportToPDF(title = 'BÁO CÁO TỔNG HỢP', subtitle = 'Trư�
         <title>${title}</title>
         <style>
           body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 24px; color: #0f172a; }
-          .header { text-align: center; margin-bottom: 24px; border-bottom: 2px solid #004ac6; padding-bottom: 12px; }
+          /* Căn lề trái phần tiêu đề báo cáo PDF */
+          .header { text-align: left; margin-bottom: 24px; border-bottom: 2px solid #004ac6; padding-bottom: 12px; }
           .header h1 { margin: 0 0 6px 0; font-size: 22px; color: #004ac6; text-transform: uppercase; }
           .header p { margin: 0; font-size: 14px; color: #64748b; }
           .meta { display: flex; justify-space-between; margin-bottom: 16px; font-size: 13px; color: #475569; }
@@ -582,7 +583,7 @@ export function exportTuitionsToExcel(tuitions = [], meta = {}) {
       return {
         'STT': idx + 1,
         'Mã học sinh': r.student_code ?? r.studentCode ?? '',
-        'Họ và tên': r.student_name ?? r.studentName ?? '',
+        'Họ và tên': r.full_name ?? r.fullName ?? r.student_name ?? r.studentName ?? '',
         'Lớp': r.class_name ?? r.className ?? '',
         'Học kỳ': r.semester ?? 'HK1',
         'Năm học': r.school_year ?? r.schoolYear ?? '2024-2025',

@@ -98,8 +98,8 @@ export function generateVietQrPayload({ bin = '970422', accountNo = '0388888888'
 export function buildVietQrData({
   bin = '970422',
   bankName = process.env.SEPAY_BANK_CODE || process.env.VIETQR_BANK_NAME || 'MBBank',
-  accountNo = '0388888888',
-  accountName = 'TRUONG THPT CHUYEN HTQLLH',
+  accountNo = '0981316779',
+  accountName = 'VO DUY BINH',
   amount = 0,
   orderCode = '',
 }) {

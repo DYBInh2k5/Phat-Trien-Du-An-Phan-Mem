@@ -29,20 +29,44 @@ export class TuitionController {
   }
 
   /**
-   * GET /api/tuition - Lấy danh sách khoản thu học phí (tự động giới hạn scope cho PH/HS)
+   * GET /api/tuition - Lấy danh sách khoản thu học phí (hỗ trợ phân trang Server-side page/limit,
+   * tìm kiếm toàn cục theo họ tên / mã HS và tự động giới hạn scope BOLA cho PH/HS)
    * @async
    * @param {import('express').Request} req
    * @param {import('express').Response} res
    */
   async getTuitions(req, res) {
     try {
-      let { studentCode, className } = req.query;
+      let { studentCode, className, search, status, page, limit } = req.query;
 
+      // Bảo vệ quyền riêng tư dữ liệu (BOLA): ép studentCode theo tài khoản PH/HS đang đăng nhập
       if (['PH', 'HS'].includes(req.user?.role)) {
         const resolved = await this.tuitionService.resolveStudentCodeForUser(req.user, studentCode);
         if (resolved) studentCode = resolved;
       }
 
+      // Khi client truyền tham số page hoặc limit -> kích hoạt chế độ phân trang & tìm kiếm Server-side
+      const isPaginatedRequest = page !== undefined || limit !== undefined || search !== undefined || status !== undefined;
+      if (isPaginatedRequest) {
+        const parsedPage = Math.max(1, parseInt(page, 10) || 1);
+        const parsedLimit = limit !== undefined ? Math.max(0, parseInt(limit, 10) || 0) : 20;
+
+        const result = await this.tuitionService.getTuitionsPaginated({
+          page: parsedPage,
+          limit: parsedLimit,
+          search: search ? String(search) : '',
+          className: className ? String(className) : '',
+          status: status ? String(status) : '',
+          studentCode: studentCode ? String(studentCode) : '',
+        });
+
+        return res.json({
+          success: true,
+          ...result,
+        });
+      }
+
+      // Chế độ tương thích ngược (ParentPortalPage, v.v.): trả về mảng thuần khi không truyền page/limit
       const records = await this.tuitionService.getTuitions({ studentCode, className });
       return res.json(records);
     } catch (err) {
@@ -201,13 +225,15 @@ export class TuitionController {
     const isSePay = body.transferType !== undefined || body.gateway !== undefined || body.referenceCode !== undefined;
     if (isSePay) {
       const contentText = `${body.code || ''} ${body.content || ''} ${body.description || ''}`;
-      const match = contentText.match(/\b(HP\d+)\b/i);
+      // Ưu tiên khớp ranh giới từ \b(HP\d+)\b; fallback khớp chuỗi HP kèm >= 8 chữ số nếu ngân hàng ghép dính ký tự
+      const match = contentText.match(/\b(HP\d+)\b/i) || contentText.match(/(HP\d{8,})/i);
       const orderCode = match ? match[1].toUpperCase() : (body.orderCode || null);
       const bankTransactionId = body.referenceCode || (body.id ? `SEPAY_${body.id}` : null);
       return {
         orderCode,
         bankTransactionId,
         transferType: body.transferType || 'in',
+        transferAmount: body.transferAmount !== undefined ? Number(body.transferAmount) : null,
         note: body.content || body.description || `Thanh toán tự động qua SePay (${body.gateway || 'Bank'})`,
       };
     }
@@ -269,6 +295,12 @@ export class TuitionController {
       }
 
       const parsed = TuitionController.parseWebhookPayload(req.body);
+      console.log('[WEBHOOK RECEIVED]', {
+        orderCode: parsed.orderCode,
+        transferType: parsed.transferType,
+        transferAmount: parsed.transferAmount ?? null,
+        bankTransactionId: parsed.bankTransactionId,
+      });
 
       if (parsed.transferType === 'out') {
         return res.json({ success: true, ignored: true, message: 'Bỏ qua giao dịch tiền ra (transferType=out).' });

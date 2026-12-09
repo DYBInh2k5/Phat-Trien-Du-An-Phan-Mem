@@ -77,16 +77,234 @@ const inMemoryTuitions = [
  */
 export class TuitionRepository {
   /**
-   * Lấy toàn bộ danh sách các khoản thu học phí trong hệ thống
+   * Lấy toàn bộ danh sách các khoản thu học phí trong hệ thống (kèm full_name từ bảng students)
    * @async
    * @returns {Promise<Array<Tuition>>}
    */
   async findAll() {
-    const res = await query('SELECT * FROM tuitions ORDER BY id ASC');
+    const res = await query(
+      `SELECT t.*,
+              COALESCE(NULLIF(TRIM(s.full_name), ''), NULLIF(TRIM(t.student_name), '')) AS full_name,
+              COALESCE(NULLIF(TRIM(t.class_name), ''), s.class_name) AS resolved_class_name
+       FROM tuitions t
+       LEFT JOIN students s ON s.student_code = t.student_code
+       ORDER BY t.id ASC`
+    );
     if (res && res.rows && res.rows.length > 0) {
       return res.rows.map((r) => new Tuition(r));
     }
     return inMemoryTuitions.map((r) => new Tuition(r));
+  }
+
+  /**
+   * Truy vấn danh sách khoản thu học phí có phân trang Server-side (LIMIT / OFFSET),
+   * tìm kiếm toàn cục trên CSDL theo tên học sinh (full_name / student_name) hoặc mã học sinh (student_code),
+   * đồng thời tính tổng hợp KPI (Tổng thu, Đã thu, Còn nợ, Tỷ lệ) trên toàn tập kết quả lọc.
+   *
+   * @async
+   * @param {Object} [opts={}] - Tham số phân trang và bộ lọc tìm kiếm
+   * @param {number} [opts.page=1] - Trang hiện tại (bắt đầu từ 1)
+   * @param {number} [opts.limit=20] - Số khoản thu mỗi trang (limit = 0 để lấy toàn bộ phục vụ Xuất Excel)
+   * @param {string} [opts.search=''] - Từ khóa tìm theo họ tên (students.full_name / tuitions.student_name) hoặc mã HS
+   * @param {string} [opts.className=''] - Lọc theo lớp học ('' hoặc 'all' = tất cả lớp)
+   * @param {string} [opts.status=''] - Lọc theo trạng thái ('paid' | 'unpaid' | 'partial' | '' = tất cả)
+   * @param {string} [opts.studentCode=''] - Giới hạn cứng theo mã học sinh (dùng cho phân quyền BOLA của PH/HS)
+   * @returns {Promise<{
+   *   data: Array<Tuition>,
+   *   total: number,
+   *   page: number,
+   *   limit: number,
+   *   totalPages: number,
+   *   summary: { totalDue: number, totalPaid: number, totalDebt: number, rate: number, paidCount: number, unpaidCount: number },
+   *   classes: Array<string>
+   * }>}
+   */
+  async findPaginated({ page = 1, limit = 20, search = '', className = '', status = '', studentCode = '' } = {}) {
+    const safePage = Math.max(1, parseInt(page, 10) || 1);
+    const safeLimit = limit !== undefined && limit !== null ? Math.max(0, parseInt(limit, 10) || 0) : 20;
+
+    // ── 1. Xây dựng mệnh đề WHERE động bằng tham số hóa ($1, $2, ...) chống SQL Injection ──
+    const params = [];
+    const conditions = [];
+
+    // Giới hạn cứng theo mã học sinh khi người gọi là Phụ huynh / Học sinh
+    if (studentCode && String(studentCode).trim()) {
+      params.push(String(studentCode).trim().toUpperCase());
+      conditions.push(`UPPER(t.student_code) = $${params.length}`);
+    }
+
+    // Lọc theo tên lớp học (đối chiếu cả cột class_name trên tuitions và hồ sơ gốc students)
+    if (className && className !== 'all' && String(className).trim()) {
+      params.push(String(className).trim());
+      conditions.push(`LOWER(COALESCE(NULLIF(TRIM(t.class_name), ''), s.class_name, '')) = LOWER($${params.length})`);
+    }
+
+    // Lọc theo trạng thái thanh toán (paid / unpaid / partial)
+    const normalizedStatus = String(status || '').trim().toLowerCase();
+    const isPaidSql = `(UPPER(COALESCE(t.status, '')) = 'PAID' OR (COALESCE(t.amount_due, 0) > 0 AND COALESCE(t.amount_paid, 0) >= t.amount_due))`;
+    if (normalizedStatus === 'paid') {
+      conditions.push(isPaidSql);
+    } else if (normalizedStatus === 'unpaid') {
+      conditions.push(`NOT ${isPaidSql}`);
+    } else if (normalizedStatus === 'partial') {
+      conditions.push(`(UPPER(COALESCE(t.status, '')) = 'PARTIAL' OR (COALESCE(t.amount_paid, 0) > 0 AND COALESCE(t.amount_paid, 0) < COALESCE(t.amount_due, 0)))`);
+    }
+
+    // Tìm kiếm toàn cục trong DB theo Họ tên học sinh (full_name trong students hoặc student_name trong tuitions) hoặc Mã HS
+    if (search && String(search).trim()) {
+      params.push(`%${String(search).trim()}%`);
+      const p = params.length;
+      conditions.push(`(COALESCE(s.full_name, '') ILIKE $${p} OR COALESCE(t.student_name, '') ILIKE $${p} OR t.student_code ILIKE $${p})`);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    // ── 2. Truy vấn thống kê tổng số bản ghi & 4 chỉ số KPI trên toàn bộ tập kết quả thỏa điều kiện ──
+    const summarySql = `
+      SELECT
+        COUNT(*)::INT AS total,
+        COALESCE(SUM(t.amount_due), 0) AS total_due,
+        COALESCE(SUM(t.amount_paid), 0) AS total_paid,
+        COUNT(*) FILTER (WHERE ${isPaidSql})::INT AS paid_count,
+        COUNT(*) FILTER (WHERE NOT ${isPaidSql})::INT AS unpaid_count
+      FROM tuitions t
+      LEFT JOIN students s ON s.student_code = t.student_code
+      ${whereClause}
+    `;
+    const summaryRes = await query(summarySql, params);
+
+    if (summaryRes && summaryRes.rows && summaryRes.rows[0]) {
+      const agg = summaryRes.rows[0];
+      const total = parseInt(agg.total, 10) || 0;
+      const totalDue = parseFloat(agg.total_due) || 0;
+      const totalPaid = parseFloat(agg.total_paid) || 0;
+      const totalDebt = Math.max(0, totalDue - totalPaid);
+      const rate = totalDue > 0 ? Math.round((totalPaid / totalDue) * 100) : 0;
+
+      // Truy vấn dữ liệu trang hiện tại với LEFT JOIN lấy full_name từ bảng students
+      let dataSql = `
+        SELECT
+          t.*,
+          COALESCE(NULLIF(TRIM(s.full_name), ''), NULLIF(TRIM(t.student_name), '')) AS full_name,
+          COALESCE(NULLIF(TRIM(t.class_name), ''), s.class_name) AS resolved_class_name
+        FROM tuitions t
+        LEFT JOIN students s ON s.student_code = t.student_code
+        ${whereClause}
+        ORDER BY t.id DESC
+      `;
+      const dataParams = [...params];
+      if (safeLimit > 0) {
+        dataParams.push(safeLimit);
+        dataSql += ` LIMIT $${dataParams.length}`;
+        dataParams.push((safePage - 1) * safeLimit);
+        dataSql += ` OFFSET $${dataParams.length}`;
+      }
+
+      // Lấy danh sách tất cả các lớp hiện có khoản thu để hiển thị đầy đủ trên dropdown lọc Lớp
+      const classesRes = await query(`
+        SELECT DISTINCT COALESCE(NULLIF(TRIM(t.class_name), ''), s.class_name) AS class_name
+        FROM tuitions t
+        LEFT JOIN students s ON s.student_code = t.student_code
+        WHERE COALESCE(NULLIF(TRIM(t.class_name), ''), s.class_name) IS NOT NULL
+        ORDER BY class_name ASC
+      `);
+
+      const dataRes = await query(dataSql, dataParams);
+      if (dataRes && dataRes.rows) {
+        const totalPages = safeLimit > 0 ? Math.max(1, Math.ceil(total / safeLimit)) : 1;
+        const classes = classesRes?.rows
+          ? classesRes.rows.map((r) => r.class_name).filter(Boolean)
+          : [];
+
+        return {
+          data: dataRes.rows.map((r) => new Tuition(r)),
+          total,
+          page: safePage,
+          limit: safeLimit,
+          totalPages,
+          summary: {
+            totalDue,
+            totalPaid,
+            totalDebt,
+            rate,
+            paidCount: parseInt(agg.paid_count, 10) || 0,
+            unpaidCount: parseInt(agg.unpaid_count, 10) || 0,
+          },
+          classes,
+        };
+      }
+    }
+
+    // ── 3. In-Memory Fallback khi mất kết nối PostgreSQL ──
+    const allClasses = [
+      ...new Set(inMemoryTuitions.map((t) => t.class_name || t.className).filter(Boolean)),
+    ].sort();
+
+    let filtered = [...inMemoryTuitions];
+    if (studentCode && String(studentCode).trim()) {
+      const codeUpper = String(studentCode).trim().toUpperCase();
+      filtered = filtered.filter((t) => String(t.student_code || t.studentCode || '').toUpperCase() === codeUpper);
+    }
+    if (className && className !== 'all' && String(className).trim()) {
+      const clsLower = String(className).trim().toLowerCase();
+      filtered = filtered.filter((t) => String(t.class_name || t.className || '').toLowerCase() === clsLower);
+    }
+    if (normalizedStatus === 'paid') {
+      filtered = filtered.filter((t) => {
+        const due = parseFloat(t.amount_due ?? t.amountDue ?? 0);
+        const paid = parseFloat(t.amount_paid ?? t.amountPaid ?? 0);
+        return String(t.status || '').toUpperCase() === 'PAID' || (due > 0 && paid >= due);
+      });
+    } else if (normalizedStatus === 'unpaid') {
+      filtered = filtered.filter((t) => {
+        const due = parseFloat(t.amount_due ?? t.amountDue ?? 0);
+        const paid = parseFloat(t.amount_paid ?? t.amountPaid ?? 0);
+        return !(String(t.status || '').toUpperCase() === 'PAID' || (due > 0 && paid >= due));
+      });
+    } else if (normalizedStatus === 'partial') {
+      filtered = filtered.filter((t) => {
+        const due = parseFloat(t.amount_due ?? t.amountDue ?? 0);
+        const paid = parseFloat(t.amount_paid ?? t.amountPaid ?? 0);
+        return String(t.status || '').toUpperCase() === 'PARTIAL' || (paid > 0 && paid < due);
+      });
+    }
+    if (search && String(search).trim()) {
+      const q = String(search).trim().toLowerCase();
+      filtered = filtered.filter((t) => {
+        const name = String(t.full_name || t.fullName || t.student_name || t.studentName || '').toLowerCase();
+        const code = String(t.student_code || t.studentCode || '').toLowerCase();
+        return name.includes(q) || code.includes(q);
+      });
+    }
+
+    filtered.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+
+    const total = filtered.length;
+    const totalDue = filtered.reduce((sum, r) => sum + (parseFloat(r.amount_due ?? r.amountDue ?? 0) || 0), 0);
+    const totalPaid = filtered.reduce((sum, r) => sum + (parseFloat(r.amount_paid ?? r.amountPaid ?? 0) || 0), 0);
+    const totalDebt = Math.max(0, totalDue - totalPaid);
+    const rate = totalDue > 0 ? Math.round((totalPaid / totalDue) * 100) : 0;
+    const paidCount = filtered.filter((r) => {
+      const due = parseFloat(r.amount_due ?? r.amountDue ?? 0);
+      const paid = parseFloat(r.amount_paid ?? r.amountPaid ?? 0);
+      return String(r.status || '').toUpperCase() === 'PAID' || (due > 0 && paid >= due);
+    }).length;
+    const unpaidCount = total - paidCount;
+
+    const totalPages = safeLimit > 0 ? Math.max(1, Math.ceil(total / safeLimit)) : 1;
+    const sliced = safeLimit > 0
+      ? filtered.slice((safePage - 1) * safeLimit, safePage * safeLimit)
+      : filtered;
+
+    return {
+      data: sliced.map((r) => new Tuition(r)),
+      total,
+      page: safePage,
+      limit: safeLimit,
+      totalPages,
+      summary: { totalDue, totalPaid, totalDebt, rate, paidCount, unpaidCount },
+      classes: allClasses,
+    };
   }
 
   /**
@@ -111,7 +329,16 @@ export class TuitionRepository {
    * @returns {Promise<Array<Tuition>>}
    */
   async findByStudentCode(studentCode) {
-    const res = await query('SELECT * FROM tuitions WHERE student_code = $1 ORDER BY id ASC', [studentCode]);
+    const res = await query(
+      `SELECT t.*,
+              COALESCE(NULLIF(TRIM(s.full_name), ''), NULLIF(TRIM(t.student_name), '')) AS full_name,
+              COALESCE(NULLIF(TRIM(t.class_name), ''), s.class_name) AS resolved_class_name
+       FROM tuitions t
+       LEFT JOIN students s ON s.student_code = t.student_code
+       WHERE t.student_code = $1
+       ORDER BY t.id ASC`,
+      [studentCode]
+    );
     if (res && res.rows && res.rows.length > 0) {
       return res.rows.map((r) => new Tuition(r));
     }
@@ -127,7 +354,16 @@ export class TuitionRepository {
    * @returns {Promise<Array<Tuition>>}
    */
   async findByClassName(className) {
-    const res = await query('SELECT * FROM tuitions WHERE class_name = $1 ORDER BY id ASC', [className]);
+    const res = await query(
+      `SELECT t.*,
+              COALESCE(NULLIF(TRIM(s.full_name), ''), NULLIF(TRIM(t.student_name), '')) AS full_name,
+              COALESCE(NULLIF(TRIM(t.class_name), ''), s.class_name) AS resolved_class_name
+       FROM tuitions t
+       LEFT JOIN students s ON s.student_code = t.student_code
+       WHERE t.class_name = $1
+       ORDER BY t.id ASC`,
+      [className]
+    );
     if (res && res.rows && res.rows.length > 0) {
       return res.rows.map((r) => new Tuition(r));
     }
