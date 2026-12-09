@@ -70,7 +70,10 @@ export class AttendanceService {
       const late     = parseInt(row.late_count, 10) || 0;
       const students = parseInt(row.total_students, 10) || 0;
       const rate     = total > 0 ? Math.round((present / total) * 100) : 0;
-      const below    = total - present;
+      // Ưu tiên số lượng HS có tỷ lệ chuyên cần < 80% do DB thống kê; fallback bị chặn không vượt quá tổng sĩ số
+      const below    = row.below_threshold_students != null
+        ? parseInt(row.below_threshold_students, 10)
+        : Math.min(students, Math.max(0, total - present));
       return {
         classId:        row.class_name,
         className:      row.class_name,

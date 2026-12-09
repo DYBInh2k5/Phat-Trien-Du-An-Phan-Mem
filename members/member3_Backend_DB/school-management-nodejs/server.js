@@ -383,8 +383,8 @@ app.get('/api/gradebook/page-data',          authenticateToken, resolveGvcnClass
 app.get('/api/gradebooks/annual-summary',    authenticateToken,                   (req, res) => gradeBookController.getAnnualSummary(req, res));
 app.post('/api/gradebook/save',              authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.saveGrades(req, res));
 app.post('/api/gradebook/save-spreadsheet',  authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.saveSpreadsheet(req, res));
-app.post('/api/gradebook/lock',              authenticateToken,                   (req, res) => gradeBookController.lockGradeSheet(req, res));
-app.post('/api/gradebook/unlock',            authenticateToken,                   (req, res) => gradeBookController.unlockGradeSheet(req, res));
+app.post('/api/gradebook/lock',              authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => gradeBookController.lockGradeSheet(req, res));
+app.post('/api/gradebook/unlock',            authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => gradeBookController.unlockGradeSheet(req, res));
 app.post('/api/gradebook/send-report-email', authenticateToken, authorizeRoles('BGH', 'GVCN'), (req, res) => gradeBookController.sendReportEmail(req, res));
 
 // 5. Attendance Routes
@@ -434,13 +434,13 @@ app.patch('/api/dashboard/gvcn/leave-requests/:id', authenticateToken, (req, res
 // 10. Schedule Routes
 app.get('/api/schedules/templates', authenticateToken, (req, res) => scheduleController.getTemplates(req, res));
 app.get('/api/schedules',           authenticateToken, (req, res) => scheduleController.getSchedulePageData(req, res));
-app.post('/api/schedules',          authenticateToken, (req, res) => scheduleController.saveSlot(req, res));
-app.delete('/api/schedules',        authenticateToken, (req, res) => scheduleController.deleteSlot(req, res));
+app.post('/api/schedules',          authenticateToken, requireBGH, (req, res) => scheduleController.saveSlot(req, res));
+app.delete('/api/schedules',        authenticateToken, requireBGH, (req, res) => scheduleController.deleteSlot(req, res));
 
 // 11. Report Routes (BGH)
 app.get('/api/reports/bgh',                 authenticateToken,             (req, res) => reportController.getReportData(req, res));
-app.post('/api/reports/bgh/approve',        authenticateToken,             (req, res) => reportController.approveClass(req, res));
-app.post('/api/reports/bgh/lock-all',       authenticateToken,             (req, res) => reportController.lockAll(req, res));
+app.post('/api/reports/bgh/approve',        authenticateToken, requireBGH, (req, res) => reportController.approveClass(req, res));
+app.post('/api/reports/bgh/lock-all',       authenticateToken, requireBGH, (req, res) => reportController.lockAll(req, res));
 app.post('/api/reports/bgh/approve-unlock', authenticateToken, requireBGH, (req, res) => reportController.approveBGHUnlock(req, res));
 
 // 12. Notification Routes
@@ -472,13 +472,18 @@ app.post('/api/communication/notifications', authenticateToken, (req, res) => co
 app.post('/api/communication/messages',      authenticateToken, (req, res) => communicationController.sendMessage(req, res));
 
 // 16. Vercel Platform Integrations (PBI-71 Cron, PBI-72 Blob, PBI-73 Gemini AI, PBI-74 Redis Cache)
-app.get('/api/cron/daily-alerts', async (req, res) => {
+// Bảo vệ Cron endpoint: dùng CRON_SECRET khi chạy trên Vercel Cron, hoặc bắt buộc JWT BGH nếu gọi thủ công
+const verifyCronOrBGH = (req, res, next) => {
+  const authHeader = req.headers.authorization || '';
+  const cronSecret = process.env.CRON_SECRET;
+  if (cronSecret && authHeader === `Bearer ${cronSecret}`) {
+    return next();
+  }
+  return authenticateToken(req, res, () => requireBGH(req, res, next));
+};
+
+app.get('/api/cron/daily-alerts', verifyCronOrBGH, async (req, res) => {
   try {
-    const authHeader = req.headers.authorization || '';
-    const cronSecret = process.env.CRON_SECRET;
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-      return res.status(401).json({ success: false, message: 'Unauthorized Cron trigger' });
-    }
     const [attendanceRes, tuitionRes] = await Promise.all([
       attendanceService.getAttendanceSummaryForBGH({}),
       tuitionService.getTuitionsForUser({ role: 'BGH' }),
