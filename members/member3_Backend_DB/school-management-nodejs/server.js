@@ -288,10 +288,15 @@ if (process.env.FRONTEND_URL) {
 app.use(cors({
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
-    if (allowedOrigins.includes(origin) || origin.endsWith('.vercel.app')) {
+    if (
+      allowedOrigins.includes(origin) ||
+      origin.startsWith('http://localhost:') ||
+      origin.startsWith('http://127.0.0.1:') ||
+      origin.endsWith('.vercel.app')
+    ) {
       return callback(null, true);
     }
-    return callback(null, true);
+    return callback(new Error(`Origin ${origin} không nằm trong danh sách CORS cho phép`));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -324,8 +329,17 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Giới hạn tần suất đăng nhập chống brute-force mật khẩu (30 lần / 15 phút mỗi IP)
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Quá nhiều lần thử đăng nhập. Vui lòng thử lại sau 15 phút.' },
+});
+
 // 1. Auth Routes
-app.post('/api/auth/login',           (req, res) => authController.login(req, res));
+app.post('/api/auth/login',           loginLimiter,          (req, res) => authController.login(req, res));
 app.post('/api/auth/forgot-password', forgotPasswordLimiter, (req, res) => authController.forgotPassword(req, res));
 app.post('/api/auth/reset-password',  resetPasswordLimiter,  (req, res) => authController.resetPassword(req, res));
 app.get('/api/auth/me',               authenticateToken, (req, res) => authController.me(req, res));
