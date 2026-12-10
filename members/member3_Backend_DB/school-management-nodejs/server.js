@@ -292,10 +292,15 @@ if (process.env.FRONTEND_URL) {
 app.use(cors({
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
-    if (allowedOrigins.includes(origin) || origin.endsWith('.vercel.app')) {
+    if (
+      allowedOrigins.includes(origin) ||
+      origin.startsWith('http://localhost:') ||
+      origin.startsWith('http://127.0.0.1:') ||
+      origin.endsWith('.vercel.app')
+    ) {
       return callback(null, true);
     }
-    return callback(null, true);
+    return callback(new Error(`Origin ${origin} không nằm trong danh sách CORS cho phép`));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -330,10 +335,10 @@ const apiRateLimiter = rateLimit({
   },
 });
 
-// Bộ giới hạn tần suất chuyên biệt cho điểm cuối đăng nhập chống dò mật khẩu (Brute-force Login Protection)
+// Cập nhật 10/12/2026 (Codex): dùng ngưỡng đăng nhập của upstream/main và giữ mã lỗi API hiện có.
 const loginRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 phút
-  max: 100, // Đủ cho kiểm thử tự động E2E đa vai trò nhưng chặn đứng tấn công dò mật khẩu hàng loạt
+  max: 30, // Tối đa 30 lần thử đăng nhập mỗi IP trong một cửa sổ
   standardHeaders: true,
   legacyHeaders: false,
   message: {
