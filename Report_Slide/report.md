@@ -450,16 +450,17 @@ erDiagram
 
 ### 4.4 An Toàn, Bảo Mật Thông Tin & Quy Trình CI/CD
 - **Stateless JWT + `token_version`**: Token HS256 kèm cơ chế vô hiệu hóa phiên khi đổi mật khẩu.
-- **RBAC 5 Vai trò** (`authenticateToken` + `authorizeRoles` / `requireBGH` + `gvcnScopeMiddleware`), siết chặt phân quyền trên các route nhạy cảm (`schedules`, `reports`, `gradebook/lock`, `tuition` `sensitiveWriteLimiter`, `cron/daily-alerts`).
-- **Phòng chống SQL Injection & XSS**: 100% truy vấn dùng `$1, $2` parameterized queries; Helmet + CORS giới hạn `FRONTEND_URL`.
+- **RBAC 5 Vai trò & Chống Brute-Force (`PBI-85 / KAN-203`)**: `authenticateToken` + `authorizeRoles` / `requireBGH` + `gvcnScopeMiddleware`, siết chặt phân quyền trên các route nhạy cảm (`schedules`, `reports`, `gradebook/lock`, `tuition` `sensitiveWriteLimiter`, `cron/daily-alerts`), đồng thời gắn `loginLimiter` (`30` lần/15 phút) cho `/api/auth/login` và giới hạn CORS chặt chẽ theo `localhost`, `*.vercel.app`, `FRONTEND_URL`.
+- **Phòng chống SQL Injection, XSS & Tương thích PostgreSQL (`PBI-86 / KAN-204`)**: 100% truy vấn dùng `$1, $2` parameterized queries (kèm ép kiểu tường minh `$1::varchar, $2::varchar` trong `ReportRepository.ensureClosuresForAllClasses`); Helmet + CORS giới hạn nguồn gốc truy cập.
 - **Audit Logs bất biến**: Trigger PostgreSQL chặn `UPDATE`/`DELETE`/`TRUNCATE` trên `audit_logs`.
 - **GitHub Governance & SAST (`PBI-77`)**: Branch Protection trên `main` (`CI Summary Gate` 6/6 checks), `CodeQL` quét tĩnh JS/TS hàng tuần, `Dependabot` tự động cảnh báo lỗ hổng npm/Actions.
 
-### 4.5 Kịch Bản Kiểm Thử & Kết Quả Thực Tế (Cập nhật 09/12/2026)
+### 4.5 Kịch Bản Kiểm Thử & Kết Quả Thực Tế (Cập nhật 10/12/2026)
 
 | Phân Hệ Kiểm Thử | Thành Viên Phụ Trách | Số Lượng Test Cases | Tỷ Lệ Đạt | Kết Quả Thực Tế | Lệnh Kiểm Thử Tự Động |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **Backend Unit & DI / PBI-36 / PBI-44 / PBI-48 / PBI-58 / SePay** | Huỳnh Trung Tính & Võ Duy Bình | **119 / 119** | **100%** | ✅ **ALL PASS** | `npm run test:backend` |
+| **Backend Unit & DI / PBI-36, 44, 48, 58, 85, 86 / SePay** | Huỳnh Trung Tính & Võ Duy Bình | **119 / 119** | **100%** | ✅ **ALL PASS** | `npm run test:backend` |
+| **Live API & RBAC Integration (Express + Neon DB)** | Võ Duy Bình | **23 / 23** | **100%** | ✅ **ALL PASS** | Live Express Smoke Suite |
 | **Core Logic & Security TT22** | Trần Quang Vinh | **94 / 94** | **100%** | ✅ **ALL PASS** | `npm run test:security` |
 | **QA Automation Suite** | Nguyễn Minh Quốc Bảo | **261 / 261** | **100%** | ✅ **ALL PASS** | `npm run test:qa` |
 | **Frontend Component (Vitest)** | Võ Hoàng Sơn | **13 / 13** | **100%** | ✅ **ALL PASS** | `npx vitest run` |
@@ -486,11 +487,10 @@ erDiagram
 Hệ thống đã hoàn thành đầy đủ **10 phân hệ cốt lõi**, đáp ứng đúng chuẩn pháp lý **Thông tư 22/2021/TT-BGDĐT**, đạt **Clean Architecture Constructor DI**, bảo vệ dữ liệu với **Soft Delete & Optimistic Locking**, thanh toán trực tuyến **SePay QR**, và kiểm thử đạt **100% PASS** trên tất cả bộ test tự động. Khối lượng công việc được phân bổ công bằng **20.0% mỗi thành viên** (xem Bảng thông tin nhóm trang đầu).
 
 ### 5.2 Hạn Chế Còn Tồn Đọng (Theo `gapDetection.test.js` & GitHub Issues)
-Sau khi hoàn thành các hạng mục lõi (`PBI-36`, `PBI-43`, `PBI-44`, `PBI-48`, `PBI-55`, `PBI-58`, `PBI-70..74`), hệ thống chỉ còn một số điểm nhỏ đang tiếp tục hoàn thiện UI:
-- **Issue #10 (`PBI-68`)**: Bổ sung nút duyệt/từ chối giao dịch chuyển khoản thủ công trực tiếp trên `BGHTuitionPage.jsx`.
-- **Issue #11 (`PBI-46`)**: Màn hình BGH/GV xem và duyệt đơn phúc khảo điểm (`GET /api/gradebook/review-requests`).
-- **Issue #12 (`PBI-52`)**: Gắn nút gọi `POST /api/gradebook/send-report-email` và `POST /api/students/:id/calculate-gpa` trực tiếp trên giao diện Sổ điểm/Học sinh.
-- **ESLint Frontend**: Chưa cài gói `eslint` trong `members/member2_Frontend/devDependencies` nên lệnh `npm run lint` chưa chạy được ở local.
+Sau khi hoàn thành toàn bộ các hạng mục lõi (`PBI-36`, `PBI-43`, `PBI-44`, `PBI-48`, `PBI-55`, `PBI-58`, `PBI-70..74`, `PBI-85`, `PBI-86`), hệ thống chỉ còn một số điểm hoàn thiện UI/UX và phạm vi chi tiết đã được lập Task theo dõi trên Jira (`KAN-195` → `KAN-202`):
+- **Giao diện Học phí & Sổ điểm (`KAN-195`, `KAN-196`):** Nối nút BGH duyệt/từ chối chuyển khoản thủ công trên `BGHTuitionPage.jsx`; gắn UI duyệt đơn phúc khảo (`PBI-46`), gửi phiếu điểm Email (`PBI-52`), tổng kết Cả năm TT22 và kết chuyển Lên lớp lên giao diện.
+- **Chuẩn hóa Sidebar & Quản lý Lịch thi (`KAN-200`, `KAN-201`):** Chuẩn hóa nhãn *"Hồ sơ Học sinh & Lớp"*, *"Sổ liên lạc & Học phí"* (PH), thêm link `/profile` trên Sidebar và bổ sung màn hình Quản lý Lịch thi cho BGH/GV.
+- **Phạm vi GVBM, Conflict PR #70 & ESLint (`KAN-197`, `KAN-198`, `KAN-202`, `KAN-199`):** Giới hạn danh sách học sinh GVBM theo lớp phân công giảng dạy; rebase giải quyết conflict PR #70; cài đặt `eslint` cho `members/member2_Frontend`; bổ sung E2E test cho các API mới siết.
 
 ### 5.3 Hướng Phát Triển Mở Rộng (Cloud Production Configuration)
 Các module tích hợp Vercel Cloud đã được viết sẵn adapter và fallback an toàn; khi triển khai quy mô trường thật chỉ cần gắn thêm biến môi trường trên Vercel Dashboard:
