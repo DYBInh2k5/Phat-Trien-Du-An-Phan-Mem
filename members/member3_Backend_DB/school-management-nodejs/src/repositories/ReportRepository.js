@@ -41,13 +41,14 @@ export class ReportRepository {
    * Tự động tạo bản ghi closure cho mọi lớp trong school_classes nếu chưa có.
    */
   async ensureClosuresForAllClasses(semester, schoolYear) {
+    // Ép kiểu ::varchar cho $1/$2 để PostgreSQL không báo lỗi inconsistent types khi dùng lại trong EXISTS
     await query(
       `INSERT INTO grade_book_closures (class_id, class_name, gvcn_name, semester, school_year, status)
-       SELECT sc.class_name, sc.class_name, sc.gvcn_name, $1, $2, 'pending'
+       SELECT sc.class_name, sc.class_name, sc.gvcn_name, $1::varchar, $2::varchar, 'pending'
        FROM school_classes sc
        WHERE NOT EXISTS (
          SELECT 1 FROM grade_book_closures c
-         WHERE c.class_id = sc.class_name AND c.semester = $1 AND c.school_year = $2
+         WHERE c.class_id = sc.class_name AND c.semester = $1::varchar AND c.school_year = $2::varchar
        )`,
       [semester, schoolYear]
     );
