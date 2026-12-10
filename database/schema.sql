@@ -97,13 +97,13 @@ CREATE TABLE IF NOT EXISTS grade_books (
   subject_name VARCHAR(50),
   semester VARCHAR(10) DEFAULT 'HK1',
   school_year VARCHAR(20) DEFAULT '2024-2025',
-  score_oral NUMERIC(3, 1) DEFAULT 0.0,
+  score_oral NUMERIC(3, 1),
   score_oral_2 NUMERIC(3, 1),
-  score_15m NUMERIC(3, 1) DEFAULT 0.0,
+  score_15m NUMERIC(3, 1),
   score_15m_2 NUMERIC(3, 1),
-  score_1hour NUMERIC(3, 1) DEFAULT 0.0,
-  score_mid_term NUMERIC(3, 1) DEFAULT 0.0,
-  score_final_term NUMERIC(3, 1) DEFAULT 0.0,
+  score_1hour NUMERIC(3, 1),
+  score_mid_term NUMERIC(3, 1),
+  score_final_term NUMERIC(3, 1),
   average_score NUMERIC(3, 1) DEFAULT NULL,
   grade_letter VARCHAR(20) DEFAULT 'Chưa xếp loại',
   teacher_name VARCHAR(100),
@@ -117,6 +117,14 @@ CREATE TABLE IF NOT EXISTS grade_books (
 -- Bổ sung cột PBI-36 an toàn nếu bảng grade_books đã tồn tại từ trước
 ALTER TABLE grade_books ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ DEFAULT NULL;
 ALTER TABLE grade_books ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
+
+-- Ô chưa nhập phải là NULL, kể cả trên CSDL đã khởi tạo bằng phiên bản cũ.
+ALTER TABLE grade_books
+  ALTER COLUMN score_oral DROP DEFAULT,
+  ALTER COLUMN score_15m DROP DEFAULT,
+  ALTER COLUMN score_1hour DROP DEFAULT,
+  ALTER COLUMN score_mid_term DROP DEFAULT,
+  ALTER COLUMN score_final_term DROP DEFAULT;
 
 -- 6b. Bảng Đơn Phúc Khảo Điểm (grade_review_requests) - KAN-163 / PBI-46
 CREATE TABLE IF NOT EXISTS grade_review_requests (

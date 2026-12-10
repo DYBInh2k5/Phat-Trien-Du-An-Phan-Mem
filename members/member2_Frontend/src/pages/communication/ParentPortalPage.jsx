@@ -1,3 +1,4 @@
+/** ParentPortalPage.jsx — Cập nhật sổ điểm học kỳ, nhóm HTQLLH / Codex, 10/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -111,6 +112,19 @@ export default function ParentPortalPage() {
   // States
   const [activeTab, setActiveTab] = useState('contact');
   const [studentGrades, setStudentGrades] = useState([]);
+  // Điểm nhận xét và điểm còn trống không tham gia trung bình học kỳ.
+  const numericGrades = studentGrades
+    .filter((grade) => grade.averageScore != null && !['Đ', 'CĐ'].includes(grade.gradeLetter))
+    .map((grade) => parseFloat(grade.averageScore))
+    .filter(Number.isFinite);
+  const semesterAverage = numericGrades.length
+    ? Number((numericGrades.reduce((sum, score) => sum + score, 0) / numericGrades.length).toFixed(1))
+    : null;
+  const semesterRank = semesterAverage == null ? '—'
+    : semesterAverage >= 9 ? 'Xuất sắc'
+    : semesterAverage >= 8 ? 'Giỏi'
+    : semesterAverage >= 6.5 ? 'Khá'
+    : semesterAverage >= 5 ? 'Trung bình' : 'Yếu';
   const [gradesLoading, setGradesLoading] = useState(true);
 
   const [leaveReason, setLeaveReason] = useState('');
@@ -423,14 +437,12 @@ export default function ParentPortalPage() {
                   <div className="bg-[#f8fafc] p-2.5 rounded-lg border border-[#e2e8f0]">
                     <span className="text-label-sm text-[#64748b] block">ĐTB Học kỳ I</span>
                     <span className="text-body-md font-bold text-[#004ac6]">
-                      {studentGrades.length > 0
-                        ? (studentGrades.reduce((acc, g) => acc + (parseFloat(g.averageScore) || 0), 0) / studentGrades.length).toFixed(1)
-                        : '8.8'}
+                      {semesterAverage?.toFixed(1) ?? '—'}
                     </span>
                   </div>
                   <div className="bg-[#f0fdf4] p-2.5 rounded-lg border border-[#bbf7d0]">
                     <span className="text-label-sm text-[#15803d] block">Học lực (TT22)</span>
-                    <span className="text-body-md font-bold text-[#15803d]">Tốt (Giỏi)</span>
+                    <span className="text-body-md font-bold text-[#15803d]">{semesterRank}</span>
                   </div>
                   <div className="bg-[#eff4ff] p-2.5 rounded-lg border border-[#bfdbfe]">
                     <span className="text-label-sm text-[#1d4ed8] block">Hạnh kiểm</span>

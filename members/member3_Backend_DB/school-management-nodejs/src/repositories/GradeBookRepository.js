@@ -1,3 +1,4 @@
+/** GradeBookRepository.js — Cập nhật sổ điểm học kỳ, nhóm HTQLLH / Codex, 10/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -32,6 +33,31 @@ let memGrades = [
 /**
  * Lớp GradeBookRepository - Quản lý truy xuất bảng điểm
  */
+// Dùng danh mục môn để đối chiếu cả mã và tên cũ trong các truy vấn điểm.
+const key = (value) => `regexp_replace(lower(trim(${value})), '^toán học$', 'toán')`;
+const name = (value) => `COALESCE((SELECT s.name FROM subjects s
+  WHERE lower(trim(s.code)) = lower(trim(${value})) OR ${key('s.name')} = ${key(value)}
+  ORDER BY (lower(trim(s.code)) = lower(trim(${value}))) DESC, s.id LIMIT 1), ${value})`;
+const populated = `(num_nonnulls(score_oral, score_oral_2, score_15m, score_15m_2,
+  score_1hour, score_mid_term, score_final_term) > 0 OR COALESCE(grade_letter IN ('Đ', 'CĐ', 'Đạt', 'Chưa đạt'), false))`;
+
+/**
+ * Chọn một dòng có dữ liệu cho mỗi học sinh, môn, lớp, kỳ và năm.
+ * @param {string} where - Điều kiện nội bộ, dữ liệu đầu vào được bind riêng.
+ * @returns {string} Truy vấn dùng chung để đọc sổ điểm.
+ */
+function grades(where = 'TRUE') {
+  return `WITH candidates AS (
+    SELECT grade_books.*, ${name('subject_name')} AS subject_name_full
+    FROM grade_books WHERE deleted_at IS NULL AND (${where})
+  ), grades AS (
+    SELECT DISTINCT ON (student_code, class_name, semester, school_year, ${key('subject_name_full')}) *
+    FROM candidates
+    ORDER BY student_code, class_name, semester, school_year, ${key('subject_name_full')}, ${populated} DESC, id DESC
+  )`;
+}
+
+/** Kho dữ liệu sổ điểm PostgreSQL. */
 export class GradeBookRepository {
   /**
    * Lấy toàn bộ các bản ghi điểm môn học trong hệ thống
@@ -39,7 +65,7 @@ export class GradeBookRepository {
    * @returns {Promise<Array<Object>>}
    */
   async findAll() {
-    const res = await query('SELECT * FROM grade_books ORDER BY id ASC');
+    const res = await query(`${grades()} SELECT * FROM grades ORDER BY id ASC`);
     if (res && res.rows) return res.rows;
     return memGrades;
   }
@@ -69,7 +95,7 @@ export class GradeBookRepository {
     const conditions = [];
 
     if (className)   { params.push(className);   conditions.push(`class_name = $${params.length}`); }
-    if (subjectName) { params.push(subjectName);  conditions.push(`subject_name = $${params.length}`); }
+    if (subjectName) { params.push(subjectName);  conditions.push(`${key(name('subject_name'))} = ${key(name('$' + params.length + '::text'))}`); }
     if (semester)    { params.push(semester);     conditions.push(`semester = $${params.length}`); }
     if (schoolYear)  { params.push(schoolYear);   conditions.push(`school_year = $${params.length}`); }
     if (studentCode) { params.push(studentCode);  conditions.push(`student_code = $${params.length}`); }
@@ -79,15 +105,15 @@ export class GradeBookRepository {
       conditions.push(`(student_name ILIKE $${p} OR student_code ILIKE $${p})`);
     }
 
-    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const cte = grades(conditions.join(' AND ') || 'TRUE');
 
     const countRes = await query(
-      `SELECT COUNT(*) AS total FROM grade_books ${whereClause}`, params
+      `${cte} SELECT COUNT(*) AS total FROM grades`, params
     );
 
     if (countRes && countRes.rows) {
       const total = parseInt(countRes.rows[0].total, 10);
-      let dataQuery = `SELECT * FROM grade_books ${whereClause} ORDER BY student_name ASC, subject_name ASC`;
+      let dataQuery = `${cte} SELECT * FROM grades ORDER BY student_name, subject_name_full, id`;
       const dataParams = [...params];
       if (limit > 0) {
         dataParams.push(limit);
@@ -139,7 +165,7 @@ export class GradeBookRepository {
     if (semester) { params.push(semester); conditions.push(`semester = $${params.length}`); }
     if (schoolYear) { params.push(schoolYear); conditions.push(`school_year = $${params.length}`); }
     const res = await query(
-      `SELECT * FROM grade_books WHERE ${conditions.join(' AND ')} ORDER BY student_name ASC, subject_name ASC`,
+      `${grades(conditions.join(' AND '))} SELECT * FROM grades ORDER BY student_name, subject_name_full`,
       params
     );
     if (res && res.rows) return res.rows;
@@ -169,12 +195,7 @@ export class GradeBookRepository {
    */
   async findByStudentCode(studentCode) {
     const res = await query(
-      `SELECT gb.*,
-              COALESCE(s.name, gb.subject_name) AS subject_name_full
-       FROM grade_books gb
-       LEFT JOIN subjects s ON s.code = gb.subject_name OR s.name = gb.subject_name
-       WHERE gb.student_code = $1
-       ORDER BY gb.semester ASC, gb.subject_name ASC`,
+      `${grades('student_code = $1')} SELECT * FROM grades ORDER BY semester, subject_name_full`,
       [studentCode]
     );
     if (res && res.rows) {
@@ -194,7 +215,7 @@ export class GradeBookRepository {
    * @returns {Promise<Array<Object>>}
    */
   async findByClassName(className) {
-    const res = await query('SELECT * FROM grade_books WHERE class_name = $1', [className]);
+    const res = await query(`${grades('class_name = $1')} SELECT * FROM grades`, [className]);
     if (res && res.rows) return res.rows;
     return memGrades.filter(g => g.class_name === className || g.className === className);
   }
@@ -207,9 +228,72 @@ export class GradeBookRepository {
    * @returns {Promise<Array<Object>>}
    */
   async findByClassNameAndSubjectName(className, subjectName) {
-    const res = await query('SELECT * FROM grade_books WHERE class_name = $1 AND subject_name = $2', [className, subjectName]);
+    const res = await query(`${grades(`class_name = $1 AND ${key(name('subject_name'))} = ${key(name('$2::text'))}`)} SELECT * FROM grades`, [className, subjectName]);
     if (res && res.rows) return res.rows;
     return memGrades.filter(g => (g.class_name === className || g.className === className) && (g.subject_name === subjectName || g.subjectName === subjectName));
+  }
+
+  /**
+   * Tuần tự hóa lô ghi với thao tác chốt sổ và khóa môn, kể cả khi chưa có dòng chốt.
+   * @param {Object} uow - Giao dịch của bảng tính.
+   * @returns {Promise<void>}
+   */
+  async lockClosureWrites(uow) {
+    if (!uow?.client) throw Object.assign(new Error('Không thể mở giao dịch lưu sổ điểm.'), { statusCode: 503 });
+    await uow.query('LOCK TABLE grade_book_closures IN SHARE MODE');
+    await uow.query('LOCK TABLE grade_books IN SHARE ROW EXCLUSIVE MODE');
+  }
+
+  /**
+   * Lưu điểm theo khóa nghiệp vụ, nhận diện cả mã và tên môn cũ.
+   * @param {Object} gb - Điểm đã tính trung bình.
+   * @param {Object|null} uow - Giao dịch bảng tính.
+   * @param {Object|null} userContext - Vai trò và lớp được phép cập nhật.
+   * @returns {Promise<Object|null>} Dòng đã lưu hoặc null nếu dòng mới còn trống.
+   * @throws {Error} Nếu sổ học kỳ hoặc sổ môn đã khóa.
+   */
+  async saveGradeRow(gb, uow, userContext) {
+    const run = uow?.client ? uow.query.bind(uow) : queryStrict;
+    if (gb.id) {
+      // Lấy lớp và kỳ từ bản ghi thật để UPDATE theo ID dùng đúng khóa nghiệp vụ.
+      const { rows: [stored] } = await run('SELECT * FROM grade_books WHERE id = $1 AND deleted_at IS NULL', [gb.id]);
+      if (!stored) throw Object.assign(new Error('Không tìm thấy bản ghi điểm.'), { statusCode: 404 });
+      gb = {
+        ...gb, studentCode: stored.student_code, className: stored.class_name,
+        subjectName: stored.subject_name, semester: stored.semester, schoolYear: stored.school_year,
+      };
+    }
+    if (userContext?.role === 'GVCN' && gb.className !== userContext.gvcnClassName) {
+      throw Object.assign(new Error('GVCN chỉ được nhập điểm lớp chủ nhiệm của mình.'), { statusCode: 403 });
+    }
+    const year = gb.schoolYear || '2024-2025';
+    const closure = await run(
+      `SELECT 1 FROM grade_book_closures
+       WHERE (class_id = $1 OR class_name = $1) AND semester = $2 AND school_year = $3
+         AND status IN ('submitted', 'locked')`, [gb.className, gb.semester, year],
+    );
+    if (closure.rows.length) throw Object.assign(new Error('Sổ điểm học kỳ đã chốt hoặc đã khóa.'), { statusCode: 409 });
+
+    const existing = await run(
+      `SELECT id, student_code, status FROM grade_books WHERE (student_code = $1 OR status = 'LOCKED') AND class_name = $2
+         AND semester = $3 AND school_year = $4 AND deleted_at IS NULL
+         AND ${key(name('subject_name'))} = ${key(name('$5::text'))}
+       ORDER BY ${populated} DESC, id DESC FOR UPDATE`,
+      [gb.studentCode, gb.className, gb.semester, year, gb.subjectName],
+    );
+    if (existing.rows.some((row) => row.status === 'LOCKED')) {
+      throw Object.assign(new Error('Sổ điểm môn học đã khóa.'), { statusCode: 409 });
+    }
+    if (!existing.rows.length && gb.averageScore == null && (!gb.gradeLetter || gb.gradeLetter === 'Chưa xếp loại')) return null;
+
+    const canonical = await run(`SELECT ${name('$1::text')} AS name`, [gb.subjectName]);
+    const saved = await this.save({ ...gb, id: gb.id ?? existing.rows[0]?.id, subjectName: canonical.rows[0].name }, uow);
+    // Xóa mềm các bản ghi bí danh còn lại khi lưu dòng để giữ lịch sử đối soát.
+    if (existing.rows.length > 1) {
+      await run('UPDATE grade_books SET deleted_at = NOW() WHERE id = ANY($1::int[])',
+        [existing.rows.filter((row) => row.id !== saved.id).map((row) => row.id)]);
+    }
+    return saved;
   }
 
   /**
@@ -236,10 +320,11 @@ export class GradeBookRepository {
       const params = [
         gb.scoreOral, gb.score15m, gb.score1Hour, gb.scoreMidTerm, gb.scoreFinalTerm,
         gb.averageScore, gb.gradeLetter, gb.status || 'APPROVED', gb.id,
+        gb.scoreOral2 ?? null, gb.score15m2 ?? null,
       ];
       let sql = `UPDATE grade_books SET score_oral = $1, score_15m = $2, score_1hour = $3,
             score_mid_term = $4, score_final_term = $5, average_score = $6,
-            grade_letter = $7, status = $8, version = version + 1
+            grade_letter = $7, status = $8, score_oral_2 = $10, score_15m_2 = $11, version = version + 1
          WHERE id = $9 AND deleted_at IS NULL`;
       if (hasExpectedVersion) {
         params.push(parseInt(gb.version, 10));
@@ -299,7 +384,8 @@ export class GradeBookRepository {
    * @param {'APPROVED'|'LOCKED'|'DRAFT'} status - Trạng thái mới cần áp dụng
    */
   async updateStatusByClassAndSubject(className, subjectName, status) {
-    await query('UPDATE grade_books SET status = $1 WHERE class_name = $2 AND subject_name = $3', [status, className, subjectName]);
+    await queryStrict(`UPDATE grade_books SET status = $1 WHERE class_name = $2 AND deleted_at IS NULL
+      AND ${key(name('subject_name'))} = ${key(name('$3::text'))}`, [status, className, subjectName]);
     // Cập nhật kho nhớ tạm
     memGrades.forEach(g => {
       if ((g.class_name === className || g.className === className) && (g.subject_name === subjectName || g.subjectName === subjectName)) {

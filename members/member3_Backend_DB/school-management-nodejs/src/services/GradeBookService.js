@@ -1,3 +1,4 @@
+/** GradeBookService.js — Cập nhật sổ điểm học kỳ, nhóm HTQLLH / Codex, 10/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -158,26 +159,33 @@ export class GradeBookService {
       code: s.student_code || s.studentCode,
     }));
 
-    const gradeRows = rawGrades.map((g) => ({
-      id: g.id,
-      studentCode: g.student_code || g.studentCode,
-      studentName: g.student_name || g.studentName,
-      className: g.class_name || g.className,
-      subjectName: g.subject_name || g.subjectName,
-      subjectId: g.subject_name || g.subjectName,
-      semester: g.semester,
-      schoolYear: g.school_year || g.schoolYear,
-      scoreOral: g.score_oral != null ? parseFloat(g.score_oral) : null,
-      scoreOral2: g.score_oral_2 != null ? parseFloat(g.score_oral_2) : null,
-      score15m: g.score_15m != null ? parseFloat(g.score_15m) : null,
-      score15m2: g.score_15m_2 != null ? parseFloat(g.score_15m_2) : null,
-      score1Hour: g.score_1hour != null ? parseFloat(g.score_1hour) : null,
-      scoreMidTerm: g.score_mid_term != null ? parseFloat(g.score_mid_term) : null,
-      scoreFinalTerm: g.score_final_term != null ? parseFloat(g.score_final_term) : null,
-      averageScore: g.average_score != null ? parseFloat(g.average_score) : null,
-      gradeLetter: g.grade_letter || g.gradeLetter || '',
-      status: g.status,
-    }));
+    // Ánh xạ tên và mã cũ về mã đang dùng trên lưới.
+    const gradeRows = rawGrades.map((row) => {
+      const subject = rawSubjects.find((s) => s.code === row.subject_name);
+      const name = row.subject_name_full || subject?.name || row.subject_name || row.subjectName;
+      const canonical = subjectMap.get(normalizeSubjectKey(name));
+      const g = GradeBookService.recalculateStoredGrade(row, canonical?.evaluation_mode || canonical?.evaluationMode);
+      return {
+        id: g.id,
+        studentCode: g.student_code || g.studentCode,
+        studentName: g.student_name || g.studentName,
+        className: g.class_name || g.className,
+        subjectName: canonical?.name || name,
+        subjectId: canonical?.code || name,
+        semester: g.semester,
+        schoolYear: g.school_year || g.schoolYear,
+        scoreOral: g.score_oral != null ? parseFloat(g.score_oral) : null,
+        scoreOral2: g.score_oral_2 != null ? parseFloat(g.score_oral_2) : null,
+        score15m: g.score_15m != null ? parseFloat(g.score_15m) : null,
+        score15m2: g.score_15m_2 != null ? parseFloat(g.score_15m_2) : null,
+        score1Hour: g.score_1hour != null ? parseFloat(g.score_1hour) : null,
+        scoreMidTerm: g.score_mid_term != null ? parseFloat(g.score_mid_term) : null,
+        scoreFinalTerm: g.score_final_term != null ? parseFloat(g.score_final_term) : null,
+        averageScore: g.average_score != null ? parseFloat(g.average_score) : null,
+        gradeLetter: g.grade_letter === 'Chưa xếp loại' ? '' : g.grade_letter || g.gradeLetter || '',
+        status: g.status,
+      };
+    });
 
     return { classes, subjects, students, gradeRows };
   }
@@ -194,6 +202,8 @@ export class GradeBookService {
     if (uow) await uow.beginTransaction();
 
     try {
+      // Giữ trạng thái chốt ổn định trong suốt giao dịch lưu.
+      await this.gradeBookRepo.lockClosureWrites?.(uow);
       const results = [];
       for (const item of items) {
         const gb = {
@@ -216,7 +226,10 @@ export class GradeBookService {
         };
         const mode = await this.resolveEvaluationMode(gb.subjectName, gb.evaluationMode);
         const calculated = this.calculateTBM(gb, mode);
-        const saved = await this.gradeBookRepo.save(calculated, uow);
+        const saved = this.gradeBookRepo.saveGradeRow
+          ? await this.gradeBookRepo.saveGradeRow(calculated, uow, userContext)
+          : await this.gradeBookRepo.save(calculated, uow);
+        if (!saved) continue;
         results.push(saved);
       }
 
@@ -249,7 +262,7 @@ export class GradeBookService {
    */
   async getGrades({ studentCode, className, subjectName }) {
     if (studentCode) {
-      return await this.gradeBookRepo.findByStudentCode(studentCode);
+      return (await this.gradeBookRepo.findByStudentCode(studentCode)).map((row) => GradeBookService.recalculateStoredGrade(row));
     }
     if (className && subjectName) {
       return await this.gradeBookRepo.findByClassNameAndSubjectName(className, subjectName);
@@ -268,16 +281,31 @@ export class GradeBookService {
    * @returns {Promise<Object>}
    */
   async saveGrade(gradeBook, userContext = null) {
-    if (gradeBook.id) {
-      const existing = await this.gradeBookRepo.findById(gradeBook.id);
-      if (existing && new GradeBook(existing).isLocked()) {
+    const existing = gradeBook.id ? await this.gradeBookRepo.findById(gradeBook.id) : null;
+    if (existing) {
+      if (new GradeBook(existing).isLocked()) {
         throw new Error('Sổ điểm môn học này đã bị Ban Giám Hiệu khóa và không thể chỉnh sửa.');
       }
     }
 
-    const mode = await this.resolveEvaluationMode(gradeBook.subjectName ?? gradeBook.subject_name, gradeBook.evaluationMode ?? gradeBook.evaluation_mode);
+    const mode = await this.resolveEvaluationMode(existing?.subject_name ?? gradeBook.subjectName ?? gradeBook.subject_name, gradeBook.evaluationMode ?? gradeBook.evaluation_mode);
     const calculated = this.calculateTBM(gradeBook, mode);
-    const saved = await this.gradeBookRepo.save(calculated);
+    // Luồng lưu một dòng cũng dùng giao dịch kiểm tra khóa và bí danh môn.
+    let saved;
+    if (this.gradeBookRepo.saveGradeRow && this.unitOfWorkFactory) {
+      const uow = this.unitOfWorkFactory();
+      await uow.beginTransaction();
+      try {
+        await this.gradeBookRepo.lockClosureWrites(uow);
+        saved = await this.gradeBookRepo.saveGradeRow(calculated, uow, userContext);
+        await uow.commit();
+      } catch (err) {
+        await uow.rollback();
+        throw err;
+      }
+    } else {
+      saved = await this.gradeBookRepo.save(calculated);
+    }
 
     if (this.auditLogger) {
       this.auditLogger.log({
@@ -310,18 +338,21 @@ export class GradeBookService {
     if (uow) await uow.beginTransaction();
 
     try {
+      await this.gradeBookRepo.lockClosureWrites?.(uow);
       const savedList = [];
       for (const gb of gradeBooks) {
-        if (gb.id) {
-          const existing = await this.gradeBookRepo.findById(gb.id);
-          if (existing && new GradeBook(existing).isLocked()) {
+        const existing = gb.id ? await this.gradeBookRepo.findById(gb.id) : null;
+        if (existing) {
+          if (new GradeBook(existing).isLocked()) {
             throw new Error(`Điểm của học sinh ${gb.studentCode || gb.student_code} đã bị khóa sổ.`);
           }
         }
-        const mode = await this.resolveEvaluationMode(gb.subjectName ?? gb.subject_name, gb.evaluationMode ?? gb.evaluation_mode);
+        const mode = await this.resolveEvaluationMode(existing?.subject_name ?? gb.subjectName ?? gb.subject_name, gb.evaluationMode ?? gb.evaluation_mode);
         const calculated = this.calculateTBM(gb, mode);
-        const saved = await this.gradeBookRepo.save(calculated, uow);
-        savedList.push(saved);
+        const saved = this.gradeBookRepo.saveGradeRow
+          ? await this.gradeBookRepo.saveGradeRow(calculated, uow, userContext)
+          : await this.gradeBookRepo.save(calculated, uow);
+        if (saved) savedList.push(saved);
       }
 
       if (uow) await uow.commit();
@@ -612,6 +643,23 @@ export class GradeBookService {
   }
 
   /**
+   * Tính lại điểm đã lưu theo cột gốc khi đọc dữ liệu v1.
+   * @param {Object} row - Dòng điểm đầy đủ hoặc DTO chỉ có điểm tổng kết.
+   * @param {string} [mode] - Chế độ đánh giá từ danh mục môn.
+   * @returns {Object} Dòng điểm đã cập nhật TBM và kết quả đánh giá.
+   */
+  static recalculateStoredGrade(row, mode = row.evaluation_mode) {
+    if (!Object.hasOwn(row, 'score_oral')) return row;
+    const label = row.grade_letter;
+    const isComment = mode === 'COMMENT' || ['Đ', 'CĐ', 'Đạt', 'Chưa đạt'].includes(label);
+    // Bản ghi nhận xét cũ có thể chứa nhãn học lực do công thức cũ gán.
+    const grade = isComment
+      ? { ...row, grade_letter: ['Đ', 'CĐ', 'Đạt', 'Chưa đạt'].includes(label) ? label : null }
+      : { ...row };
+    return GradeBookService.calculateTBM(grade, isComment ? 'COMMENT' : 'SCORE');
+  }
+
+  /**
    * Thuật toán tính Điểm trung bình môn học kỳ (ĐTBmhk) hoặc xử lý Môn đánh giá Nhận xét (Đ/CĐ)
    * theo Quy chế Thông tư 22/2021/TT-BGDĐT (KAN-150 / PBI-33)
    * @param {Object} gb - Bản ghi điểm học sinh
@@ -648,24 +696,30 @@ export class GradeBookService {
     GradeBookService.validateScoreRange(gb.scoreMidTerm ?? gb.score_mid_term, 'Giữa kỳ');
     GradeBookService.validateScoreRange(gb.scoreFinalTerm ?? gb.score_final_term, 'Cuối kỳ');
 
-    const toNum = (v) => (v != null && !isNaN(parseFloat(v))) ? parseFloat(v) : 0;
-
-    const oral = toNum(gb.scoreOral ?? gb.score_oral);
-    const oral2 = toNum(gb.scoreOral2 ?? gb.score_oral_2);
-    const m15 = toNum(gb.score15m ?? gb.score_15m);
-    const m15_2 = toNum(gb.score15m2 ?? gb.score_15m_2);
-    const h1 = toNum(gb.score1Hour ?? gb.score_1hour);
-    const mid = toNum(gb.scoreMidTerm ?? gb.score_mid_term);
-    const fin = toNum(gb.scoreFinalTerm ?? gb.score_final_term);
-
-    const DENOMINATOR = 9;
-    const sum = oral * 1 + oral2 * 1 + m15 * 1 + m15_2 * 1 + h1 * 2 + mid * 2 + fin * 3;
-    const avg = Math.round((sum / DENOMINATOR) * 10) / 10;
+    // Chỉ cộng hệ số của ô đã nhập, kể cả điểm 0. Tổng hệ số đủ 7 cột là 11.
+    const components = [
+      [gb.scoreOral ?? gb.score_oral, 1],
+      [gb.scoreOral2 ?? gb.score_oral_2, 1],
+      [gb.score15m ?? gb.score_15m, 1],
+      [gb.score15m2 ?? gb.score_15m_2, 1],
+      [gb.score1Hour ?? gb.score_1hour, 2],
+      [gb.scoreMidTerm ?? gb.score_mid_term, 2],
+      [gb.scoreFinalTerm ?? gb.score_final_term, 3],
+    ];
+    let sum = 0;
+    let weight = 0;
+    for (const [value, factor] of components) {
+      if (value == null || String(value).trim() === '') continue;
+      sum += Number(value) * factor;
+      weight += factor;
+    }
+    const avg = weight ? Math.round((sum / weight) * 10) / 10 : null;
 
     gb.averageScore = avg;
     gb.average_score = avg;
 
-    if (avg >= 9.0) gb.gradeLetter = 'Xuất sắc';
+    if (avg === null) gb.gradeLetter = null;
+    else if (avg >= 9.0) gb.gradeLetter = 'Xuất sắc';
     else if (avg >= 8.0) gb.gradeLetter = 'Giỏi';
     else if (avg >= 6.5) gb.gradeLetter = 'Khá';
     else if (avg >= 5.0) gb.gradeLetter = 'Trung bình';

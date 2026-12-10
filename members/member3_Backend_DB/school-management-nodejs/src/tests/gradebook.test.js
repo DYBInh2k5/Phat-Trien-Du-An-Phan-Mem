@@ -284,6 +284,17 @@ describe('D. UnitOfWork transaction & AuditLogger recording (SD-02)', () => {
 // TESTS – F. GradeBookService.calculateTBM (PBI-32 Score Range Validation)
 // ============================================================
 describe('F. GradeBookService.calculateTBM – PBI-32 Kiểm tra biên điểm [0.0, 10.0]', () => {
+  // Kiểm thử trực tiếp hàm sản xuất để phát hiện hồi quy khi lưu điểm còn thiếu.
+  it('tính điểm theo hệ số thực tế và phân biệt điểm 0 với ô trống', () => {
+    assert.strictEqual(GradeBookService.calculateTBM({}).averageScore, null);
+    assert.strictEqual(GradeBookService.calculateTBM({ scoreOral2: 5 }).averageScore, 5);
+    assert.strictEqual(GradeBookService.calculateTBM({ scoreOral2: 0 }).averageScore, 0);
+    assert.strictEqual(GradeBookService.calculateTBM({
+      scoreOral: 10, scoreOral2: 10, score15m: 10, score15m2: 10,
+      score1Hour: 10, scoreMidTerm: 10, scoreFinalTerm: 10,
+    }).averageScore, 10);
+  });
+
   it('Điểm hợp lệ trong biên [0.0, 10.0] và giá trị null đều tính ĐTBmhk thành công', () => {
     const result = GradeBookService.calculateTBM({
       scoreOral: 0,

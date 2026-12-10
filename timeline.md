@@ -42,6 +42,8 @@ Trưởng nhóm & Quản lý: **Võ Duy Bình (PM / Lead BA)**
 
 ## Chi Tiết Kết Quả Hoàn Thành Dự Án (Tuần 1 -> Tuần 15)
 
+Ngày 10/12/2026, sửa luồng sổ điểm điện tử: tính trung bình theo các ô đã nhập, đối chiếu mã với tên môn cũ, kiểm tra khóa trong giao dịch lưu, cập nhật đủ bảy cột, tính lại GPA theo điểm số và xuất đầy đủ môn đang chọn.
+
 Ngày 03/12/2026, backend hoàn tất phần triển khai PBI-75 (KAN-192). Hai controller lịch thi và rèn luyện chuyển truy vấn xuống repository qua service, đồng thời bổ sung hai ca hồi quy cho phạm vi truy cập học sinh.
 
 Ngày 07/12/2026, hoàn tất triển khai **KAN-160 (PBI-43)** (CRUD khoản thu học phí & Xuất/Import Excel BGH) và **KAN-150 (PBI-33)** (Môn học đánh giá bằng nhận xét `Đ`/`CĐ` theo Thông tư 22, bổ sung `evaluation_mode` vào `public.subjects` và `average_score DEFAULT NULL` vào `public.grade_books` trong `database/schema.sql`, lọc trùng môn học tại `SubjectRepository.js`), đạt **106/106** Backend Unit Tests PASS & **13/13** Frontend Vitest PASS.

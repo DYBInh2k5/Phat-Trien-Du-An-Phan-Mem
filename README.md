@@ -172,6 +172,8 @@ THỜI ĐIỂM TIẾN ĐỘ HIỆN TẠI: 30/11/2026 (TUẦN 15 / TỔNG KẾT &
 
 ---
 
+Sổ điểm học kỳ chỉ lưu các dòng được sửa, bỏ qua ô trống khi tính trung bình và kiểm tra khóa trước khi ghi. Khi chọn **Tất cả môn**, Excel và PDF chứa một dòng cho mỗi học sinh và môn.
+
 ## 6. Liên Kết Quản Lý Dự Án, Công Cụ & Repository
 
 - **Kho lưu trữ GitHub chính thức**: [https://github.com/DYBInh2k5/Phat-Trien-Du-An-Phan-Mem](https://github.com/DYBInh2k5/Phat-Trien-Du-An-Phan-Mem)

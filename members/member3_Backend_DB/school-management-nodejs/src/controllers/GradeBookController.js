@@ -1,3 +1,4 @@
+/** GradeBookController.js — Cập nhật sổ điểm học kỳ, nhóm HTQLLH / Codex, 10/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -151,6 +152,7 @@ export class GradeBookController {
       const userContext = {
         username: req.user?.username || 'system',
         role: req.user?.role || 'GV',
+        gvcnClassName: req.gvcnClassName,
         ipAddress: req.ip || req.connection?.remoteAddress || '127.0.0.1',
       };
 
@@ -169,7 +171,7 @@ export class GradeBookController {
         count,
       });
     } catch (err) {
-      return res.status(400).json({ success: false, message: err.message });
+      return res.status(err.statusCode || 400).json({ success: false, message: err.message });
     }
   }
 
@@ -200,6 +202,7 @@ export class GradeBookController {
       const userContext = {
         username: req.user?.username || 'system',
         role: req.user?.role || 'GV',
+        gvcnClassName: req.gvcnClassName,
         ipAddress: req.ip || req.connection?.remoteAddress || '127.0.0.1',
       };
 
@@ -211,7 +214,7 @@ export class GradeBookController {
       });
     } catch (err) {
       console.error('[GradeBookController] saveSpreadsheet error:', err);
-      return res.status(400).json({ success: false, message: err.message });
+      return res.status(err.statusCode || 400).json({ success: false, message: err.message });
     }
   }
 

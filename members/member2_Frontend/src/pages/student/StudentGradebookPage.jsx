@@ -1,3 +1,4 @@
+/** StudentGradebookPage.jsx — Cập nhật sổ điểm học kỳ, nhóm HTQLLH / Codex, 10/12/2026. */
 import { useState, useEffect } from 'react';
 import { fetchGradeBook, submitGradeReviewRequest } from '../../api/stubs.js';
 
@@ -81,7 +82,7 @@ export default function StudentGradebookPage() {
   };
 
   // GPA chỉ tính trên các môn đánh giá bằng điểm số (loại trừ môn Đ/CĐ)
-  const scoredGrades = studentGrades.filter(g => !isCommentGrade(g) && g.scores.average != null);
+  const scoredGrades = studentGrades.filter(g => !isCommentGrade(g) && Number.isFinite(g.scores.average));
   const avgGPA = scoredGrades.length > 0
     ? (scoredGrades.reduce((sum, g) => sum + g.scores.average, 0) / scoredGrades.length).toFixed(2)
     : '—';
@@ -100,6 +101,7 @@ export default function StudentGradebookPage() {
     return '';
   };
   const xepLoai = (gpa) => {
+    if (!Number.isFinite(gpa)) return { label: '—', cls: 'bg-[#f1f5f9] text-[#475569]' };
     if (gpa >= 9) return { label: 'Xuất sắc', cls: 'bg-[#f0fdf4] text-[#15803d]' };
     if (gpa >= 8) return { label: 'Giỏi', cls: 'bg-[#eff4ff] text-[#2563eb]' };
     if (gpa >= 6.5) return { label: 'Khá', cls: 'bg-[#fff7ed] text-[#c2410c]' };
@@ -119,16 +121,10 @@ export default function StudentGradebookPage() {
 
     const rows = studentGrades.map(g => {
       const avg = g.scores.average;
-      let xl2 = 'Trung binh';
-      if (avg >= 9) xl2 = 'Xuat sac';
-      else if (avg >= 8) xl2 = 'Gioi';
-      else if (avg >= 6.5) xl2 = 'Kha';
-      else if (avg < 5) xl2 = 'Yeu';
-      const avgStyle = avg >= 8
-        ? tcn + ';color:#15803d;font-weight:bold'
-        : avg < 5
-          ? tcn + ';color:#dc2626;font-weight:bold;background:#fef2f2'
-          : tcn + ';font-weight:bold';
+      // Phiếu in giữ kết quả Đ/CĐ và để trống điểm số chưa nhập.
+      const xl2 = isCommentGrade(g) ? g.gradeLetter : xepLoai(avg).label;
+      const avgStyle = tc + ';text-align:center' + (Number.isFinite(avg) && avg < 5
+        ? ';color:#dc2626;font-weight:bold;background:#fef2f2' : '');
       return '<tr>' +
         '<td style="' + tc + '">' + g.subjectName + '</td>' +
         '<td style="' + tcn + '">' + (g.scores.oral.join(', ') || '—') + '</td>' +
@@ -140,9 +136,7 @@ export default function StudentGradebookPage() {
         '</tr>';
     }).join('');
 
-    const avgGPANum = studentGrades.length > 0
-      ? (studentGrades.reduce((s, g) => s + (g.scores.average ?? 0), 0) / studentGrades.length).toFixed(2)
-      : '---';
+    const avgGPANum = avgGPA;
 
     const html = '<!DOCTYPE html><html lang="vi"><head>' +
       '<meta charset="UTF-8">' +
