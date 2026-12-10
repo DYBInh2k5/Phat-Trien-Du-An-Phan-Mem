@@ -315,6 +315,36 @@ app.use((req, res, next) => {
   next();
 });
 
+// Bộ giới hạn tần suất toàn cục (Global API Rate Limiter) bảo vệ toàn bộ tuyến đường khỏi tấn công DoS / Brute-force
+// Đáp ứng tiêu chuẩn bảo mật tĩnh GitHub CodeQL (js/missing-rate-limiting) đồng thời đảm bảo đủ ngưỡng cho Polling VietQR 3s và bộ kiểm thử E2E
+const apiRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // Cửa sổ thời gian 15 phút
+  max: 1500, // Tối đa 1500 yêu cầu / IP / 15 phút (~100 req/phút)
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Hệ thống nhận quá nhiều yêu cầu từ địa chỉ IP này. Vui lòng thử lại sau ít phút.',
+    code: 'RATE_LIMITED',
+  },
+});
+
+// Bộ giới hạn tần suất chuyên biệt cho điểm cuối đăng nhập chống dò mật khẩu (Brute-force Login Protection)
+const loginRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 phút
+  max: 100, // Đủ cho kiểm thử tự động E2E đa vai trò nhưng chặn đứng tấn công dò mật khẩu hàng loạt
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Quá nhiều lần thử đăng nhập. Vui lòng thử lại sau 15 phút.',
+    code: 'LOGIN_RATE_LIMITED',
+  },
+});
+
+// Áp dụng Rate Limiting toàn cục trước toàn bộ các tuyến đường xác thực và truy xuất dữ liệu
+app.use(apiRateLimiter);
+
 // ==============================================================================
 // ĐĂNG KÝ TUYẾN ĐƯỜNG RESTFUL API (DÙNG ARROW WRAPPER BẢO TOÀN `this` BINDING)
 // ==============================================================================
@@ -328,7 +358,7 @@ app.get('/api/health', (req, res) => {
 });
 
 // 1. Auth Routes
-app.post('/api/auth/login', (req, res) => authController.login(req, res));
+app.post('/api/auth/login', loginRateLimiter, (req, res) => authController.login(req, res));
 app.post('/api/auth/forgot-password', forgotPasswordLimiter, (req, res) => authController.forgotPassword(req, res));
 app.post('/api/auth/reset-password', resetPasswordLimiter, (req, res) => authController.resetPassword(req, res));
 app.get('/api/auth/me', authenticateToken, (req, res) => authController.me(req, res));

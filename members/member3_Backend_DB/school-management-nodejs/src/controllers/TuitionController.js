@@ -295,11 +295,12 @@ export class TuitionController {
       }
 
       const parsed = TuitionController.parseWebhookPayload(req.body);
+      const sanitizeLog = (val) => (val == null ? null : String(val).replace(/[\r\n]/g, ''));
       console.log('[WEBHOOK RECEIVED]', {
-        orderCode: parsed.orderCode,
-        transferType: parsed.transferType,
+        orderCode: sanitizeLog(parsed.orderCode),
+        transferType: sanitizeLog(parsed.transferType),
         transferAmount: parsed.transferAmount ?? null,
-        bankTransactionId: parsed.bankTransactionId,
+        bankTransactionId: sanitizeLog(parsed.bankTransactionId),
       });
 
       if (parsed.transferType === 'out') {
