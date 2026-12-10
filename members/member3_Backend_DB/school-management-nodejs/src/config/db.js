@@ -284,6 +284,11 @@ export async function initDatabaseSchema() {
       ALTER TABLE students ADD COLUMN IF NOT EXISTS avatar VARCHAR(255);
       -- Bổ sung trường đánh giá hạnh kiểm rèn luyện (conduct_rank) theo Thông tư 22
       ALTER TABLE students ADD COLUMN IF NOT EXISTS conduct_rank VARCHAR(30) DEFAULT 'Tốt';
+      -- Bổ sung cột xóa mềm (deleted_at) và khóa lạc quan (version) chuẩn PBI-36 cho bảng students & grade_books
+      ALTER TABLE students ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ DEFAULT NULL;
+      ALTER TABLE students ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
+      ALTER TABLE grade_books ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ DEFAULT NULL;
+      ALTER TABLE grade_books ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
 
       ALTER TABLE school_classes ADD COLUMN IF NOT EXISTS homeroom_teacher_id INTEGER REFERENCES users(id);
 

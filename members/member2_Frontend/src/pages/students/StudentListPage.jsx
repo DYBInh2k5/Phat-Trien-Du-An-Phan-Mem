@@ -15,6 +15,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useAuth } from '../../context/AuthContext.jsx';
 import StatusBadge from '../../components/shared/StatusBadge.jsx';
 import Modal from '../../components/shared/Modal.jsx';
 import {
@@ -293,6 +294,7 @@ function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit })
         studentCode: form.studentCode.trim(), fullName: form.fullName.trim(),
         gender: form.gender, dob: form.dob, className: form.className,
         parentName: form.parentName.trim(), parentPhone: form.parentPhone.trim(), status: form.status,
+        ...(mode === 'edit' && student?.version != null ? { version: student.version } : {}),
       });
       onClose();
     } catch (apiErr) { setFormError(apiErr.message || 'Đã có lỗi xảy ra. Vui lòng thử lại.'); }
@@ -571,12 +573,15 @@ function ImportModal({ isOpen, classes, onClose, onImported }) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function StudentListPage() {
+  const auth = useAuth();
+  const isGVCN = auth?.role === 'GVCN';
+
   // ── View & Filter state ───────────────────────────────────────────────────
-  const [viewMode,       setViewMode]       = useState('card');
-  const [searchInput,    setSearchInput]    = useState('');   // giá trị ô input (tức thời)
-  const [searchDebounced, setSearchDebounced] = useState(''); // giá trị sau debounce → dùng để fetch
-  const [selectedClass,  setSelectedClass]  = useState('');
-  const [selectedStatus, setSelectedStatus] = useState('');
+  const [viewMode,        setViewMode]        = useState('card');
+  const [searchInput,     setSearchInput]     = useState('');   // giá trị ô input (tức thời)
+  const [searchDebounced, setSearchDebounced] = useState('');   // giá trị sau debounce → dùng để fetch
+  const [selectedClass,   setSelectedClass]   = useState('');
+  const [selectedStatus,  setSelectedStatus]  = useState('');
 
   // ── Pagination state ──────────────────────────────────────────────────────
   const [page,       setPage]       = useState(1);
@@ -584,12 +589,20 @@ export default function StudentListPage() {
   const [total,      setTotal]      = useState(0);
   const limit = DEFAULT_LIMIT;
 
-  // ── Data state ────────────────────────────────────────────────────────────
-  const [students,  setStudents]  = useState([]);
-  const [classes,   setClasses]   = useState([]);
-  const [loading,   setLoading]   = useState(true);
-  const [error,     setError]     = useState(null);
+  // ── Data & Smooth Transition state ────────────────────────────────────────
+  const [students,        setStudents]        = useState([]);
+  const [classes,         setClasses]         = useState([]);
+  const [initialLoading,  setInitialLoading]  = useState(true);
+  const [showSoftLoading, setShowSoftLoading] = useState(false);
+  const [exporting,       setExporting]       = useState(false);
+  const [error,           setError]           = useState(null);
   const [restrictedClassName, setRestrictedClassName] = useState(null);
+
+  // Tham chiếu chống đua request, trì hoãn hiệu ứng làm mờ 180ms và cuộn mượt lên đầu danh sách khi chuyển trang
+  const hasLoadedOnceRef    = useRef(false);
+  const requestSeqRef       = useRef(0);
+  const softLoadingTimerRef = useRef(null);
+  const listSectionRef      = useRef(null);
 
   // ── Modal state ───────────────────────────────────────────────────────────
   const [formModal,    setFormModal]    = useState({ open: false, mode: 'create', student: null });
@@ -600,18 +613,23 @@ export default function StudentListPage() {
   // ── Debounce search ───────────────────────────────────────────────────────
   /**
    * Delay cập nhật searchDebounced 400ms sau khi người dùng ngừng gõ.
-   * Tránh gọi API sau mỗi ký tự → giảm tải server.
+   * Chỉ kích hoạt khi từ khóa thực sự thay đổi, gộp setSearchDebounced + setPage(1) tránh gọi API kép.
    */
   useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === searchDebounced) return undefined;
+
     const timer = setTimeout(() => {
-      setSearchDebounced(searchInput);
-      setPage(1); // Reset về trang 1 khi tìm kiếm mới
+      setSearchDebounced(trimmed);
+      setPage(1);
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, searchDebounced]);
 
-  // ── Reset page khi bộ lọc thay đổi ───────────────────────────────────────
-  useEffect(() => { setPage(1); }, [selectedClass, selectedStatus]);
+  // Dọn bộ đếm softLoadingTimer khi unmount
+  useEffect(() => {
+    return () => clearTimeout(softLoadingTimerRef.current);
+  }, []);
 
   // ── Load danh sách lớp một lần khi mount ─────────────────────────────────
   useEffect(() => {
@@ -627,14 +645,47 @@ export default function StudentListPage() {
       .catch(() => {});
   }, []);
 
+  /**
+   * Chuẩn hóa bản ghi học sinh từ Backend (snake_case → camelCase) cho UI & Xuất Excel.
+   * @param {Object} s - Bản ghi học sinh từ API
+   * @returns {Object}
+   */
+  const normalizeStudentRow = useCallback((s) => ({
+    id:           s.student_code  || s.studentCode  || String(s.id),
+    name:         s.full_name     || s.fullName     || '',
+    className:    s.class_name    || s.className    || '',
+    gender:       s.gender        || '',
+    dob:          s.dob           || '',
+    parentName:   s.parent_name   || s.parentName   || '',
+    parentPhone:  s.parent_phone  || s.parentPhone  || '',
+    gpa:          s.gpa           != null ? parseFloat(s.gpa) : null,
+    academicRank: s.academic_rank || s.academicRank || '',
+    conductRank:  s.conduct_rank  || s.conductRank  || '',
+    avatar:       s.avatar        || null,
+    version:      s.version       != null ? Number(s.version) : undefined,
+    status:       String(s.status || 'ACTIVE').toLowerCase() === 'active' ? 'active' : 'inactive',
+  }), []);
+
   // ── Fetch học sinh khi page / filter / search thay đổi ───────────────────
   /**
-   * Hàm fetch chính: gọi API phân trang server-side.
-   * Phụ thuộc: page, searchDebounced, selectedClass, selectedStatus.
+   * Hàm fetch chính: gọi API phân trang server-side theo cơ chế Keep Previous Data
+   * (giữ nguyên danh sách hiện tại không bật Skeleton khi tìm kiếm/chuyển trang nhằm chống chớp giao diện).
    */
   const fetchPage = useCallback(async () => {
-    setLoading(true);
+    const reqId = ++requestSeqRef.current;
+
+    if (!hasLoadedOnceRef.current) {
+      setInitialLoading(true);
+    } else {
+      clearTimeout(softLoadingTimerRef.current);
+      softLoadingTimerRef.current = setTimeout(() => {
+        if (reqId === requestSeqRef.current) {
+          setShowSoftLoading(true);
+        }
+      }, 180);
+    }
     setError(null);
+
     try {
       const result = await fetchStudentsPaginated({
         page,
@@ -644,43 +695,34 @@ export default function StudentListPage() {
         status:    selectedStatus,
       });
 
-      // Chuẩn hóa shape từ server (snake_case → camelCase)
-      const normalized = result.data.map(s => ({
-        id:          s.student_code || s.studentCode || String(s.id),
-        name:        s.full_name    || s.fullName    || '',
-        className:   s.class_name   || s.className   || '',
-        gender:      s.gender       || '',
-        dob:         s.dob          || '',
-        parentName:  s.parent_name  || s.parentName  || '',
-        parentPhone: s.parent_phone || s.parentPhone || '',
-        gpa:         s.gpa          != null ? parseFloat(s.gpa) : null,
-        academicRank: s.academic_rank || s.academicRank || '',
-        conductRank:  s.conduct_rank  || s.conductRank  || '',
-        avatar:       s.avatar        || null,
-        status:       (s.status || 'ACTIVE').toLowerCase() === 'active' ? 'active' : 'inactive',
-      }));
+      if (reqId !== requestSeqRef.current) return;
+
+      const normalized = (result.data || []).map(normalizeStudentRow);
 
       setStudents(normalized);
-      setTotal(result.total);
-      setTotalPages(result.totalPages);
+      setTotal(result.total ?? 0);
+      setTotalPages(result.totalPages ?? 1);
+      hasLoadedOnceRef.current = true;
 
-      // Detect GVCN role: CHỈ set restrictedClassName một lần khi mount
-      // (khi chưa có filter nào và tất cả kết quả cùng 1 lớp).
-      // KHÔNG set khi đang search/filter vì kết quả lọc ra 1 lớp là bình thường.
-      if (!restrictedClassName && !searchDebounced && !selectedClass && !selectedStatus) {
-        const classNamesInResult = [...new Set(normalized.map(s => s.className).filter(Boolean))];
-        if (classNamesInResult.length === 1 && result.total <= 45) {
-          // Chỉ lock nếu tổng số học sinh ≤ 45 (1 lớp) — tránh nhầm khi DB ít data
-          setRestrictedClassName(classNamesInResult[0]);
-          setSelectedClass(classNamesInResult[0]);
+      // Chỉ khóa cố định lớp chủ nhiệm khi người đăng nhập thực sự mang vai trò GVCN (không khóa nhầm BGH)
+      if (isGVCN && !restrictedClassName && !searchDebounced && !selectedClass && !selectedStatus) {
+        const gvcnCls = auth?.className || auth?.user?.className || normalized[0]?.className || null;
+        if (gvcnCls) {
+          setRestrictedClassName(gvcnCls);
+          setSelectedClass(gvcnCls);
         }
       }
     } catch (err) {
+      if (reqId !== requestSeqRef.current) return;
       setError(err.message || 'Không thể tải danh sách học sinh.');
     } finally {
-      setLoading(false);
+      if (reqId === requestSeqRef.current) {
+        clearTimeout(softLoadingTimerRef.current);
+        setInitialLoading(false);
+        setShowSoftLoading(false);
+      }
     }
-  }, [page, limit, searchDebounced, selectedClass, selectedStatus]);
+  }, [page, limit, searchDebounced, selectedClass, selectedStatus, isGVCN, auth, restrictedClassName, normalizeStudentRow]);
 
   useEffect(() => { fetchPage(); }, [fetchPage]);
 
@@ -712,8 +754,38 @@ export default function StudentListPage() {
     showToast(`Đã xóa học sinh ${name}`);
   }
 
-  function handleExportExcel() {
-    exportStudentsToExcel(students, { className: selectedClass });
+  /**
+   * Xuất toàn bộ học sinh khớp bộ lọc hiện tại ra file Excel (gọi limit = 0 để không bị cắt ở 20 dòng trang đầu).
+   */
+  async function handleExportExcel() {
+    setExporting(true);
+    try {
+      const fullRes = await fetchStudentsPaginated({
+        page: 1,
+        limit: 0,
+        search: searchDebounced,
+        className: selectedClass,
+        status: selectedStatus,
+      });
+      const allNormalized = (fullRes.data || []).map(normalizeStudentRow);
+      exportStudentsToExcel(allNormalized, { className: selectedClass });
+    } catch (err) {
+      showToast(err.message || 'Không thể xuất danh sách Excel.', 'error');
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  /**
+   * Chuyển trang và tự động cuộn mượt khung nội dung lên đầu danh sách học sinh.
+   * @param {number} newPage
+   */
+  function handlePageChange(newPage) {
+    if (newPage === page || newPage < 1 || newPage > totalPages) return;
+    setPage(newPage);
+    if (listSectionRef.current) {
+      listSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -736,9 +808,10 @@ export default function StudentListPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-label-sm font-semibold text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] hover:bg-[#dcfce7] transition-colors">
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">upload</span>Import Excel
           </button>
-          <button type="button" onClick={handleExportExcel} disabled={loading || students.length === 0}
+          <button type="button" onClick={handleExportExcel} disabled={initialLoading || exporting || total === 0}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-label-sm font-semibold text-[#0369a1] bg-[#f0f9ff] border border-[#bae6fd] hover:bg-[#e0f2fe] transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>Xuất Excel
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+            {exporting ? 'Đang xuất...' : 'Xuất Excel'}
           </button>
           {/* View mode toggle */}
           <div className="flex items-center bg-[#f1f5f9] rounded-lg p-0.5 gap-0.5" role="group" aria-label="Chế độ xem">
@@ -778,7 +851,7 @@ export default function StudentListPage() {
       )}
 
       {/* ── Filter toolbar ── */}
-      <div className="bg-white rounded-lg border border-[#e2e8f0] shadow-elevation-1 px-4 py-3">
+      <div ref={listSectionRef} className="bg-white rounded-lg border border-[#e2e8f0] shadow-elevation-1 px-4 py-3 scroll-mt-4">
         <div className="flex flex-wrap items-center gap-3">
 
           {/* Search — debounce 400ms, không reload tức thì */}
@@ -790,7 +863,7 @@ export default function StudentListPage() {
               className="w-full pl-9 pr-8 py-2 text-body-sm text-[#0f172a] placeholder-[#94a3b8] border border-[#e2e8f0] rounded-lg bg-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] transition"
               aria-label="Tìm kiếm học sinh" />
             {searchInput && (
-              <button type="button" onClick={() => setSearchInput('')}
+              <button type="button" onClick={() => { setSearchInput(''); setSearchDebounced(''); setPage(1); }}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-[#94a3b8] hover:text-[#475569] transition-colors"
                 aria-label="Xóa tìm kiếm">
                 <span className="material-symbols-outlined text-[18px]">close</span>
@@ -802,7 +875,7 @@ export default function StudentListPage() {
           <div className="relative">
             <select value={selectedClass}
               onChange={e => { setSelectedClass(e.target.value); setPage(1); }}
-              disabled={loading || !!restrictedClassName}
+              disabled={initialLoading || !!restrictedClassName}
               className="appearance-none pl-3 pr-8 py-2 text-body-sm text-[#334155] border border-[#e2e8f0] rounded-lg bg-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               aria-label="Lọc theo lớp">
               <option value="">Tất cả lớp</option>
@@ -834,13 +907,13 @@ export default function StudentListPage() {
 
           {/* Result count */}
           <span className="ml-auto text-label-sm text-[#94a3b8] whitespace-nowrap">
-            {loading ? 'Đang tải...' : `${total} học sinh`}
+            {initialLoading ? 'Đang tải...' : `${total} học sinh`}
           </span>
         </div>
       </div>
 
       {/* ── Content area ── */}
-      {loading ? (
+      {initialLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {[...Array(8)].map((_, i) => <SkeletonCard key={i} />)}
         </div>
@@ -850,12 +923,13 @@ export default function StudentListPage() {
           <p className="text-body-md font-medium text-[#475569]">Không tìm thấy học sinh nào</p>
           <p className="text-body-sm mt-1">Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm</p>
           <button type="button"
-            onClick={() => { setSearchInput(''); setSelectedClass(''); setSelectedStatus(''); setPage(1); }}
-            className="mt-4 inline-flex items-center gap-1.5 text-label-sm font-medium text-[#2563eb] hover:text-[#1d4ed8] transition-colors">            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>Xóa bộ lọc
+            onClick={() => { setSearchInput(''); setSearchDebounced(''); setSelectedClass(restrictedClassName || ''); setSelectedStatus(''); setPage(1); }}
+            className="mt-4 inline-flex items-center gap-1.5 text-label-sm font-medium text-[#2563eb] hover:text-[#1d4ed8] transition-colors">
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>Xóa bộ lọc
           </button>
         </div>
       ) : viewMode === 'card' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 transition-opacity duration-200 ${showSoftLoading ? 'opacity-60' : 'opacity-100'}`}>
           {students.map((student, idx) => (
             <StudentCard key={student.id} student={student} idx={idx}
               onEdit={s => setFormModal({ open: true, mode: 'edit', student: s })}
@@ -863,7 +937,7 @@ export default function StudentListPage() {
           ))}
         </div>
       ) : (
-        <div className="bg-white rounded-lg border border-[#e2e8f0] shadow-elevation-1 p-4">
+        <div className={`bg-white rounded-lg border border-[#e2e8f0] shadow-elevation-1 p-4 transition-opacity duration-200 ${showSoftLoading ? 'opacity-60' : 'opacity-100'}`}>
           <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3 justify-items-center">
             {students.map((student, idx) => (
               <PhotoFrameCard key={student.id} student={student} idx={idx}
@@ -875,10 +949,10 @@ export default function StudentListPage() {
       )}
 
       {/* ── Pagination ── */}
-      {!loading && students.length > 0 && (
+      {!initialLoading && students.length > 0 && (
         <div className="bg-white rounded-lg border border-[#e2e8f0] shadow-elevation-1 px-4 py-3">
           <Pagination page={page} totalPages={totalPages} total={total} limit={limit}
-            onPageChange={newPage => setPage(newPage)} />
+            onPageChange={handlePageChange} />
         </div>
       )}
 

@@ -982,14 +982,17 @@ export const importTuitions = async (rows) => {
  */
 export const createStudent = async (payload) => {
   const data = await apiClient('/students', { method: 'POST', body: payload });
-  if (!data?.success) throw new Error(data?.message || 'Thêm học sinh thất bại');
+  // Hỗ trợ cả envelope { success: true, data } lẫn đối tượng học sinh trực tiếp { id, student_code } (tương thích ngược)
+  if (!data || data.success === false) {
+    throw new Error(data?.message || 'Thêm học sinh thất bại');
+  }
   return data.data ?? data;
 };
 
 /**
  * Cập nhật thông tin học sinh (PUT /api/students/:studentCode).
  * @param {string} studentCode - mã học sinh cần sửa
- * @param {Object} payload - các trường cần cập nhật (fullName, gender, dob, className, parentName, parentPhone, status)
+ * @param {Object} payload - các trường cần cập nhật (fullName, gender, dob, className, parentName, parentPhone, status, version?)
  * @returns DTO học sinh sau khi cập nhật
  * @throws {Error} khi backend phản hồi lỗi
  */
@@ -998,7 +1001,10 @@ export const updateStudent = async (studentCode, payload) => {
     method: 'PUT',
     body: payload,
   });
-  if (!data?.success) throw new Error(data?.message || 'Cập nhật học sinh thất bại');
+  // Hỗ trợ cả envelope { success: true, data } lẫn đối tượng học sinh trực tiếp { id, student_code } (tương thích ngược)
+  if (!data || data.success === false) {
+    throw new Error(data?.message || 'Cập nhật học sinh thất bại');
+  }
   return data.data ?? data;
 };
 

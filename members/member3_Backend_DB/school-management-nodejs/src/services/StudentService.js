@@ -205,33 +205,79 @@ export class StudentService {
   }
 
   /**
-   * Tạo mới một học sinh kèm tự động xếp loại học lực theo GPA
+   * Tạo mới một học sinh kèm tự động xếp loại học lực theo GPA và ghi nhật ký kiểm toán
    * @async
    * @param {Object} data - Thông tin học sinh mới
+   * @param {Object|null} [userContext=null] - Tài khoản người thực hiện
    * @returns {Promise<Object>}
    */
-  async createStudent(data) {
+  async createStudent(data, userContext = null) {
     const payload = { ...data };
     if (payload.gpa != null) {
       payload.academicRank = this.evaluateAcademicRank(payload.gpa);
     }
-    return await this.studentRepo.create(payload);
+    const created = await this.studentRepo.create(payload);
+
+    if (this.auditLogger?.log) {
+      this.auditLogger.log({
+        action: 'CREATE_STUDENT',
+        user: userContext?.username ?? 'bgh',
+        role: userContext?.role ?? 'BGH',
+        entity: 'students',
+        entityId: created?.student_code || created?.studentCode || payload.studentCode,
+        newValue: {
+          studentCode: created?.student_code || payload.studentCode,
+          fullName: created?.full_name || payload.fullName,
+          className: created?.class_name || payload.className,
+          status: created?.status || payload.status,
+        },
+      });
+    }
+
+    return created;
   }
 
   /**
-   * Cập nhật thông tin học sinh và tự động tính lại học lực nếu GPA thay đổi
+   * Cập nhật thông tin học sinh, tự động tính lại học lực nếu GPA thay đổi và ghi nhật ký kiểm toán
    * @async
    * @param {number|string} id - ID hoặc student_code
    * @param {Object} data - Trường cập nhật
+   * @param {Object|null} [userContext=null] - Tài khoản người thực hiện
    * @returns {Promise<Object>}
    */
-  async updateStudent(id, data) {
+  async updateStudent(id, data, userContext = null) {
     const existing = await this.getStudentById(id);
     const updatedData = { ...existing, ...data };
+    // Không ép kiểm tra version cũ của bản ghi DB nếu client không chủ động gửi version lên
+    if (data.version === undefined) {
+      delete updatedData.version;
+    }
     if (updatedData.gpa != null) {
       updatedData.academicRank = this.evaluateAcademicRank(updatedData.gpa);
     }
-    return await this.studentRepo.update(id, updatedData);
+    const updated = await this.studentRepo.update(id, updatedData);
+
+    if (this.auditLogger?.log) {
+      this.auditLogger.log({
+        action: 'UPDATE_STUDENT',
+        user: userContext?.username ?? 'bgh',
+        role: userContext?.role ?? 'BGH',
+        entity: 'students',
+        entityId: existing?.student_code || existing?.studentCode || String(id),
+        previousValue: {
+          fullName: existing?.full_name || existing?.fullName,
+          className: existing?.class_name || existing?.className,
+          status: existing?.status,
+        },
+        newValue: {
+          fullName: updated?.full_name || updated?.fullName,
+          className: updated?.class_name || updated?.className,
+          status: updated?.status,
+        },
+      });
+    }
+
+    return updated;
   }
 
   /**
