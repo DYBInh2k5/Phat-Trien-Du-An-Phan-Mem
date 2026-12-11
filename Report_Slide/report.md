@@ -227,14 +227,7 @@ Báo cáo được tổ chức thành 5 chương: **Chương 1** trình bày nh�
 
 Nhóm áp dụng quy trình **Agile / Scrum** kéo dài 16 tuần qua **6 Sprints**, kết hợp quản trị đồng bộ trên **3 nền tảng**: **Jira Cloud (`KAN` — `77 PBIs`)**, **ClickUp (`Group 2_PTDAPM`)**, và **Trello (`gkdRNT57`)**.
 
-```mermaid
-flowchart LR
-    S1["Sprint 1: Khởi tạo & SRS<br/>Auth JWT, RBAC, DB 3NF"] --> S2["Sprint 2: Quản trị Cốt lõi<br/>HS, Lớp, Môn, TKB"]
-    S2 --> S3["Sprint 3: Sổ Điểm TT22<br/>Clean Arch & Unit of Work"]
-    S3 --> S4["Sprint 4: Điểm Danh & PH<br/>UAT-06, Audit, Đơn nghỉ"]
-    S4 --> S5["Sprint 5: Export, QR & QA<br/>Excel/PDF, E2E Playwright, Docker"]
-    S5 --> S6["Sprint 6: Hoàn thiện Enterprise<br/>DI PBI-75, SePay QR PBI-76, Soft Delete PBI-36, CI/CD PBI-77"]
-```
+![Lộ trình triển khai Agile/Scrum 6 Sprints](diagrams/01_Sprint_Roadmap.png)
 *Hình 1.1 – Lộ trình triển khai Agile/Scrum 6 Sprints của nhóm Group 2*
 
 **Bảng 1.1 – Tổng hợp lộ trình 6 Sprints và đồng bộ quản trị 3 nền tảng**
@@ -252,48 +245,12 @@ flowchart LR
 ### 2.1 Kiến Trúc Clean Architecture 4 Tầng & Dependency Inversion
 Hệ thống tuân thủ nghiêm ngặt nguyên lý phụ thuộc một chiều (**Dependency Rule**) của Robert C. Martin, đã được chuẩn hóa 100% qua **`PBI-75` (`KAN-192`)**:
 
-```mermaid
-graph TD
-    subgraph Layer4 ["TẦNG 4: COMPOSITION ROOT, FRAMEWORKS & DRIVERS"]
-        CompRoot["server.js (Composition Root duy nhất)"]
-        Express["Express.js REST API + Middlewares"]
-        PGPool["pg.Pool (Neon PostgreSQL 18 / Docker PG 16)"]
-        ReactUI["React 18 SPA + Vite 6 + Tailwind CSS v3"]
-    end
-
-    subgraph Layer3 ["TẦNG 3: INTERFACE ADAPTERS"]
-        Controllers["Controllers (Slim HTTP Adapters)"]
-        Repositories["20 Repositories ($1,$2 SQL + In-Memory Fallback)"]
-        Middlewares["authMiddleware, rbacMiddleware, rateLimiter"]
-    end
-
-    subgraph Layer2 ["TẦNG 2: APPLICATION USE CASES / SERVICES"]
-        Services["Services (Constructor DI: GradeBook, Tuition, Student, Class...)"]
-        UoW["UnitOfWork (ACID BEGIN/COMMIT/ROLLBACK)"]
-        Audit["AuditLogger & EmailGateway"]
-    end
-
-    subgraph Layer1 ["TẦNG 1: DOMAIN ENTITIES & BUSINESS RULES"]
-        Entities["Domain Entities (Tuition.js, GradeBook.js)"]
-        TT22["Quy chế Thông tư 22/2021/TT-BGDĐT"]
-    end
-
-    Layer4 --> Layer3
-    Layer3 --> Layer2
-    Layer2 --> Layer1
-```
+![Kiến trúc Clean Architecture 4 tầng & Dependency Rule](diagrams/02_Clean_Architecture.png)
 *Hình 2.1 – Kiến trúc Clean Architecture 4 tầng đồng tâm & Dependency Rule (`PBI-75`)*
 
 ### 2.2 Công Nghệ Lập Trình, Framework & Hạ Tầng Cloud
 
-```mermaid
-flowchart LR
-    User["Người dùng (5 Vai trò)"] -->|HTTPS| VercelFE["Vercel Frontend SPA<br/>React 18 + Vite 6 + Tailwind v3"]
-    VercelFE -->|REST JSON + Bearer JWT| VercelBE["Vercel Serverless API<br/>Node.js + Express (Clean Arch DI)"]
-    VercelBE -->|SSL Pool| NeonDB[("Neon PostgreSQL 18<br/>public 20 bảng + v2_enterprise 26 bảng")]
-    VercelBE -->|QR Image & Webhook| SePay["SePay QR (qr.sepay.vn)<br/>Webhook HMAC-SHA256"]
-    VercelBE -->|SMTP TLS| Gmail["Gmail SMTP (Nodemailer)"]
-```
+![Hạ tầng đám mây Hybrid Serverless](diagrams/03_Cloud_Architecture.png)
 *Hình 2.2 – Sơ đồ hạ tầng đám mây Hybrid Serverless (Vercel + Neon PostgreSQL + SePay QR)*
 
 ### 2.3 Các Mẫu Thiết Kế Áp Dụng (Design Patterns)
@@ -454,64 +411,13 @@ Dưới đây là đặc tả chi tiết 6 Use Case đại diện cho 5 nhóm t�
 
 ### 3.3 Thiết Kế Kiến Trúc & Sơ Đồ Tuần Tự (Sequence Diagrams)
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor PH as Phụ huynh (ParentPortal)
-    participant Modal as VietQrPaymentModal (SePay QR)
-    participant BE as TuitionController / TuitionService
-    participant SePay as Cổng SePay QR & Webhook
-    participant DB as Neon PostgreSQL
-
-    PH->>Modal: Bấm "Thanh toán học phí"
-    Modal->>BE: POST /api/tuition/:id/checkout
-    BE->>DB: Tạo/Tái sử dụng phiên OPEN (TTL 15 phút)
-    BE-->>Modal: Trả sepayQrUrl (qr.sepay.vn/img) + orderCode
-    Modal-->>PH: Mặc định hiển thị SePay QR (có tab Sandbox 0đ phụ trợ)
-    PH->>SePay: Quét QR chuyển khoản trên App Ngân hàng
-    SePay->>BE: POST /api/tuition/webhook (HMAC-SHA256)
-    BE->>DB: UnitOfWork cập nhật PAID + sinh Biên lai (Idempotent)
-    Modal->>BE: Polling GET /api/tuition/payments/:orderCode/status
-    BE-->>Modal: Trạng thái PAID + Số biên lai PDF
-```
+![Sơ đồ tuần tự Thanh toán SePay QR & Webhook HMAC-SHA256](diagrams/04_Sequence_SePay_QR.png)
 *Hình 3.6 – Sơ đồ tuần tự Luồng thanh toán học phí SePay QR & Webhook HMAC-SHA256 (`PBI-76`)*
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor GV1 as Giáo viên A
-    actor GV2 as Giáo viên B
-    participant API as Backend API / Repository
-    participant DB as Neon PostgreSQL (version)
-
-    GV1->>DB: Đọc hồ sơ HS004 (version = 1)
-    GV2->>DB: Đọc hồ sơ HS004 (version = 1)
-    GV1->>API: PUT /api/students/HS004 (version = 1)
-    API->>DB: UPDATE ... SET version = version + 1 WHERE version = 1
-    DB-->>API: Cập nhật thành công (version mới = 2)
-    API-->>GV1: 200 OK
-    GV2->>API: PUT /api/students/HS004 (version = 1 - cũ)
-    API->>DB: UPDATE ... WHERE version = 1 (0 rows affected)
-    API-->>GV2: 409 Conflict (OPTIMISTIC_LOCK_CONFLICT)
-```
+![Sơ đồ tuần tự Optimistic Locking HTTP 409 Conflict](diagrams/05_Sequence_Optimistic_Locking.png)
 *Hình 3.7 – Sơ đồ tuần tự Cơ chế Khóa lạc quan Optimistic Locking HTTP `409 Conflict` (`PBI-36`)*
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Dev as Thành viên nhóm
-    participant Git as GitHub Branch (feat/...)
-    participant CI as GitHub Actions (CI + CodeQL)
-    participant Main as Nhánh main (Protected)
-    participant Vercel as Vercel Production
-
-    Dev->>Git: git push origin feat/...
-    Dev->>Main: Tạo Pull Request vào main
-    Main->>CI: Kích hoạt song song Backend, QA, Frontend, E2E, Docker & CodeQL
-    CI-->>Main: CI Summary Gate (6/6 checks PASS)
-    Dev->>Main: Merge Pull Request
-    Main->>Vercel: Webhook tự động build & deploy Zero-Downtime
-```
+![Sơ đồ tuần tự Git Branch Protection & CodeQL](diagrams/06_Sequence_CICD_CodeQL.png)
 *Hình 3.8 – Sơ đồ tuần tự Quy trình Git Branch Protection, CI Summary Gate & CodeQL (`PBI-77`)*
 
 ### 3.4 Thiết Kế Cơ Sở Dữ Liệu (`database/schema.sql` — `public` 20 bảng + `v2_enterprise` 26 bảng)
@@ -519,18 +425,7 @@ Toàn bộ lược đồ CSDL được quản lý tập trung tại **1 tệp du
 - **Schema `public` (Production v1 — 20 bảng)**: `users`, `password_reset_tokens`, `students` *(có `deleted_at`, `version`)*, `grade_books` *(có `deleted_at`, `version`)*, `attendances`, `leave_requests`, `schedules`, `schedule_templates`, `school_classes`, `subjects`, `exams`, `conduct_records`, `tuitions`, `payments`, `audit_logs` *(Trigger chặn UPDATE/DELETE/TRUNCATE)*, `notifications`, `messages`, `closures`, `system_settings`, `parent_students`.
 - **Schema `v2_enterprise` (Kiến trúc mở rộng 3NF — 26 bảng + 10 Views + `UUIDv7`)**: Chuẩn bị cho quy mô nhiều năm học liên thông.
 
-```mermaid
-erDiagram
-    USERS ||--o{ STUDENTS : "liên kết"
-    SCHOOL_CLASSES ||--o{ STUDENTS : "chứa"
-    STUDENTS ||--o{ GRADE_BOOKS : "sở hữu điểm"
-    SUBJECTS ||--o{ GRADE_BOOKS : "môn học"
-    STUDENTS ||--o{ ATTENDANCES : "điểm danh"
-    STUDENTS ||--o{ CONDUCT_RECORDS : "rèn luyện"
-    STUDENTS ||--o{ TUITIONS : "khoản thu"
-    TUITIONS ||--o{ PAYMENTS : "giao dịch SePay QR"
-    USERS ||--o{ AUDIT_LOGS : "ghi vết bất biến"
-```
+![Sơ đồ thực thể quan hệ ERD cốt lõi](diagrams/07_Database_ERD.png)
 *Hình 3.9 – Sơ đồ thực thể quan hệ ERD cốt lõi trong `database/schema.sql`*
 
 **Bảng 3.8 – Từ điển dữ liệu các bảng cốt lõi trong `database/schema.sql`**
