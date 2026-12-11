@@ -1,9 +1,23 @@
 import { AppError } from '../errors/app-error.js';
 import { ERROR_CODES } from '../errors/error-codes.js';
 
-const PG_UNIQUE_VIOLATION = '23505';
-const PG_FOREIGN_KEY_VIOLATION = '23503';
-const PG_NUMERIC_OUT_OF_RANGE = '22003';
+/** Mã lỗi Postgres -> HTTP. Ràng buộc chặt nằm ở DB nên đây là lưới an toàn cuối cùng. */
+const PG_ERRORS = Object.freeze({
+  23505: [409, ERROR_CODES.CONFLICT, 'Dữ liệu đã tồn tại'],
+  23503: [
+    422,
+    ERROR_CODES.VALIDATION_ERROR,
+    'Dữ liệu tham chiếu không tồn tại hoặc đang được dùng',
+  ],
+  23514: [422, ERROR_CODES.BUSINESS_RULE_VIOLATION, 'Dữ liệu vi phạm ràng buộc nghiệp vụ'],
+  23502: [422, ERROR_CODES.VALIDATION_ERROR, 'Thiếu dữ liệu bắt buộc'],
+  '22P02': [422, ERROR_CODES.VALIDATION_ERROR, 'Dữ liệu sai định dạng'],
+  22003: [422, ERROR_CODES.VALIDATION_ERROR, 'Giá trị vượt giới hạn'],
+  // Ký tự không mã hóa được (vd NUL) — validate đã chặn trước, đây là lưới an toàn
+  22021: [422, ERROR_CODES.VALIDATION_ERROR, 'Dữ liệu chứa ký tự không hợp lệ'],
+  '22P05': [422, ERROR_CODES.VALIDATION_ERROR, 'Dữ liệu chứa ký tự không hợp lệ'],
+  42501: [403, ERROR_CODES.FORBIDDEN, 'Cơ sở dữ liệu từ chối thao tác này'],
+});
 
 function body(requestId, code, message, details) {
   const error = { code, message };
@@ -18,6 +32,9 @@ export function createErrorHandler({ logger, isProduction }) {
   // Express nhận diện error-handler qua đúng 4 tham số nên _next phải có mặt
   return (err, req, res, _next) => {
     if (err instanceof AppError) {
+      if (err.status === 429 && Number.isInteger(err.details?.retryAfterSeconds)) {
+        res.set('Retry-After', String(err.details.retryAfterSeconds));
+      }
       return res.status(err.status).json(body(req.id, err.code, err.message, err.details));
     }
     if (err?.type === 'entity.parse.failed') {
@@ -30,13 +47,11 @@ export function createErrorHandler({ logger, isProduction }) {
         .status(413)
         .json(body(req.id, ERROR_CODES.PAYLOAD_TOO_LARGE, 'Dữ liệu gửi lên quá lớn'));
     }
-    if (err?.code === PG_UNIQUE_VIOLATION) {
-      return res.status(409).json(body(req.id, ERROR_CODES.CONFLICT, 'Dữ liệu đã tồn tại'));
-    }
-    if (err?.code === PG_FOREIGN_KEY_VIOLATION || err?.code === PG_NUMERIC_OUT_OF_RANGE) {
-      return res
-        .status(422)
-        .json(body(req.id, ERROR_CODES.VALIDATION_ERROR, 'Dữ liệu không hợp lệ'));
+    const pg = typeof err?.code === 'string' ? PG_ERRORS[err.code] : undefined;
+    if (pg) {
+      const [status, code, message] = pg;
+      const details = err.constraint ? { constraint: err.constraint } : undefined;
+      return res.status(status).json(body(req.id, code, message, details));
     }
     logger.error({ err, requestId: req.id }, 'unhandled error');
     const message = isProduction ? 'Lỗi hệ thống' : `Lỗi hệ thống: ${err?.message ?? 'unknown'}`;

@@ -31,3 +31,23 @@ export function parseSort(sort, columnMap) {
   const key = sort.replace(/^-/, '');
   return { column: columnMap[key], direction: descending ? 'DESC' : 'ASC' };
 }
+
+/**
+ * Chạy truy vấn danh sách có phân trang: 1 câu lấy trang + 1 câu đếm trên CÙNG câu lọc
+ * (total đúng cả khi trang vượt quá cuối). `sql` là SELECT đã có WHERE, chưa ORDER/LIMIT.
+ * @param {{ query: Function }} db  pool hoặc client
+ * @param {{ sql: string, params: unknown[], orderBy: string, limit: number, offset: number }} options
+ * @returns {Promise<{ rows: any[], total: number }>}
+ */
+export async function pagedQuery(db, { sql, params, orderBy, limit, offset }) {
+  const n = params.length;
+  const [page, count] = await Promise.all([
+    db.query(`${sql} ORDER BY ${orderBy} LIMIT $${n + 1} OFFSET $${n + 2}`, [
+      ...params,
+      limit,
+      offset,
+    ]),
+    db.query(`SELECT count(*)::int AS total FROM (${sql}) AS filtered`, params),
+  ]);
+  return { rows: page.rows, total: count.rows[0].total };
+}

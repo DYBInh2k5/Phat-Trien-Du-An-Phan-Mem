@@ -1,29 +1,27 @@
-// Quy ước commit (Conventional Commits): <type>(<scope>?): <mô tả>
-//   vd: feat(classes): admin phân học sinh vào lớp | fix(auth): thu hồi phiên khi đổi mật khẩu
-// type hợp lệ: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test
+/** Conventional Commits: <type>(<scope>)!: <subject> — header tối đa 72 ký tự. */
 export default {
   extends: ['@commitlint/config-conventional'],
   rules: {
-    // Gợi ý scope theo module; không bắt buộc phải có scope
-    'scope-enum': [
-      1,
+    'type-enum': [
+      2,
       'always',
       [
-        'auth',
-        'users',
-        'classes',
-        'grades',
-        'conduct',
-        'academic',
-        'common',
-        'db',
-        'config',
-        'logging',
-        'postman',
+        'feat',
+        'fix',
         'docs',
+        'style',
+        'refactor',
+        'perf',
         'test',
-        'deps',
+        'build',
+        'ci',
+        'chore',
+        'revert',
       ],
     ],
+    'scope-case': [2, 'always', 'kebab-case'],
+    'header-max-length': [2, 'always', 72],
+    'subject-full-stop': [2, 'never', '.'],
+    'body-max-line-length': [1, 'always', 100],
   },
 };

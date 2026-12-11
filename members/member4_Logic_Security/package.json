@@ -1,60 +1,68 @@
 {
-  "name": "htqllh-security-academic-api",
-  "version": "1.0.0",
-  "description": "HTQLLH - Member 4: Auth, RBAC, Academic logic (Node.js + Express + PostgreSQL)",
+  "name": "htqllh-school-api",
+  "version": "2.0.0",
+  "description": "HTQLLH - School management API (Node.js + Express 5 + Neon Postgres)",
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.8.0"
+    "node": ">=22.12.0"
   },
   "scripts": {
-    "start": "node --env-file=.env src/server.js",
-    "dev": "node --watch --env-file=.env src/server.js",
-    "db:init": "node --env-file=.env scripts/db-init.js",
-    "seed:admin": "node --env-file=.env scripts/seed-admin.js",
-    "seed:demo": "node --env-file=.env scripts/seed-admin.js --demo",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "test": "node scripts/run-tests.js",
-    "test:coverage": "node scripts/run-tests.js all --coverage",
-    "postman:generate": "node scripts/generate-postman.js",
-    "test:unit": "node scripts/run-tests.js unit",
-    "test:integration": "node scripts/run-tests.js integration",
-    "test:coverage:unit": "node scripts/run-tests.js unit --coverage --no-threshold",
-    "postman:run": "npx --yes newman run postman/HTQLLH.postman_collection.json -e postman/HTQLLH-Local.postman_environment.json",
-    "coverage:html": "node scripts/coverage-html.js"
-  },
-  "dependencies": {
-    "bcryptjs": "^3.0.3",
-    "cors": "^2.8.6",
-    "express": "^5.3.0",
-    "express-rate-limit": "^8.7.5",
-    "helmet": "^8.3.0",
-    "jsonwebtoken": "^9.0.3",
-    "pg": "^8.23.1",
-    "pino": "^10.4.0",
-    "pino-http": "^11.0.0",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "@commitlint/cli": "^21.2.3",
-    "@commitlint/config-conventional": "^21.3.0",
-    "@eslint/js": "^10.0.1",
-    "eslint": "^10.16.0",
-    "eslint-config-prettier": "^10.1.8",
-    "globals": "^17.13.0",
-    "husky": "^9.1.7",
-    "lint-staged": "^17.6.0",
-    "pino-pretty": "^13.2.0",
-    "prettier": "^3.10.1"
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.js up",
+    "db:migrate:status": "node --env-file-if-exists=.env scripts/migrate.js status",
+    "db:migrate:create": "node scripts/migrate.js create",
+    "db:init": "npm run db:migrate",
+    "seed": "node --env-file-if-exists=.env scripts/seed.js",
+    "seed:demo": "node --env-file-if-exists=.env scripts/seed.js --demo",
+    "db:setup": "npm run db:migrate && npm run seed:demo",
+    "db:reset": "node --env-file-if-exists=.env scripts/db-reset.js",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "check": "biome check .",
+    "check:fix": "biome check --write .",
+    "ci:check": "biome ci .",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "audit": "npm audit --audit-level=high",
+    "audit:prod": "npm audit --omit=dev --audit-level=moderate",
+    "openapi": "node scripts/export-openapi.js",
+    "postman": "node scripts/generate-postman.js",
+    "postman:run": "npx --yes newman@6 run postman/HTQLLH.postman_collection.json -e postman/HTQLLH-Local.postman_environment.json",
+    "verify": "npm run ci:check && npm run audit && npm run test:coverage",
+    "e2e:prepare": "node scripts/e2e-prepare.js",
+    "test:e2e": "vitest run -c vitest.e2e.config.js",
+    "google:test": "node --env-file-if-exists=.env scripts/google-test/server.mjs",
+    "docs:api": "node scripts/generate-api-docs.js && biome format --write docs/hoc/06-danh-sach-api.md"
   },
   "lint-staged": {
-    "*.js": [
-      "eslint --fix --no-warn-ignored --max-warnings=0",
-      "prettier --write"
-    ],
-    "*.{json,md,yml,yaml}": "prettier --write --ignore-unknown"
+    "*.{js,mjs,cjs,json,jsonc,md}": "biome check --write --no-errors-on-unmatched --files-ignore-unknown=true"
+  },
+  "dependencies": {
+    "bcryptjs": "3.0.3",
+    "cors": "2.8.6",
+    "express": "5.3.0",
+    "express-rate-limit": "8.7.1",
+    "helmet": "8.3.0",
+    "jsonwebtoken": "9.0.3",
+    "pg": "8.23.1",
+    "pino": "10.4.0",
+    "pino-http": "11.0.0",
+    "swagger-ui-express": "5.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "husky": "9.1.7",
+    "lint-staged": "17.6.3",
+    "supertest": "7.3.2",
+    "vitest": "5.1.2"
   }
 }
