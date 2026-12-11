@@ -1,0 +1,34 @@
+<mxfile host="app.diagrams.net" modified="2026-12-11T07:25:00.000Z" agent="Antigravity" version="24.7.17">
+  <diagram id="seq-cicd" name="Git Branch Protection, CI Gate &amp; CodeQL">
+    <mxGraphModel dx="1100" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1040" pageHeight="500" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="SƠ ĐỒ TUẦN TỰ: GIT BRANCH PROTECTION, CI SUMMARY GATE &amp; CODEQL SAST (PBI-77)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=16;fontStyle=1;fontColor=#1B365D;" vertex="1" parent="1">
+          <mxGeometry x="80" y="15" width="880" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="dev" value="Thành viên nhóm" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#F1F5F9;strokeColor=#475569;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="50" y="65" width="120" height="390" as="geometry" />
+        </mxCell>
+        <mxCell id="feat" value="Nhánh feat/..." style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#EFF6FF;strokeColor=#1D4ED8;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="250" y="65" width="120" height="390" as="geometry" />
+        </mxCell>
+        <mxCell id="main" value="Nhánh main&#xa;(Protected)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#FEFCE8;strokeColor=#CA8A04;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="450" y="65" width="120" height="390" as="geometry" />
+        </mxCell>
+        <mxCell id="ci" value="GitHub Actions&#xa;(CI + CodeQL)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#F0FDF4;strokeColor=#15803D;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="650" y="65" width="130" height="390" as="geometry" />
+        </mxCell>
+        <mxCell id="vercel" value="Vercel Production" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#FAF5FF;strokeColor=#7E22CE;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="860" y="65" width="130" height="390" as="geometry" />
+        </mxCell>
+        <mxCell id="m1" value="1. git push origin feat/..." style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="110" y="135" as="sourcePoint" /><mxPoint x="310" y="135" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m2" value="2. Mở Pull Request vào main" style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="110" y="180" as="sourcePoint" /><mxPoint x="510" y="180" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m3" value="3. Kích hoạt Backend, QA, FE, E2E, Docker &amp; CodeQL" style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;strokeColor=#15803D;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="510" y="230" as="sourcePoint" /><mxPoint x="715" y="230" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m4" value="4. CI Summary Gate (6/6 checks PASS)" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;strokeColor=#15803D;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="715" y="280" as="sourcePoint" /><mxPoint x="510" y="280" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m5" value="5. Merge Pull Request" style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="110" y="330" as="sourcePoint" /><mxPoint x="510" y="330" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m6" value="6. Webhook tự động build &amp; deploy Zero-Downtime" style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;strokeColor=#7E22CE;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="510" y="385" as="sourcePoint" /><mxPoint x="925" y="385" as="targetPoint" /></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

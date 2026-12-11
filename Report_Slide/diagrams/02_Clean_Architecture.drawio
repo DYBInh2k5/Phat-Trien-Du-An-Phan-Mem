@@ -1,0 +1,40 @@
+<mxfile host="app.diagrams.net" modified="2026-12-11T07:25:00.000Z" agent="Antigravity" version="24.7.17">
+  <diagram id="clean-arch" name="Clean Architecture 4 Tầng &amp; Dependency Rule">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="660" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="KIẾN TRÚC CLEAN ARCHITECTURE 4 TẦNG &amp; DEPENDENCY INVERSION (PBI-75)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=17;fontStyle=1;fontColor=#1B365D;" vertex="1" parent="1">
+          <mxGeometry x="150" y="15" width="800" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="l4" value="&lt;b&gt;TẦNG 4: COMPOSITION ROOT, FRAMEWORKS &amp;amp; DRIVERS&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1D4ED8;strokeWidth=2;verticalAlign=top;spacingTop=10;fontSize=13;fontColor=#1E3A8A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="65" width="1020" height="560" as="geometry" />
+        </mxCell>
+        <mxCell id="l4_items" value="server.js (Composition Root)  |  Express.js REST API  |  pg.Pool (Neon PG 18 / Docker PG 16)  |  React 18 + Vite 6 SPA" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#3B82F6;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="80" y="100" width="940" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="l3" value="&lt;b&gt;TẦNG 3: INTERFACE ADAPTERS&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#15803D;strokeWidth=2;verticalAlign=top;spacingTop=10;fontSize=13;fontColor=#14532D;" vertex="1" parent="1">
+          <mxGeometry x="90" y="155" width="920" height="440" as="geometry" />
+        </mxCell>
+        <mxCell id="l3_items" value="Controllers (Slim HTTP Adapters)  |  20 Repositories ($1, $2 SQL + In-Memory Fallback)  |  Middlewares (JWT, RBAC, RateLimiter)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#22C55E;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="130" y="190" width="840" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="l2" value="&lt;b&gt;TẦNG 2: APPLICATION USE CASES / SERVICES (Constructor DI)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEFCE8;strokeColor=#CA8A04;strokeWidth=2;verticalAlign=top;spacingTop=10;fontSize=13;fontColor=#713F12;" vertex="1" parent="1">
+          <mxGeometry x="145" y="245" width="810" height="320" as="geometry" />
+        </mxCell>
+        <mxCell id="l2_items" value="GradeBookService, TuitionService, StudentService, ClassService  |  UnitOfWork (ACID BEGIN/COMMIT/ROLLBACK)  |  AuditLogger &amp;amp; EmailGateway" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF9C3;strokeColor=#EAB308;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="180" y="282" width="740" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="l1" value="&lt;b&gt;TẦNG 1: DOMAIN ENTITIES &amp;amp; BUSINESS RULES&lt;/b&gt;&lt;hr size='1'/&gt;Entities: GradeBook.js, Tuition.js&lt;br&gt;Quy chế pháp lý: Thông tư 22/2021/TT-BGDĐT (tt22Calculator.js)&lt;br&gt;&lt;i&gt;(Không phụ thuộc Express, PostgreSQL hay bất kỳ Framework nào)&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#B91C1C;strokeWidth=2;verticalAlign=middle;fontSize=12;fontColor=#7F1D1D;" vertex="1" parent="1">
+          <mxGeometry x="230" y="345" width="640" height="175" as="geometry" />
+        </mxCell>
+        <mxCell id="dep_arrow" value="Dependency Rule (Chỉ phụ thuộc hướng vào trong)" style="shape=flexArrow;endArrow=classic;html=1;fillColor=#1B365D;strokeColor=#1B365D;fontColor=#FFFFFF;fontSize=11;fontStyle=1;" edge="1" parent="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="550" y="545" as="sourcePoint" />
+            <mxPoint x="550" y="610" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,39 @@
+<mxfile host="app.diagrams.net" modified="2026-12-11T07:25:00.000Z" agent="Antigravity" version="24.7.17">
+  <diagram id="sprint-roadmap" name="Lộ trình Agile/Scrum 6 Sprints">
+    <mxGraphModel dx="1400" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1360" pageHeight="460" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="LỘ TRÌNH TRIỂN KHAI AGILE / SCRUM — 6 SPRINTS (16 TUẦN)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=18;fontStyle=1;fontColor=#1B365D;" vertex="1" parent="1">
+          <mxGeometry x="280" y="20" width="800" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="s1" value="&lt;b&gt;Sprint 1 (Tuần 1–3)&lt;/b&gt;&lt;br&gt;&lt;font color='#475569'&gt;Khởi tạo &amp;amp; SRS IEEE 830&lt;/font&gt;&lt;hr size='1'/&gt;• 43 Use Cases &amp;amp; RTM&lt;br&gt;• JWT Auth + RBAC 5 Roles&lt;br&gt;• CSDL PostgreSQL 3NF" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1D4ED8;strokeWidth=2;fontSize=12;align=left;spacingLeft=10;spacingRight=10;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="30" y="80" width="195" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="s2" value="&lt;b&gt;Sprint 2 (Tuần 4–5)&lt;/b&gt;&lt;br&gt;&lt;font color='#475569'&gt;Quản trị Cốt lõi&lt;/font&gt;&lt;hr size='1'/&gt;• CRUD Học sinh, Lớp, Môn&lt;br&gt;• Thời khóa biểu &amp;amp; Chống trùng&lt;br&gt;• HSU Split-Screen UI" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#15803D;strokeWidth=2;fontSize=12;align=left;spacingLeft=10;spacingRight=10;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="250" y="80" width="195" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" value="&lt;b&gt;Sprint 3 (Tuần 6–8)&lt;/b&gt;&lt;br&gt;&lt;font color='#475569'&gt;Sổ Điểm Thông tư 22&lt;/font&gt;&lt;hr size='1'/&gt;• Công thức ĐTBmhk &amp;amp; Đ/CĐ&lt;br&gt;• Clean Architecture 4 tầng&lt;br&gt;• Unit of Work ACID" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEFCE8;strokeColor=#CA8A04;strokeWidth=2;fontSize=12;align=left;spacingLeft=10;spacingRight=10;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="470" y="80" width="195" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="s4" value="&lt;b&gt;Sprint 4 (Tuần 9–10)&lt;/b&gt;&lt;br&gt;&lt;font color='#475569'&gt;Điểm Danh &amp;amp; Phụ Huynh&lt;/font&gt;&lt;hr size='1'/&gt;• Điểm danh 2 cấp UAT-06&lt;br&gt;• Đơn nghỉ phép &amp;amp; Rèn luyện&lt;br&gt;• Audit Logs bất biến" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#EA580C;strokeWidth=2;fontSize=12;align=left;spacingLeft=10;spacingRight=10;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="690" y="80" width="195" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="s5" value="&lt;b&gt;Sprint 5 (Tuần 11–13)&lt;/b&gt;&lt;br&gt;&lt;font color='#475569'&gt;Export, Docker &amp;amp; QA&lt;/font&gt;&lt;hr size='1'/&gt;• Excel (xlsx-js-style) &amp;amp; PDF&lt;br&gt;• Playwright E2E (23 ca)&lt;br&gt;• Docker Compose 3 service" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FAF5FF;strokeColor=#7E22CE;strokeWidth=2;fontSize=12;align=left;spacingLeft=10;spacingRight=10;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="910" y="80" width="195" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="s6" value="&lt;b&gt;Sprint 6 (Tuần 14–16)&lt;/b&gt;&lt;br&gt;&lt;font color='#475569'&gt;Hoàn thiện Enterprise&lt;/font&gt;&lt;hr size='1'/&gt;• Constructor DI (PBI-75)&lt;br&gt;• SePay QR Webhook (PBI-76)&lt;br&gt;• Soft Delete &amp;amp; CI/CD (PBI-77)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#B91C1C;strokeWidth=2;fontSize=12;align=left;spacingLeft=10;spacingRight=10;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="1130" y="80" width="200" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1B365D;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="s1" target="s2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1B365D;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="s2" target="s3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1B365D;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="s3" target="s4"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1B365D;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="s4" target="s5"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1B365D;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="s5" target="s6"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="sync" value="Đồng bộ quản trị 3 nền tảng xuyên suốt 16 tuần: Jira Cloud (KAN — 77 PBIs)  |  ClickUp (Group 2_PTDAPM)  |  Trello (gkdRNT57)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1B365D;strokeColor=#1B365D;fontColor=#FFFFFF;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="30" y="265" width="1300" height="42" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
