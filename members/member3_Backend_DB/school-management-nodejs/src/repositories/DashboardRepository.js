@@ -7,6 +7,7 @@
  * Kiến trúc: Clean Architecture - Tầng Giao Tiếp Dữ Liệu (Interface Adapters / Data Access)
  * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
  * Ngày cập nhật: 02/12/2026 (PBI-75: Chuyển sang Instance Class)
+ * Cập nhật 12/12/2026 (Codex): dùng danh sách lớp chung với sổ điểm.
  * ==============================================================================
  */
 
@@ -17,6 +18,15 @@ import { querySafe as query } from '../config/db.js';
  * Chỉ chứa các câu lệnh SQL thuần, không có business logic.
  */
 export class DashboardRepository {
+  /**
+   * Nhận kho hồ sơ học sinh để dashboard và sổ điểm dùng cùng phạm vi danh sách lớp.
+   * @param {Object} deps - Các phụ thuộc của repository.
+   * @param {Object} deps.studentRepo - Kho học sinh hỗ trợ tra cứu theo lớp.
+   */
+  constructor({ studentRepo }) {
+    this.studentRepo = studentRepo;
+  }
+
   /** Đếm tổng học sinh đang học. */
   async countActiveStudents() {
     const res = await query(
@@ -154,32 +164,7 @@ export class DashboardRepository {
     const classRow = classRes?.rows[0] ?? null;
     if (!classRow) return { classInfo: null, students: [] };
 
-    // Lấy học sinh của lớp
-    const studentsRes = await query(
-      `SELECT id, student_code, full_name, gender, gpa, academic_rank, status
-       FROM students
-       WHERE class_name = $1 AND status = 'ACTIVE'
-       ORDER BY full_name ASC`,
-      [classRow.class_name]
-    );
-
-    return {
-      classInfo: {
-        id:         classRow.class_name,
-        name:       classRow.class_name,
-        gradeLevel: classRow.grade_level,
-        gvcnName:   classRow.gvcn_name,
-      },
-      students: (studentsRes?.rows ?? []).map((s) => ({
-        id:           s.id,
-        code:         s.student_code,
-        name:         s.full_name,
-        gender:       s.gender,
-        gpa:          s.gpa != null ? parseFloat(s.gpa) : null,
-        academicRank: s.academic_rank || '',
-        status:       s.status,
-      })),
-    };
+    return this.buildHomeroomRoster(classRow);
   }
 
   /**
@@ -198,13 +183,17 @@ export class DashboardRepository {
     );
     const classRow = classRes?.rows[0] ?? null;
     if (!classRow) return { classInfo: null, students: [] };
-    const studentsRes = await query(
-      `SELECT id, student_code, full_name, gender, gpa, academic_rank, status
-       FROM students
-       WHERE class_name = $1 AND status = 'ACTIVE'
-       ORDER BY full_name ASC`,
-      [classRow.class_name]
-    );
+    return this.buildHomeroomRoster(classRow);
+  }
+
+  /**
+   * Lấy hồ sơ thuộc lớp chưa bị xóa mềm và chuẩn hóa dữ liệu cho dashboard GVCN.
+   * @param {Object} classRow - Bản ghi lớp chủ nhiệm đã được xác định.
+   * @returns {Promise<{classInfo: Object, students: Array<Object>}>} Lớp và danh sách học sinh.
+   * @throws {Error} Nếu kho hồ sơ không thể lấy danh sách lớp.
+   */
+  async buildHomeroomRoster(classRow) {
+    const students = await this.studentRepo.findByClassName(classRow.class_name);
     return {
       classInfo: {
         id:         classRow.class_name,
@@ -212,13 +201,14 @@ export class DashboardRepository {
         gradeLevel: classRow.grade_level,
         gvcnName:   classRow.gvcn_name,
       },
-      students: (studentsRes?.rows ?? []).map((s) => ({
+      students: students.map((s) => ({
         id:           s.id,
         code:         s.student_code,
         name:         s.full_name,
         gender:       s.gender,
         gpa:          s.gpa != null ? parseFloat(s.gpa) : null,
         academicRank: s.academic_rank || '',
+        conductRank:  s.conduct_rank || '',
         status:       s.status,
       })),
     };
@@ -278,10 +268,11 @@ export class DashboardRepository {
    * Phân bố hạnh kiểm của một lớp học theo chuẩn Thông tư 22 (Tốt, Khá, Đạt, Chưa đạt).
    */
   async getConductSummary(className) {
+    // Tổng hợp hạnh kiểm trên cùng phạm vi hồ sơ chưa xóa như sĩ số.
     const res = await query(
       `SELECT COALESCE(conduct_rank, 'Tốt') AS rank, COUNT(*) AS cnt
        FROM students
-       WHERE class_name = $1 AND status = 'ACTIVE'
+       WHERE class_name = $1 AND deleted_at IS NULL
        GROUP BY COALESCE(conduct_rank, 'Tốt')`,
       [className]
     );

@@ -115,7 +115,6 @@ const attendanceRepo = new AttendanceRepository();
 const classRepo = new ClassRepository();
 const closureRepo = new ClosureRepository();
 const communicationRepo = new CommunicationRepository();
-const dashboardRepo = new DashboardRepository();
 const gradeBookRepo = new GradeBookRepository();
 const gradeReviewRequestRepo = new GradeReviewRequestRepository();
 const leaveRequestRepo = new LeaveRequestRepository();
@@ -127,6 +126,8 @@ const reportRepo = new ReportRepository();
 const scheduleRepo = new ScheduleRepository();
 const settingsRepo = new SettingsRepository();
 const studentRepo = new StudentRepository();
+// Cập nhật 12/12/2026 (Codex): dùng chung kho hồ sơ lớp cho dashboard GVCN và sổ điểm.
+const dashboardRepo = new DashboardRepository({ studentRepo });
 const subjectRepo = new SubjectRepository();
 const tuitionRepo = new TuitionRepository();
 const userRepo = new UserRepository();
