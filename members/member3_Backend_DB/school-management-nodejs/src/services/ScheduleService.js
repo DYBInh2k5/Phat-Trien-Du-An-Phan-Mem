@@ -31,6 +31,60 @@ export class ScheduleService {
   }
 
   /**
+   * Chuẩn hóa tên giáo viên (bỏ hậu tố ghi chú trong ngoặc đơn, ví dụ "Nguyễn Văn An (GV Toán)" -> "Nguyễn Văn An").
+   * @param {string} fullName
+   * @returns {string}
+   */
+  normalizeTeacherName(fullName) {
+    return String(fullName || '').replace(/\s*\([^)]*\)\s*/g, '').trim();
+  }
+
+  /**
+   * Lấy lịch cố định hàng tuần theo giáo viên giảng dạy (chỉ các lớp GVBM phụ trách).
+   * @async
+   * @param {string} fullName - Họ tên giáo viên từ JWT
+   * @returns {Promise<Array>}
+   */
+  async getTemplatesByTeacher(fullName) {
+    const normalized = this.normalizeTeacherName(fullName);
+    if (!normalized) return [];
+    return this.scheduleRepo.findTemplatesByTeacher(normalized);
+  }
+
+  /**
+   * Lấy dữ liệu lịch dạy tuần dành riêng cho GVBM (không lộ TKB của giáo viên khác).
+   * @async
+   * @param {string} fullName - Họ tên giáo viên từ JWT
+   * @param {string} weekStart - Ngày bắt đầu tuần YYYY-MM-DD
+   * @returns {Promise<Object>}
+   */
+  async getTeacherSchedulePageData(fullName, weekStart) {
+    const normalized = this.normalizeTeacherName(fullName);
+    const rawSlots = normalized
+      ? await this.scheduleRepo.findByTeacherAndWeek(normalized, weekStart)
+      : [];
+    const toDto = (row) => ({
+      id:          row.id,
+      classId:     row.class_id,
+      weekStart:   row.week_start,
+      dayOfWeek:   row.day_of_week,
+      period:      row.period,
+      subjectName: row.subject_name,
+      teacherName: row.teacher_name,
+      room:        row.room,
+      timeRange:   row.time_range || '',
+    });
+    const slots = rawSlots.map(toDto);
+    return {
+      slots,
+      allWeekSlots: slots,
+      classes:      [],
+      subjects:     [],
+      teacherNames: normalized ? [normalized] : [],
+    };
+  }
+
+  /**
    * Lấy toàn bộ dữ liệu để hiển thị trang quản trị thời khóa biểu ScheduleAdmin
    * @async
    * @param {string} classId - Tên lớp học (ví dụ: '10A1')

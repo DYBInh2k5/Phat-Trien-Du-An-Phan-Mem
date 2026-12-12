@@ -205,6 +205,43 @@ export class ScheduleRepository {
   }
 
   /**
+   * Lấy toàn bộ slot dạy của một giáo viên trong một tuần (phân quyền GVBM).
+   * @param {string} teacherName - Tên giáo viên chuẩn hóa
+   * @param {string} weekStart - YYYY-MM-DD
+   */
+  async findByTeacherAndWeek(teacherName, weekStart) {
+    const pattern = `%${String(teacherName || '').trim()}%`;
+    const res = await query(
+      `SELECT * FROM schedules
+       WHERE week_start = $1 AND teacher_name ILIKE $2
+       ORDER BY day_of_week ASC, period ASC, class_id ASC`,
+      [weekStart, pattern]
+    );
+    if (res && res.rows) return res.rows;
+    return memSchedules.filter(
+      (s) =>
+        s.week_start === weekStart &&
+        String(s.teacher_name || '').toLowerCase().includes(String(teacherName || '').trim().toLowerCase())
+    );
+  }
+
+  /**
+   * Lấy toàn bộ slot mẫu cố định của một giáo viên (phân quyền GVBM).
+   * @param {string} teacherName - Tên giáo viên chuẩn hóa
+   */
+  async findTemplatesByTeacher(teacherName) {
+    const pattern = `%${String(teacherName || '').trim()}%`;
+    const res = await query(
+      `SELECT * FROM schedule_templates
+       WHERE teacher_name ILIKE $1
+       ORDER BY day_of_week ASC, period ASC, class_id ASC`,
+      [pattern]
+    );
+    if (!res) return [];
+    return res.rows;
+  }
+
+  /**
    * Lấy tất cả slots trong schedule_templates của một lớp.
    */
   async findTemplatesByClass(classId) {

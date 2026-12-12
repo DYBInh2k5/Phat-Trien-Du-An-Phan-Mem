@@ -446,8 +446,8 @@ app.get('/api/dashboard/gvcn',                      authenticateToken, (req, res
 app.patch('/api/dashboard/gvcn/leave-requests/:id', authenticateToken, (req, res) => dashboardController.processLeaveRequest(req, res));
 
 // 10. Schedule Routes
-app.get('/api/schedules/templates', authenticateToken, (req, res) => scheduleController.getTemplates(req, res));
-app.get('/api/schedules',           authenticateToken, (req, res) => scheduleController.getSchedulePageData(req, res));
+app.get('/api/schedules/templates', authenticateToken, resolveGvcnClass, (req, res) => scheduleController.getTemplates(req, res));
+app.get('/api/schedules',           authenticateToken, resolveGvcnClass, (req, res) => scheduleController.getSchedulePageData(req, res));
 app.post('/api/schedules',          authenticateToken, requireBGH, (req, res) => scheduleController.saveSlot(req, res));
 app.delete('/api/schedules',        authenticateToken, requireBGH, (req, res) => scheduleController.deleteSlot(req, res));
 
