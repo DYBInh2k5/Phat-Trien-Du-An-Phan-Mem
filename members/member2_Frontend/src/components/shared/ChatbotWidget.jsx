@@ -250,7 +250,11 @@ export default function ChatbotWidget() {
                 {msg.sender === 'bot' && msg.provider !== 'error' && (
                   <span className="mt-1 flex items-center gap-1 px-1 text-[10px] text-slate-400">
                     <span className="text-[#D4AF37]">✦</span>
-                    {msg.provider === 'gemini' ? 'Gemini 2.0 Flash' : 'TT22 Rule Engine'}
+                    {msg.provider === 'groq'
+                      ? 'Groq AI'
+                      : msg.provider === 'gemini'
+                      ? 'Gemini 2.0 Flash'
+                      : 'TT22 Rule Engine'}
                   </span>
                 )}
               </div>
