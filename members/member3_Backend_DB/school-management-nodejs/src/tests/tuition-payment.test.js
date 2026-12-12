@@ -415,3 +415,104 @@ describe('F. Tuition CRUD & Bulk Import Tests (KAN-160 / PBI-43)', () => {
     assert.strictEqual(result.skipped[1].row, 4);
   });
 });
+
+describe('G. Tuition Server-side Pagination, Search & full_name Mapping Tests', () => {
+  test('Entity Tuition ánh xạ ưu tiên full_name từ bảng students và giữ tương thích studentName', () => {
+    const entity = new Tuition({
+      id: 701,
+      student_code: 'HS001',
+      student_name: 'Tên Cũ Trên Hóa Đơn',
+      full_name: 'Nguyễn Thị Ánh (Hồ Sơ Gốc)',
+      class_name: '10A1',
+      amount_due: 1500000,
+      amount_paid: 0,
+    });
+
+    assert.strictEqual(entity.fullName, 'Nguyễn Thị Ánh (Hồ Sơ Gốc)');
+    assert.strictEqual(entity.full_name, 'Nguyễn Thị Ánh (Hồ Sơ Gốc)');
+    assert.strictEqual(entity.studentName, 'Tên Cũ Trên Hóa Đơn');
+  });
+
+  test('TuitionController.getTuitions kích hoạt phân trang 20 dòng/trang + tìm kiếm Server-side khi có page/limit/search', async () => {
+    let capturedFilter = null;
+    const tuitionService = new TuitionService({
+      tuitionRepo: {
+        findPaginated: async (opts) => {
+          capturedFilter = opts;
+          return {
+            data: [
+              new Tuition({
+                id: 801,
+                student_code: 'HS001',
+                full_name: 'Nguyễn Thị Ánh',
+                class_name: '10A1',
+                item_name: 'Học phí HK1',
+                amount_due: 1500000,
+                amount_paid: 1500000,
+                status: 'PAID',
+              }),
+            ],
+            total: 25,
+            page: opts.page,
+            limit: opts.limit,
+            totalPages: 2,
+            summary: {
+              totalDue: 37500000,
+              totalPaid: 15000000,
+              totalDebt: 22500000,
+              rate: 40,
+              paidCount: 10,
+              unpaidCount: 15,
+            },
+            classes: ['10A1', '10A2'],
+          };
+        },
+        findAll: async () => [new Tuition({ id: 1, student_code: 'HS001', amount_due: 1000 })],
+      },
+      paymentRepo: {},
+      unitOfWorkFactory: createMockUnitOfWork,
+    });
+
+    const controller = new TuitionController({ tuitionService });
+
+    // 1. Gọi với page=2, limit=20, search='Nguyễn' -> trả về envelope phân trang + summary KPI toàn cục
+    let jsonPayload = null;
+    await controller.getTuitions(
+      {
+        query: { page: '2', limit: '20', search: 'Nguyễn', className: '10A1', status: 'paid' },
+        user: { id: 1, username: 'bgh', role: 'BGH' },
+      },
+      {
+        status: () => ({ json: (p) => { jsonPayload = p; } }),
+        json: (p) => { jsonPayload = p; },
+      }
+    );
+
+    assert.strictEqual(capturedFilter.page, 2);
+    assert.strictEqual(capturedFilter.limit, 20);
+    assert.strictEqual(capturedFilter.search, 'Nguyễn');
+    assert.strictEqual(capturedFilter.className, '10A1');
+    assert.strictEqual(capturedFilter.status, 'paid');
+    assert.strictEqual(jsonPayload.success, true);
+    assert.strictEqual(jsonPayload.total, 25);
+    assert.strictEqual(jsonPayload.totalPages, 2);
+    assert.strictEqual(jsonPayload.data[0].full_name, 'Nguyễn Thị Ánh');
+    assert.strictEqual(jsonPayload.summary.totalDue, 37500000);
+
+    // 2. Gọi không có page/limit/search/status -> giữ tương thích ngược trả mảng thuần cho ParentPortalPage
+    let legacyPayload = null;
+    await controller.getTuitions(
+      {
+        query: {},
+        user: { id: 1, username: 'bgh', role: 'BGH' },
+      },
+      {
+        status: () => ({ json: (p) => { legacyPayload = p; } }),
+        json: (p) => { legacyPayload = p; },
+      }
+    );
+
+    assert.ok(Array.isArray(legacyPayload));
+    assert.strictEqual(legacyPayload.length, 1);
+  });
+});

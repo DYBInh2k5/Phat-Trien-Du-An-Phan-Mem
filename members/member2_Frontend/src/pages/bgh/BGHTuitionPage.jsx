@@ -16,9 +16,11 @@
  * ==============================================================================
  */
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+// Cập nhật 12/12/2026 (Codex): nhập hạn đóng và hiển thị trạng thái trễ.
+import { formatTuitionDueDate, tuitionStatusKey, tuitionStatuses } from '../../utils/tuitionDisplay.js';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  fetchTuitions,
+  fetchTuitionsPaginated,
   checkoutTuition,
   createTuition,
   updateTuition,
@@ -39,7 +41,10 @@ function fmtCurrency(val) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
 }
 
-function SkeletonRow({ cols = 7 }) {
+// Số lượng khoản thu học phí tải mỗi trang từ PostgreSQL
+const PAGE_LIMIT = 20;
+
+function SkeletonRow({ cols = 9 }) {
   return (
     <tr>
       {[...Array(cols)].map((_, i) => (
@@ -48,6 +53,89 @@ function SkeletonRow({ cols = 7 }) {
         </td>
       ))}
     </tr>
+  );
+}
+
+/**
+ * Thanh điều hướng phân trang Server-side cho bảng danh sách học phí.
+ * Khi người dùng chuyển trang, component kích hoạt onPageChange để truy vấn 20 khoản thu tiếp theo từ CSDL.
+ * @param {{ page: number, totalPages: number, total: number, limit: number, onPageChange: (nextPage: number) => void }} props
+ */
+function Pagination({ page, totalPages, total, limit, onPageChange }) {
+  if (totalPages <= 1) return null;
+
+  // Luôn hiển thị trang đầu, trang cuối và các trang lân cận trang hiện tại (± 1)
+  const pages = [];
+  const addPage = (p) => {
+    if (p >= 1 && p <= totalPages && !pages.includes(p)) pages.push(p);
+  };
+  addPage(1);
+  addPage(page - 1);
+  addPage(page);
+  addPage(page + 1);
+  addPage(totalPages);
+  pages.sort((a, b) => a - b);
+
+  // Chèn dấu "..." khi khoảng cách giữa hai số trang lớn hơn 1
+  const display = [];
+  for (let i = 0; i < pages.length; i++) {
+    if (i > 0 && pages[i] - pages[i - 1] > 1) display.push('...');
+    display.push(pages[i]);
+  }
+
+  const from = total === 0 ? 0 : (page - 1) * limit + 1;
+  const to = Math.min(page * limit, total);
+
+  const btnBase = 'inline-flex items-center justify-center min-w-[32px] h-8 px-2 rounded-md text-label-sm font-medium transition-colors';
+  const btnActive = `${btnBase} bg-[#004ac6] text-white`;
+  const btnNormal = `${btnBase} text-[#475569] hover:bg-[#f1f5f9] border border-[#e2e8f0] cursor-pointer`;
+  const btnDisabled = `${btnBase} text-[#cbd5e1] border border-[#e2e8f0] cursor-not-allowed`;
+
+  return (
+    <div className="px-5 py-3.5 border-t border-[#f1f5f9] bg-[#f8fafc]/60 flex items-center justify-between flex-wrap gap-3">
+      <p className="text-label-sm text-[#64748b]">
+        Hiển thị <span className="font-semibold text-[#0f172a]">{from}–{to}</span> trong tổng số{' '}
+        <span className="font-semibold text-[#0f172a]">{total}</span> khoản thu học phí
+      </p>
+      <div className="flex items-center gap-1" role="navigation" aria-label="Phân trang học phí">
+        <button
+          type="button"
+          onClick={() => onPageChange(page - 1)}
+          disabled={page <= 1}
+          className={page <= 1 ? btnDisabled : btnNormal}
+          aria-label="Trang trước"
+        >
+          <span className="material-symbols-outlined text-[16px]">chevron_left</span>
+        </button>
+
+        {display.map((item, i) =>
+          item === '...' ? (
+            <span key={`ellipsis-${i}`} className="px-1 text-[#94a3b8] text-label-sm">…</span>
+          ) : (
+            <button
+              key={item}
+              type="button"
+              onClick={() => onPageChange(item)}
+              className={item === page ? btnActive : btnNormal}
+              aria-label={`Trang ${item}`}
+              aria-current={item === page ? 'page' : undefined}
+            >
+              {item}
+            </button>
+          )
+        )}
+
+        <button
+          type="button"
+          onClick={() => onPageChange(page + 1)}
+          disabled={page >= totalPages}
+          className={page >= totalPages ? btnDisabled : btnNormal}
+          aria-label="Trang sau"
+        >
+          <span className="material-symbols-outlined text-[16px]">chevron_right</span>
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -69,13 +157,36 @@ function KpiCard({ icon, label, value, sub, color = '#2563eb', bgColor = '#eff4f
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function BGHTuitionPage() {
-  const [records,        setRecords]        = useState([]);
-  const [loading,        setLoading]        = useState(true);
-  const [error,          setError]          = useState(null);
+  const [records,         setRecords]         = useState([]);
+  // Tách riêng trạng thái nạp lần đầu (hiển thị Skeleton) và trạng thái làm dịu nền > 180ms (giữ nguyên dữ liệu cũ, chống chớp giao diện)
+  const [initialLoading,  setInitialLoading]  = useState(true);
+  const [showSoftLoading, setShowSoftLoading] = useState(false);
+  const [error,           setError]           = useState(null);
 
-  // Filters
+  // Tham chiếu phục vụ chống đua request (race-condition), trì hoãn hiệu ứng chờ 180ms và cuộn mượt lên đầu bảng khi chuyển trang
+  const hasLoadedOnceRef   = useRef(false);
+  const requestSeqRef      = useRef(0);
+  const softLoadingTimerRef = useRef(null);
+  const tableSectionRef    = useRef(null);
+
+  // Bộ lọc Server-side & Phân trang (mỗi trang 20 khoản thu từ CSDL)
+  const [searchInput,  setSearchInput]  = useState('');
+  const [searchQuery,  setSearchQuery]  = useState('');
   const [filterClass,  setFilterClass]  = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
+  const [page,         setPage]         = useState(1);
+  const [total,        setTotal]        = useState(0);
+  const [totalPages,   setTotalPages]   = useState(1);
+  const [classOptions, setClassOptions] = useState([]);
+  const [exporting,    setExporting]    = useState(false);
+  const [kpi, setKpi] = useState({
+    total: 0,
+    paid: 0,
+    debt: 0,
+    rate: 0,
+    paidCount: 0,
+    unpaidCount: 0,
+  });
 
   // VietQR Checkout Modal State
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
@@ -95,6 +206,7 @@ export default function BGHTuitionPage() {
     semester: 'HK1',
     schoolYear: '2024-2025',
     amountDue: '',
+    dueDate: '',
     amountPaid: '0',
   });
 
@@ -108,20 +220,97 @@ export default function BGHTuitionPage() {
   const [deletingId, setDeletingId] = useState(null);
 
   /**
-   * Tải lại danh sách khoản thu học phí từ API GET /api/tuition
+   * Debounce 300ms cho ô tìm kiếm họ tên / mã học sinh.
+   * React 18 tự động batch setSearchQuery + setPage(1) trong cùng callback thành 1 lần render duy nhất,
+   * ngăn chặn hiện tượng gọi API 2 lần liên tiếp gây chớp danh sách.
+   */
+  useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === searchQuery) return undefined;
+
+    const timer = setTimeout(() => {
+      setSearchQuery(trimmed);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, searchQuery]);
+
+  /**
+   * Truy vấn danh sách 20 khoản thu học phí của trang hiện tại theo mô hình Stale-While-Revalidate (Keep Previous Data):
+   * - Giữ nguyên danh sách & chiều cao bảng hiện tại trong suốt quá trình tải dữ liệu mới (không bật Skeleton gây giật/chớp).
+   * - Chỉ hiển thị hiệu ứng làm dịu nhẹ sau 180ms nếu mạng chậm; phản hồi nhanh (< 180ms) cập nhật tức thì không nhấp nháy.
+   * - Đánh số thứ tự requestSeqRef để loại bỏ các phản hồi cũ về trễ khi người dùng gõ hoặc chuyển trang nhanh.
    */
   const loadTuitions = useCallback(async () => {
-    setLoading(true);
+    const reqId = ++requestSeqRef.current;
+
+    if (!hasLoadedOnceRef.current) {
+      setInitialLoading(true);
+    } else {
+      clearTimeout(softLoadingTimerRef.current);
+      softLoadingTimerRef.current = setTimeout(() => {
+        if (reqId === requestSeqRef.current) {
+          setShowSoftLoading(true);
+        }
+      }, 180);
+    }
     setError(null);
+
     try {
-      const data = await fetchTuitions();
-      setRecords(Array.isArray(data) ? data : []);
+      const res = await fetchTuitionsPaginated({
+        page,
+        limit: PAGE_LIMIT,
+        search: searchQuery,
+        className: filterClass !== 'all' ? filterClass : '',
+        status: filterStatus !== 'all' ? filterStatus : '',
+      });
+
+      // Bỏ qua kết quả nếu đã có truy vấn mới hơn được phát đi
+      if (reqId !== requestSeqRef.current) return;
+
+      setRecords(Array.isArray(res.data) ? res.data : []);
+      setTotal(res.total ?? 0);
+      setTotalPages(res.totalPages ?? 1);
+      if (Array.isArray(res.classes) && res.classes.length > 0) {
+        setClassOptions(res.classes);
+      }
+      setKpi({
+        total: res.summary?.totalDue ?? 0,
+        paid: res.summary?.totalPaid ?? 0,
+        debt: res.summary?.totalDebt ?? 0,
+        rate: res.summary?.rate ?? 0,
+        paidCount: res.summary?.paidCount ?? 0,
+        unpaidCount: res.summary?.unpaidCount ?? 0,
+      });
+      hasLoadedOnceRef.current = true;
     } catch (err) {
+      if (reqId !== requestSeqRef.current) return;
       setError(err.message || 'Không thể tải dữ liệu học phí. Vui lòng thử lại sau.');
     } finally {
-      setLoading(false);
+      if (reqId === requestSeqRef.current) {
+        clearTimeout(softLoadingTimerRef.current);
+        setInitialLoading(false);
+        setShowSoftLoading(false);
+      }
     }
+  }, [page, searchQuery, filterClass, filterStatus]);
+
+  // Dọn dẹp bộ đếm softLoadingTimer khi rời khỏi trang
+  useEffect(() => {
+    return () => clearTimeout(softLoadingTimerRef.current);
   }, []);
+
+  /**
+   * Chuyển trang mượt mà và tự động cuộn khung nội dung chính (<main>) lên đầu danh sách học phí.
+   * @param {number} nextPage - Số trang mục tiêu
+   */
+  const handlePageChange = useCallback((nextPage) => {
+    if (nextPage === page || nextPage < 1 || nextPage > totalPages) return;
+    setPage(nextPage);
+    if (tableSectionRef.current) {
+      tableSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [page, totalPages]);
 
   /**
    * Mở modal thêm khoản thu học phí mới
@@ -137,6 +326,7 @@ export default function BGHTuitionPage() {
       semester: 'HK1',
       schoolYear: '2024-2025',
       amountDue: '',
+      dueDate: '',
       amountPaid: '0',
     });
     setIsCrudModalOpen(true);
@@ -157,6 +347,7 @@ export default function BGHTuitionPage() {
       semester:    record.semester     || 'HK1',
       schoolYear:  record.school_year  || record.schoolYear  || '2024-2025',
       amountDue:   String(record.amount_due  ?? record.amountDue  ?? ''),
+      dueDate: String(record.due_date ?? record.dueDate ?? '').slice(0, 10),
       amountPaid:  String(record.amount_paid ?? record.amountPaid ?? '0'),
     });
     setIsCrudModalOpen(true);
@@ -191,6 +382,7 @@ export default function BGHTuitionPage() {
         semester:    formData.semester,
         schoolYear:  formData.schoolYear.trim() || '2024-2025',
         amountDue,
+        dueDate: formData.dueDate || null,
         amountPaid:  Number.isFinite(amountPaid) && amountPaid >= 0 ? amountPaid : 0,
       };
 
@@ -297,49 +489,43 @@ export default function BGHTuitionPage() {
   };
 
   const handlePaymentSuccess = (res) => {
-    // Cập nhật trạng thái tức thì trên UI
+    // Cập nhật trạng thái tức thì trên UI và đồng bộ lại danh sách từ PostgreSQL
     setRecords((prev) =>
       prev.map((r) =>
         r.id === checkoutData?.tuitionId
-          ? { ...r, status: 'paid', amount_paid: r.amount_due, receipt_no: res.receiptNo }
+          ? { ...r, receipt_no: res.receiptNo ?? r.receipt_no }
           : r
       )
     );
+    loadTuitions();
   };
 
-  // ── Fetch on mount ────────────────────────────────────────────────────────
+  // ── Tự động tải dữ liệu khi trang hoặc điều kiện tìm kiếm/lọc thay đổi ──
   useEffect(() => {
     loadTuitions();
   }, [loadTuitions]);
 
-  // ── Derived: class list ───────────────────────────────────────────────────
-  const classOptions = useMemo(() => {
-    const names = [...new Set(records.map((r) => r.class_name || r.className).filter(Boolean))].sort();
-    return names;
-  }, [records]);
-
-  // ── Derived: KPIs ────────────────────────────────────────────────────────
-  const kpi = useMemo(() => {
-    const total   = records.reduce((s, r) => s + (parseFloat(r.amount_due  || r.amountDue  || 0)), 0);
-    const paid    = records.reduce((s, r) => s + (parseFloat(r.amount_paid || r.amountPaid || 0)), 0);
-    const debt    = total - paid;
-    const rate    = total > 0 ? Math.round((paid / total) * 100) : 0;
-    return { total, paid, debt, rate };
-  }, [records]);
-
-  // ── Derived: filtered records ─────────────────────────────────────────────
-  const filtered = useMemo(() => {
-    return records.filter((r) => {
-      const cls = r.class_name || r.className || '';
-      const due = parseFloat(r.amount_due || r.amountDue || 0);
-      const paid = parseFloat(r.amount_paid || r.amountPaid || 0);
-      const rawStatus = String(r.status || '').toLowerCase();
-      const normalizedStatus = (rawStatus === 'paid' || (due > 0 && paid >= due)) ? 'paid' : 'unpaid';
-      const passClass  = filterClass  === 'all' || cls === filterClass;
-      const passStatus = filterStatus === 'all' || normalizedStatus === filterStatus;
-      return passClass && passStatus;
-    });
-  }, [records, filterClass, filterStatus]);
+  /**
+   * Xuất báo cáo học phí ra Excel (.xlsx): truy vấn toàn bộ bản ghi khớp bộ lọc (limit = 0)
+   * thay vì chỉ xuất 20 dòng của trang hiện tại.
+   */
+  const handleExportExcel = async () => {
+    setExporting(true);
+    try {
+      const allMatching = await fetchTuitionsPaginated({
+        page: 1,
+        limit: 0,
+        search: searchQuery,
+        className: filterClass !== 'all' ? filterClass : '',
+        status: filterStatus !== 'all' ? filterStatus : '',
+      });
+      exportTuitionsToExcel(allMatching.data || [], { className: filterClass });
+    } catch (err) {
+      setError(err.message || 'Không thể tải dữ liệu đầy đủ để xuất Excel.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
@@ -357,12 +543,12 @@ export default function BGHTuitionPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => exportTuitionsToExcel(filtered, { className: filterClass })}
-            disabled={loading || filtered.length === 0}
+            onClick={handleExportExcel}
+            disabled={initialLoading || exporting || total === 0}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#cbd5e1] bg-white hover:bg-[#f8fafc] text-[#0f172a] text-label-sm font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50"
           >
             <span className="material-symbols-outlined text-[18px] text-[#15803d]">download</span>
-            <span>Xuất Excel</span>
+            <span>{exporting ? 'Đang xuất...' : 'Xuất Excel'}</span>
           </button>
 
           <button
@@ -429,8 +615,8 @@ export default function BGHTuitionPage() {
         </div>
       )}
 
-      {/* ── KPI Cards ── */}
-      {loading ? (
+      {/* ── KPI Cards (Chỉ hiện Skeleton ở lần mở trang đầu tiên; giữ nguyên số liệu không chớp khi tìm kiếm/chuyển trang) ── */}
+      {initialLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[1,2,3,4].map((i) => (
             <div key={i} className="bg-white p-5 rounded-xl border border-[#e2e8f0] shadow-xs space-y-2">
@@ -446,21 +632,21 @@ export default function BGHTuitionPage() {
             icon="account_balance_wallet"
             label="Tổng học phí"
             value={fmtCurrency(kpi.total)}
-            sub={`${records.length} học sinh`}
+            sub={`${total} khoản thu`}
             color="#0f172a"
           />
           <KpiCard
             icon="paid"
             label="Đã thu"
             value={fmtCurrency(kpi.paid)}
-            sub={`${records.filter((r) => (r.status || '') === 'paid' || parseFloat(r.amount_paid || r.amountPaid || 0) >= parseFloat(r.amount_due || r.amountDue || 1)).length} HS đã thanh toán`}
+            sub={`${kpi.paidCount} khoản đã thanh toán`}
             color="#15803d"
           />
           <KpiCard
             icon="money_off"
             label="Còn nợ"
             value={fmtCurrency(kpi.debt)}
-            sub={`${records.filter((r) => (r.status || '') !== 'paid' && parseFloat(r.amount_paid || r.amountPaid || 0) < parseFloat(r.amount_due || r.amountDue || 1)).length} HS chưa thanh toán`}
+            sub={`${kpi.unpaidCount} khoản chưa thanh toán`}
             color={kpi.debt > 0 ? '#b91c1c' : '#15803d'}
           />
           <KpiCard
@@ -473,16 +659,76 @@ export default function BGHTuitionPage() {
         </div>
       )}
 
-      {/* ── Filter & Table ── */}
-      <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-xs overflow-hidden">
+      {/* ── Filter & Table (Gắn ref để tự động cuộn mượt lên đầu danh sách khi chuyển trang) ── */}
+      <div
+        ref={tableSectionRef}
+        className="bg-white rounded-xl border border-[#e2e8f0] shadow-xs overflow-hidden scroll-mt-4 relative"
+      >
+        {/* Thanh chỉ báo tiến trình siêu mảnh (chỉ xuất hiện êm ái khi truy vấn mạng kéo dài > 180ms) */}
+        <div
+          className={`absolute top-0 left-0 right-0 h-0.5 bg-[#004ac6]/20 overflow-hidden transition-opacity duration-200 ${
+            showSoftLoading ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          }`}
+          aria-hidden="true"
+        >
+          <div className="h-full w-1/3 bg-[#004ac6] animate-pulse rounded-full" />
+        </div>
 
-        {/* Filter bar */}
+        {/* Filter bar: Ô tìm kiếm Họ tên / Mã HS (Server-side trên toàn bộ DB) + Lọc Lớp & Trạng thái */}
         <div className="px-5 py-4 border-b border-[#f1f5f9] flex flex-wrap gap-4 items-end">
-          <div className="flex flex-col gap-1.5 min-w-[160px]">
+          <div className="flex flex-col gap-1.5 flex-1 min-w-[260px] max-w-md">
+            <label htmlFor="tuition-search-input" className="text-label-sm font-medium text-[#434655]">
+              Tìm kiếm học sinh
+            </label>
+            <div className="relative">
+              <span
+                className="material-symbols-outlined text-[18px] text-[#94a3b8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              >
+                search
+              </span>
+              <input
+                id="tuition-search-input"
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Nhập họ tên hoặc mã học sinh (VD: Nguyễn, HS001)..."
+                className="w-full border border-[#e2e8f0] rounded-lg pl-9 pr-14 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition-all"
+              />
+              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                {(showSoftLoading || (searchInput.trim() !== searchQuery)) && (
+                  <span
+                    className="w-3.5 h-3.5 border-2 border-[#004ac6]/25 border-t-[#004ac6] rounded-full animate-spin"
+                    aria-label="Đang tìm kiếm"
+                  />
+                )}
+                {searchInput && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchInput('');
+                      setSearchQuery('');
+                      setPage(1);
+                    }}
+                    title="Xóa từ khóa tìm kiếm"
+                    aria-label="Xóa từ khóa tìm kiếm"
+                    className="text-[#94a3b8] hover:text-[#475569] cursor-pointer flex items-center"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">close</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5 min-w-[150px]">
             <label className="text-label-sm font-medium text-[#434655]">Lớp</label>
             <select
               value={filterClass}
-              onChange={(e) => setFilterClass(e.target.value)}
+              onChange={(e) => {
+                setFilterClass(e.target.value);
+                setPage(1);
+              }}
               className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition-all"
             >
               <option value="all">Tất cả lớp</option>
@@ -492,21 +738,27 @@ export default function BGHTuitionPage() {
             </select>
           </div>
 
-          <div className="flex flex-col gap-1.5 min-w-[180px]">
-            <label className="text-label-sm font-medium text-[#434655]">Trạng thái</label>
+          <div className="flex flex-col gap-1.5 min-w-[175px]">
+            <label htmlFor="tuition-status-filter" className="text-label-sm font-medium text-[#434655]">Trạng thái</label>
             <select
+              id="tuition-status-filter"
               value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
+              onChange={(e) => {
+                setFilterStatus(e.target.value);
+                setPage(1);
+              }}
               className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition-all"
             >
               <option value="all">Tất cả trạng thái</option>
               <option value="paid">Đã thanh toán</option>
               <option value="unpaid">Chưa thanh toán</option>
+              <option value="partial">Đóng một phần</option>
+              <option value="overdue">Trễ thanh toán</option>
             </select>
           </div>
 
           <p className="text-label-sm text-[#64748b] ml-auto self-end pb-2">
-            Hiển thị {filtered.length} / {records.length} bản ghi
+            Trang {page}/{totalPages} — Tổng {total} khoản thu
           </p>
         </div>
 
@@ -516,8 +768,10 @@ export default function BGHTuitionPage() {
             <thead>
               <tr className="bg-[#f8fafc] border-b border-[#cbd5e1]" style={{ height: '40px' }}>
                 <th className="px-4 py-2.5 text-left text-label-sm text-[#475569] font-medium uppercase tracking-wider">Mã HS</th>
+                <th className="px-4 py-2.5 text-left text-label-sm text-[#475569] font-medium uppercase tracking-wider">Họ và tên</th>
                 <th className="px-4 py-2.5 text-left text-label-sm text-[#475569] font-medium uppercase tracking-wider">Lớp</th>
                 <th className="px-4 py-2.5 text-left text-label-sm text-[#475569] font-medium uppercase tracking-wider">Khoản thu</th>
+                <th className="px-4 py-2.5 text-left text-label-sm text-[#475569] font-medium uppercase tracking-wider">Hạn đóng</th>
                 <th className="px-4 py-2.5 text-right text-label-sm text-[#475569] font-medium uppercase tracking-wider">Phải nộp</th>
                 <th className="px-4 py-2.5 text-right text-label-sm text-[#475569] font-medium uppercase tracking-wider">Đã nộp</th>
                 <th className="px-4 py-2.5 text-center text-label-sm text-[#475569] font-medium uppercase tracking-wider">Trạng thái</th>
@@ -525,39 +779,48 @@ export default function BGHTuitionPage() {
                 <th className="px-4 py-2.5 text-center text-label-sm text-[#475569] font-medium uppercase tracking-wider">Thao tác VietQR</th>
               </tr>
             </thead>
-            <tbody>
-              {loading ? (
-                <>{[1,2,3,4,5,6].map((i) => <SkeletonRow key={i} cols={8} />)}</>
-              ) : filtered.length === 0 ? (
+            <tbody
+              className={`transition-opacity duration-200 ${
+                showSoftLoading ? 'opacity-60' : 'opacity-100'
+              }`}
+            >
+              {initialLoading ? (
+                <>{[1,2,3,4,5,6].map((i) => <SkeletonRow key={i} cols={10} />)}</>
+              ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-[#94a3b8] text-body-sm">
+                  <td colSpan={10} className="px-4 py-10 text-center text-[#94a3b8] text-body-sm">
                     <span className="material-symbols-outlined text-[32px] block mb-2">receipt_long</span>
-                    Không có dữ liệu học phí
+                    {searchQuery ? `Không tìm thấy khoản thu nào khớp với "${searchQuery}"` : 'Không có dữ liệu học phí'}
                   </td>
                 </tr>
               ) : (
-                filtered.map((r, idx) => {
+                records.map((r, idx) => {
                   const studentCode = r.student_code || r.studentCode || '—';
+                  const fullName    = r.full_name    || r.fullName    || r.student_name || r.studentName || '—';
                   const className   = r.class_name   || r.className   || '—';
                   const itemName    = r.item_name     || r.itemName    || r.feeType || '—';
                   const amountDue   = parseFloat(r.amount_due  || r.amountDue  || 0);
                   const amountPaid  = parseFloat(r.amount_paid || r.amountPaid || 0);
                   const receiptNo   = r.receipt_no    || r.receiptNo   || r.receiptNumber || '—';
-                  const isPaid      = String(r.status || '').toLowerCase() === 'paid' || (amountDue > 0 && amountPaid >= amountDue);
+                  const key = tuitionStatusKey(r);
+                  const isPaid = key === 'paid';
+                  const status = tuitionStatuses[key];
 
                   return (
                     <tr key={r.id ?? idx} className="border-b border-[#f1f5f9] hover:bg-[#f8fafc] transition-colors" style={{ height: '44px' }}>
                       <td className="px-4 py-2 font-mono text-[#004ac6] font-semibold whitespace-nowrap">{studentCode}</td>
+                      <td className="px-4 py-2 font-medium text-[#0f172a] whitespace-nowrap">{fullName}</td>
                       <td className="px-4 py-2 text-[#334155] whitespace-nowrap">{className}</td>
                       <td className="px-4 py-2 text-[#1e293b] whitespace-nowrap">{itemName}</td>
+                      <td className="px-4 py-2 whitespace-nowrap text-[#475569]">{formatTuitionDueDate(r.due_date ?? r.dueDate)}</td>
                       <td className="px-4 py-2 text-right text-[#334155] whitespace-nowrap">{fmtCurrency(amountDue)}</td>
                       <td className="px-4 py-2 text-right whitespace-nowrap font-semibold" style={{ color: isPaid ? '#15803d' : '#c2410c' }}>
                         {fmtCurrency(amountPaid)}
                       </td>
                       <td className="px-4 py-2 text-center whitespace-nowrap">
-                        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-label-sm font-medium ${isPaid ? 'bg-[#f0fdf4] border-[#86efac] text-[#15803d]' : 'bg-[#fef2f2] border-[#fecaca] text-[#b91c1c]'}`}>
-                          <span className="material-symbols-outlined text-[13px]" aria-hidden="true">{isPaid ? 'check_circle' : 'pending'}</span>
-                          {isPaid ? 'Đã thanh toán' : 'Chưa thanh toán'}
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-label-sm font-medium ${status.style}`}>
+                          <span className="material-symbols-outlined text-[13px]" aria-hidden="true">{status.icon}</span>
+                          {status.label}
                         </span>
                       </td>
                       <td className="px-4 py-2 text-[#64748b] text-label-sm whitespace-nowrap">{receiptNo}</td>
@@ -607,6 +870,15 @@ export default function BGHTuitionPage() {
             </tbody>
           </table>
         </div>
+
+        {/* Thanh phân trang 20 khoản thu / trang (tự động cuộn mượt lên đầu bảng khi chuyển trang) */}
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          total={total}
+          limit={PAGE_LIMIT}
+          onPageChange={handlePageChange}
+        />
       </div>
 
       {/* ── Modal Thanh toán VietQR Động ── */}
@@ -726,6 +998,18 @@ export default function BGHTuitionPage() {
                   />
                 </div>
               </div>
+
+              <label className="block text-xs font-semibold text-[#475569]">
+                Hạn đóng học phí {!editingRecord && '*'}
+                <input
+                  type="date"
+                  value={formData.dueDate}
+                  required={!editingRecord}
+                  onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
+                  className="mt-1 w-full border border-[#cbd5e1] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#004ac6]"
+                />
+                <span className="mt-1 block font-normal text-[#64748b]">Khoản còn nợ chuyển sang trễ thanh toán từ ngày đã chọn.</span>
+              </label>
 
               <div className="pt-2 flex justify-end gap-2">
                 <button

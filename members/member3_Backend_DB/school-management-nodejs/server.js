@@ -1,3 +1,4 @@
+/** server.js — Cập nhật sổ điểm học kỳ, nhóm HTQLLH / Codex, 10/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -38,6 +39,7 @@ import { ClosureRepository } from './src/repositories/ClosureRepository.js';
 import { CommunicationRepository } from './src/repositories/CommunicationRepository.js';
 import { DashboardRepository } from './src/repositories/DashboardRepository.js';
 import { GradeBookRepository } from './src/repositories/GradeBookRepository.js';
+import { GradeReviewRequestRepository } from './src/repositories/GradeReviewRequestRepository.js';
 import { LeaveRequestRepository } from './src/repositories/LeaveRequestRepository.js';
 import { NotificationRepository } from './src/repositories/NotificationRepository.js';
 import { ParentStudentRepository } from './src/repositories/ParentStudentRepository.js';
@@ -69,6 +71,8 @@ import { ScheduleService } from './src/services/ScheduleService.js';
 import { SettingsService } from './src/services/SettingsService.js';
 import { StudentService } from './src/services/StudentService.js';
 import { SubjectService } from './src/services/SubjectService.js';
+// Cập nhật 12/12/2026 (Codex): nối nhắc hạn học phí với cron hằng ngày.
+import { TuitionReminderService } from './src/services/TuitionReminderService.js';
 import { TuitionService } from './src/services/TuitionService.js';
 import { UserService } from './src/services/UserService.js';
 
@@ -80,6 +84,9 @@ import { ClassController } from './src/controllers/ClassController.js';
 import { ClosureController } from './src/controllers/ClosureController.js';
 import { CommunicationController } from './src/controllers/CommunicationController.js';
 import { DashboardController } from './src/controllers/DashboardController.js';
+// Cập nhật 12/12/2026 (Codex): kết nối API phúc khảo theo đợt và phân công.
+import { createGradeReviewRouter } from './src/controllers/GradeReviewWorkflowController.js';
+import { GradeReviewWorkflowRepository } from './src/repositories/GradeReviewWorkflowRepository.js';
 import { GradeBookController } from './src/controllers/GradeBookController.js';
 import { LeaveRequestController } from './src/controllers/LeaveRequestController.js';
 import { NotificationController } from './src/controllers/NotificationController.js';
@@ -109,27 +116,29 @@ dotenv.config();
 // ==============================================================================
 
 // Bước A: Khởi tạo các Kho Dữ Liệu (Repositories) & Tiện Ích Hạ Tầng
-const attendanceRepo    = new AttendanceRepository();
-const classRepo         = new ClassRepository();
-const closureRepo       = new ClosureRepository();
+const attendanceRepo = new AttendanceRepository();
+const classRepo = new ClassRepository();
+const closureRepo = new ClosureRepository();
 const communicationRepo = new CommunicationRepository();
-const dashboardRepo     = new DashboardRepository();
-const gradeBookRepo     = new GradeBookRepository();
-const leaveRequestRepo  = new LeaveRequestRepository();
-const notificationRepo  = new NotificationRepository();
+const gradeBookRepo = new GradeBookRepository();
+const gradeReviewRequestRepo = new GradeReviewRequestRepository();
+const leaveRequestRepo = new LeaveRequestRepository();
+const notificationRepo = new NotificationRepository();
 const parentStudentRepo = new ParentStudentRepository();
-const tokenRepo         = new PasswordResetTokenRepository();
-const paymentRepo       = new PaymentRepository();
-const reportRepo        = new ReportRepository();
-const scheduleRepo      = new ScheduleRepository();
-const settingsRepo      = new SettingsRepository();
-const studentRepo       = new StudentRepository();
-const subjectRepo       = new SubjectRepository();
-const tuitionRepo       = new TuitionRepository();
-const userRepo          = new UserRepository();
+const tokenRepo = new PasswordResetTokenRepository();
+const paymentRepo = new PaymentRepository();
+const reportRepo = new ReportRepository();
+const scheduleRepo = new ScheduleRepository();
+const settingsRepo = new SettingsRepository();
+const studentRepo = new StudentRepository();
+// Cập nhật 12/12/2026 (Codex): dùng chung kho hồ sơ lớp cho dashboard GVCN và sổ điểm.
+const dashboardRepo = new DashboardRepository({ studentRepo });
+const subjectRepo = new SubjectRepository();
+const tuitionRepo = new TuitionRepository();
+const userRepo = new UserRepository();
 
 const unitOfWorkFactory = () => new UnitOfWork();
-const emailGateway      = new EmailService({ mailSender: sendViaNodemailer });
+const emailGateway = new EmailService({ mailSender: sendViaNodemailer });
 
 // Bước B: Khởi tạo các Dịch Vụ Nghiệp Vụ (Services / Use Cases) và tiêm phụ thuộc
 const notificationService = new NotificationService({ notificationRepo });
@@ -159,6 +168,7 @@ const gradeBookService = new GradeBookService({
   auditLogger: AuditLogger,
   emailGateway,
   notificationService,
+  gradeReviewRequestRepo,
 });
 const closureService = new ClosureService({ closureRepo, notificationService });
 const attendanceService = new AttendanceService({ attendanceRepo });
@@ -178,6 +188,7 @@ const tuitionService = new TuitionService({
   emailGateway,
   qrBuilder: buildVietQrData,
 });
+const tuitionReminderService = new TuitionReminderService({ tuitionRepo, emailGateway });
 const dashboardService = new DashboardService({ dashboardRepo });
 const scheduleService = new ScheduleService({ scheduleRepo, classRepo, subjectRepo });
 const reportService = new ReportService({ reportRepo, closureRepo, notificationService });
@@ -195,29 +206,29 @@ const aiAssistantService = new AiAssistantService();
 
 // Bước C: Khởi tạo các Middleware & Bộ Điều Khiển HTTP (Controllers)
 const authenticateToken = createAuthenticateToken({ userRepo });
-const resolveGvcnClass  = createResolveGvcnClass({ classRepo });
+const resolveGvcnClass = createResolveGvcnClass({ classRepo });
 
 // D?ng chung repository d?ng instance cho c?c route ???c gh?p t? upstream.
 const examService = new ExamService({ examRepo: ExamRepository });
 const conductRecordService = new ConductRecordService({ conductRecordRepo: ConductRecordRepository, studentRepo });
 const examController = new ExamController({ studentService, examService });
 const conductRecordController = new ConductRecordController({ studentService, conductRecordService });
-const authController          = new AuthController({ authService, passwordResetService });
-const studentController       = new StudentController({ studentService });
-const closureController       = new ClosureController({ closureService });
-const gradeBookController     = new GradeBookController({ gradeBookService });
-const attendanceController    = new AttendanceController({ attendanceService });
-const leaveRequestController  = new LeaveRequestController({ leaveRequestService });
-const tuitionController       = new TuitionController({ tuitionService });
-const classController         = new ClassController({ classService });
-const subjectController       = new SubjectController({ subjectService });
-const dashboardController     = new DashboardController({ dashboardService, leaveRequestService });
-const scheduleController      = new ScheduleController({ scheduleService });
-const reportController        = new ReportController({ reportService });
-const notificationController  = new NotificationController({ notificationService });
-const userController          = new UserController({ userService });
-const settingsController      = new SettingsController({ settingsService });
-const auditLogController      = new AuditLogController({ auditLogService });
+const authController = new AuthController({ authService, passwordResetService });
+const studentController = new StudentController({ studentService });
+const closureController = new ClosureController({ closureService });
+const gradeBookController = new GradeBookController({ gradeBookService });
+const attendanceController = new AttendanceController({ attendanceService });
+const leaveRequestController = new LeaveRequestController({ leaveRequestService });
+const tuitionController = new TuitionController({ tuitionService });
+const classController = new ClassController({ classService });
+const subjectController = new SubjectController({ subjectService });
+const dashboardController = new DashboardController({ dashboardService, leaveRequestService });
+const scheduleController = new ScheduleController({ scheduleService });
+const reportController = new ReportController({ reportService });
+const notificationController = new NotificationController({ notificationService });
+const userController = new UserController({ userService });
+const settingsController = new SettingsController({ settingsService });
+const auditLogController = new AuditLogController({ auditLogService });
 const communicationController = new CommunicationController({ communicationService });
 
 /**
@@ -317,6 +328,36 @@ app.use((req, res, next) => {
   next();
 });
 
+// Bộ giới hạn tần suất toàn cục (Global API Rate Limiter) bảo vệ toàn bộ tuyến đường khỏi tấn công DoS / Brute-force
+// Đáp ứng tiêu chuẩn bảo mật tĩnh GitHub CodeQL (js/missing-rate-limiting) đồng thời đảm bảo đủ ngưỡng cho Polling VietQR 3s và bộ kiểm thử E2E
+const apiRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // Cửa sổ thời gian 15 phút
+  max: 1500, // Tối đa 1500 yêu cầu / IP / 15 phút (~100 req/phút)
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Hệ thống nhận quá nhiều yêu cầu từ địa chỉ IP này. Vui lòng thử lại sau ít phút.',
+    code: 'RATE_LIMITED',
+  },
+});
+
+// Cập nhật 10/12/2026 (Codex): dùng ngưỡng đăng nhập của upstream/main và giữ mã lỗi API hiện có.
+const loginRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 phút
+  max: 30, // Tối đa 30 lần thử đăng nhập mỗi IP trong một cửa sổ
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Quá nhiều lần thử đăng nhập. Vui lòng thử lại sau 15 phút.',
+    code: 'LOGIN_RATE_LIMITED',
+  },
+});
+
+// Áp dụng Rate Limiting toàn cục trước toàn bộ các tuyến đường xác thực và truy xuất dữ liệu
+app.use(apiRateLimiter);
+
 // ==============================================================================
 // ĐĂNG KÝ TUYẾN ĐƯỜNG RESTFUL API (DÙNG ARROW WRAPPER BẢO TOÀN `this` BINDING)
 // ==============================================================================
@@ -329,40 +370,31 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Giới hạn tần suất đăng nhập chống brute-force mật khẩu (30 lần / 15 phút mỗi IP)
-const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, message: 'Quá nhiều lần thử đăng nhập. Vui lòng thử lại sau 15 phút.' },
-});
-
 // 1. Auth Routes
-app.post('/api/auth/login',           loginLimiter,          (req, res) => authController.login(req, res));
+app.post('/api/auth/login', loginRateLimiter, (req, res) => authController.login(req, res));
 app.post('/api/auth/forgot-password', forgotPasswordLimiter, (req, res) => authController.forgotPassword(req, res));
-app.post('/api/auth/reset-password',  resetPasswordLimiter,  (req, res) => authController.resetPassword(req, res));
-app.get('/api/auth/me',               authenticateToken, (req, res) => authController.me(req, res));
-app.put('/api/auth/profile',          authenticateToken, (req, res) => authController.updateProfile(req, res));
+app.post('/api/auth/reset-password', resetPasswordLimiter, (req, res) => authController.resetPassword(req, res));
+app.get('/api/auth/me', authenticateToken, (req, res) => authController.me(req, res));
+app.put('/api/auth/profile', authenticateToken, (req, res) => authController.updateProfile(req, res));
 
 // KAN-166: đổi mật khẩu khi đã đăng nhập (xác thực mật khẩu cũ, tăng token_version)
 app.post('/api/auth/change-password', authenticateToken, (req, res) => authController.changePassword(req, res));
 
 // ─── KAN-166 / PBI-49: Lịch thi thật (thay mảng EXAMS hardcode ở StudentExamsPage) ───
 // Thứ tự: route cụ thể (:id) đặt sau route gốc để Express không nhầm tham số.
-app.get('/api/exams',         authenticateToken, (req, res) => examController.getExams(req, res));
-app.get('/api/exams/:id',     authenticateToken, (req, res) => examController.getExamById(req, res));
-app.post('/api/exams',        authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => examController.createExam(req, res));
-app.put('/api/exams/:id',     authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => examController.updateExam(req, res));
-app.delete('/api/exams/:id',  authenticateToken, authorizeRoles('BGH'), (req, res) => examController.deleteExam(req, res));
+app.get('/api/exams', authenticateToken, (req, res) => examController.getExams(req, res));
+app.get('/api/exams/:id', authenticateToken, (req, res) => examController.getExamById(req, res));
+app.post('/api/exams', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => examController.createExam(req, res));
+app.put('/api/exams/:id', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => examController.updateExam(req, res));
+app.delete('/api/exams/:id', authenticateToken, authorizeRoles('BGH'), (req, res) => examController.deleteExam(req, res));
 
 // ─── KAN-177 / PBI-60: Nhật ký khen thưởng / vi phạm (căn cứ hạnh kiểm TT22) ───
 // resolveGvcnClass để controller biết lớp chủ nhiệm mà giới hạn phạm vi (BOLA safe).
 // Route /student/:studentCode PHẢI đứng trước /:id tương ứng về mặt đọc hiểu.
-app.get('/api/conduct-records',                    authenticateToken, resolveGvcnClass, (req, res) => conductRecordController.getRecords(req, res));
+app.get('/api/conduct-records', authenticateToken, resolveGvcnClass, (req, res) => conductRecordController.getRecords(req, res));
 app.get('/api/conduct-records/student/:studentCode', authenticateToken, resolveGvcnClass, (req, res) => conductRecordController.getStudentRecords(req, res));
-app.post('/api/conduct-records',                   authenticateToken, resolveGvcnClass, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => conductRecordController.createRecord(req, res));
-app.delete('/api/conduct-records/:id',             authenticateToken, resolveGvcnClass, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => conductRecordController.deleteRecord(req, res));
+app.post('/api/conduct-records', authenticateToken, resolveGvcnClass, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => conductRecordController.createRecord(req, res));
+app.delete('/api/conduct-records/:id', authenticateToken, resolveGvcnClass, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => conductRecordController.deleteRecord(req, res));
 
 // Bộ giới hạn tần suất (Rate limiter) cho các thao tác ghi dữ liệu nhạy cảm
 const sensitiveWriteLimiter = rateLimit({
@@ -373,117 +405,118 @@ const sensitiveWriteLimiter = rateLimit({
 });
 
 // 2. Students Routes
-app.get('/api/students',                  authenticateToken, resolveGvcnClass, (req, res) => studentController.getStudentsPaginated(req, res));
-app.post('/api/students/promote',         sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => studentController.promoteStudents(req, res));
-app.get('/api/students/:id',              authenticateToken, resolveGvcnClass, (req, res) => studentController.getStudentById(req, res));
-app.post('/api/students/import',          authenticateToken, requireBGH,       (req, res) => studentController.importStudents(req, res));
-app.post('/api/students',                 authenticateToken, resolveGvcnClass, (req, res) => studentController.createStudent(req, res));
-app.put('/api/students/:id',              authenticateToken, resolveGvcnClass, (req, res) => studentController.updateStudent(req, res));
-app.put('/api/students/:id/conduct',      authenticateToken, resolveGvcnClass, (req, res) => studentController.updateConduct(req, res));
-app.post('/api/students/:id/calculate-gpa', authenticateToken,                 (req, res) => studentController.calculateGPA(req, res));
-app.delete('/api/students/:id',           authenticateToken, requireBGH,       (req, res) => studentController.deleteStudent(req, res));
+app.get('/api/students', authenticateToken, resolveGvcnClass, (req, res) => studentController.getStudentsPaginated(req, res));
+app.post('/api/students/promote', sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => studentController.promoteStudents(req, res));
+app.get('/api/students/:id', authenticateToken, resolveGvcnClass, (req, res) => studentController.getStudentById(req, res));
+app.post('/api/students/import', authenticateToken, requireBGH, (req, res) => studentController.importStudents(req, res));
+app.post('/api/students', authenticateToken, resolveGvcnClass, (req, res) => studentController.createStudent(req, res));
+app.put('/api/students/:id', authenticateToken, resolveGvcnClass, (req, res) => studentController.updateStudent(req, res));
+app.put('/api/students/:id/conduct', authenticateToken, resolveGvcnClass, (req, res) => studentController.updateConduct(req, res));
+app.post('/api/students/:id/calculate-gpa', authenticateToken, (req, res) => studentController.calculateGPA(req, res));
+app.delete('/api/students/:id', authenticateToken, requireBGH, (req, res) => studentController.deleteStudent(req, res));
 
 // 3. GradeBook Closure & Review Request Routes (đặt trước /api/gradebook tổng quát)
-app.get('/api/gradebook/closure',                 authenticateToken, (req, res) => closureController.getStatus(req, res));
-app.post('/api/gradebook/closure/submit',         authenticateToken, (req, res) => closureController.submitClosure(req, res));
+app.get('/api/gradebook/closure', authenticateToken, (req, res) => closureController.getStatus(req, res));
+app.post('/api/gradebook/closure/submit', authenticateToken, (req, res) => closureController.submitClosure(req, res));
 app.post('/api/gradebook/closure/request-unlock', authenticateToken, (req, res) => closureController.requestUnlock(req, res));
 
-app.post('/api/gradebook/review-request',  authenticateToken, (req, res) => gradeBookController.submitReviewRequest(req, res));
-app.get('/api/gradebook/review-requests',  authenticateToken, (req, res) => gradeBookController.getReviewRequests(req, res));
+app.use('/api/gradebook/reviews', createGradeReviewRouter({
+  authenticateToken, gradeBookService, repository: new GradeReviewWorkflowRepository(),
+}));
 
 // 4. GradeBook Routes
-app.get('/api/gradebook',                    authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.getGradeBookPaginated(req, res));
-app.get('/api/gradebook/page-data',          authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.getPageData(req, res));
-app.get('/api/gradebooks/annual-summary',    authenticateToken,                   (req, res) => gradeBookController.getAnnualSummary(req, res));
-app.post('/api/gradebook/save',              authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.saveGrades(req, res));
-app.post('/api/gradebook/save-spreadsheet',  authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.saveSpreadsheet(req, res));
-app.post('/api/gradebook/lock',              authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => gradeBookController.lockGradeSheet(req, res));
-app.post('/api/gradebook/unlock',            authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => gradeBookController.unlockGradeSheet(req, res));
+app.get('/api/gradebook', authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.getGradeBookPaginated(req, res));
+app.get('/api/gradebook/page-data', authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.getPageData(req, res));
+app.get('/api/gradebooks/annual-summary', authenticateToken, (req, res) => gradeBookController.getAnnualSummary(req, res));
+app.post('/api/gradebook/save', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), resolveGvcnClass, (req, res) => gradeBookController.saveGrades(req, res));
+app.post('/api/gradebook/save-spreadsheet', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), resolveGvcnClass, (req, res) => gradeBookController.saveSpreadsheet(req, res));
+app.post('/api/gradebook/lock', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => gradeBookController.lockGradeSheet(req, res));
+app.post('/api/gradebook/unlock', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => gradeBookController.unlockGradeSheet(req, res));
 app.post('/api/gradebook/send-report-email', authenticateToken, authorizeRoles('BGH', 'GVCN'), (req, res) => gradeBookController.sendReportEmail(req, res));
 
 // 5. Attendance Routes
-app.get('/api/attendance',          authenticateToken, resolveGvcnClass, (req, res) => attendanceController.getAttendance(req, res));
-app.get('/api/attendance/summary',  authenticateToken,                   (req, res) => attendanceController.getAttendanceSummary(req, res));
-app.post('/api/attendance/save',    authenticateToken, resolveGvcnClass, (req, res) => attendanceController.saveAttendance(req, res));
+app.get('/api/attendance', authenticateToken, resolveGvcnClass, (req, res) => attendanceController.getAttendance(req, res));
+app.get('/api/attendance/summary', authenticateToken, (req, res) => attendanceController.getAttendanceSummary(req, res));
+app.post('/api/attendance/save', authenticateToken, resolveGvcnClass, (req, res) => attendanceController.saveAttendance(req, res));
 
 // 6. Leave Requests Routes
-app.get('/api/leave-requests',             authenticateToken,                                 (req, res) => leaveRequestController.getLeaveRequests(req, res));
-app.post('/api/leave-requests',            authenticateToken,                                 (req, res) => leaveRequestController.submitLeaveRequest(req, res));
+app.get('/api/leave-requests', authenticateToken, (req, res) => leaveRequestController.getLeaveRequests(req, res));
+app.post('/api/leave-requests', authenticateToken, (req, res) => leaveRequestController.submitLeaveRequest(req, res));
 app.put('/api/leave-requests/:id/approve', authenticateToken, authorizeRoles('BGH', 'GVCN'), (req, res) => leaveRequestController.approveLeaveRequest(req, res));
 
 // 7. Tuition & VietQR Payment Routes (SD-04 & PBI-43 CRUD/Import)
-app.get('/api/tuition',                            authenticateToken, authorizeRoles('BGH', 'PH', 'HS'), (req, res) => tuitionController.getTuitions(req, res));
-app.post('/api/tuition',                           sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => tuitionController.createTuition(req, res));
-app.post('/api/tuition/import',                    sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => tuitionController.importTuitions(req, res));
-app.put('/api/tuition/:id',                        sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => tuitionController.updateTuition(req, res));
-app.delete('/api/tuition/:id',                     sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => tuitionController.deleteTuition(req, res));
-app.post('/api/tuition/:id/checkout',              authenticateToken, authorizeRoles('BGH', 'PH'),       (req, res) => tuitionController.checkout(req, res));
-app.post('/api/tuition/payments/claim',            authenticateToken, authorizeRoles('BGH', 'PH'),       (req, res) => tuitionController.claimPayment(req, res));
-app.get('/api/tuition/payments/pending',           authenticateToken, authorizeRoles('BGH'),             (req, res) => tuitionController.getPendingPayments(req, res));
+app.get('/api/tuition', authenticateToken, authorizeRoles('BGH', 'PH', 'HS'), (req, res) => tuitionController.getTuitions(req, res));
+app.post('/api/tuition', sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => tuitionController.createTuition(req, res));
+app.post('/api/tuition/import', sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => tuitionController.importTuitions(req, res));
+app.put('/api/tuition/:id', sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => tuitionController.updateTuition(req, res));
+app.delete('/api/tuition/:id', sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => tuitionController.deleteTuition(req, res));
+app.post('/api/tuition/:id/checkout', authenticateToken, authorizeRoles('BGH', 'PH'), (req, res) => tuitionController.checkout(req, res));
+app.post('/api/tuition/payments/claim', authenticateToken, authorizeRoles('BGH', 'PH'), (req, res) => tuitionController.claimPayment(req, res));
+app.get('/api/tuition/payments/pending', authenticateToken, authorizeRoles('BGH'), (req, res) => tuitionController.getPendingPayments(req, res));
 app.get('/api/tuition/payments/:orderCode/status', authenticateToken, authorizeRoles('BGH', 'PH', 'HS'), (req, res) => tuitionController.getPaymentStatus(req, res));
-app.post('/api/tuition/payments/:id/approve',      authenticateToken, authorizeRoles('BGH'),             (req, res) => tuitionController.approvePayment(req, res));
-app.post('/api/tuition/payments/:id/reject',       authenticateToken, authorizeRoles('BGH'),             (req, res) => tuitionController.rejectPayment(req, res));
-app.post('/api/tuition/payments/simulate-success', authenticateToken, authorizeRoles('BGH', 'PH'),       (req, res) => tuitionController.simulateSuccess(req, res));
-app.get('/api/tuition/receipt/:paymentId',         authenticateToken, authorizeRoles('BGH', 'PH', 'HS'), (req, res) => tuitionController.getReceipt(req, res));
-app.post('/api/tuition/webhook',                   (req, res) => tuitionController.handleWebhook(req, res));
-app.get('/api/tuition/sandbox-scan',               (req, res) => tuitionController.handleSandboxScan(req, res));
+app.post('/api/tuition/payments/:id/approve', authenticateToken, authorizeRoles('BGH'), (req, res) => tuitionController.approvePayment(req, res));
+app.post('/api/tuition/payments/:id/reject', authenticateToken, authorizeRoles('BGH'), (req, res) => tuitionController.rejectPayment(req, res));
+app.post('/api/tuition/payments/simulate-success', authenticateToken, authorizeRoles('BGH', 'PH'), (req, res) => tuitionController.simulateSuccess(req, res));
+app.get('/api/tuition/receipt/:paymentId', authenticateToken, authorizeRoles('BGH', 'PH', 'HS'), (req, res) => tuitionController.getReceipt(req, res));
+app.post('/api/tuition/webhook', (req, res) => tuitionController.handleWebhook(req, res));
+app.get('/api/tuition/sandbox-scan', (req, res) => tuitionController.handleSandboxScan(req, res));
 
 // 8. Classes & Subjects Routes
-app.get('/api/classes',                         (req, res) => classController.getClasses(req, res));
-app.post('/api/classes',                        authenticateToken, requireBGH, (req, res) => classController.createClass(req, res));
-app.put('/api/classes/:id',                     authenticateToken, requireBGH, (req, res) => classController.updateClass(req, res));
-app.delete('/api/classes/:id',                  sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => classController.deleteClass(req, res));
-app.put('/api/classes/:className/homeroom',     authenticateToken, requireBGH, (req, res) => classController.assignHomeroom(req, res));
-app.delete('/api/classes/:className/homeroom',  authenticateToken, requireBGH, (req, res) => classController.removeHomeroom(req, res));
-app.get('/api/subjects',                        (req, res) => subjectController.getSubjects(req, res));
-app.post('/api/subjects',                       authenticateToken, requireBGH, (req, res) => subjectController.createSubject(req, res));
-app.put('/api/subjects/:id',                    authenticateToken, requireBGH, (req, res) => subjectController.updateSubject(req, res));
-app.delete('/api/subjects/:id',                 authenticateToken, requireBGH, (req, res) => subjectController.deleteSubject(req, res));
+app.get('/api/classes', (req, res) => classController.getClasses(req, res));
+app.post('/api/classes', authenticateToken, requireBGH, (req, res) => classController.createClass(req, res));
+app.put('/api/classes/:id', authenticateToken, requireBGH, (req, res) => classController.updateClass(req, res));
+app.delete('/api/classes/:id', sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => classController.deleteClass(req, res));
+app.put('/api/classes/:className/homeroom', authenticateToken, requireBGH, (req, res) => classController.assignHomeroom(req, res));
+app.delete('/api/classes/:className/homeroom', authenticateToken, requireBGH, (req, res) => classController.removeHomeroom(req, res));
+app.get('/api/subjects', (req, res) => subjectController.getSubjects(req, res));
+app.post('/api/subjects', authenticateToken, requireBGH, (req, res) => subjectController.createSubject(req, res));
+app.put('/api/subjects/:id', authenticateToken, requireBGH, (req, res) => subjectController.updateSubject(req, res));
+app.delete('/api/subjects/:id', authenticateToken, requireBGH, (req, res) => subjectController.deleteSubject(req, res));
 
 // 9. Dashboard Routes
-app.get('/api/dashboard/bgh',                       authenticateToken, (req, res) => dashboardController.getBGHDashboard(req, res));
-app.get('/api/dashboard/gvcn',                      authenticateToken, (req, res) => dashboardController.getGVCNDashboard(req, res));
+app.get('/api/dashboard/bgh', authenticateToken, (req, res) => dashboardController.getBGHDashboard(req, res));
+app.get('/api/dashboard/gvcn', authenticateToken, (req, res) => dashboardController.getGVCNDashboard(req, res));
 app.patch('/api/dashboard/gvcn/leave-requests/:id', authenticateToken, (req, res) => dashboardController.processLeaveRequest(req, res));
 
 // 10. Schedule Routes
 app.get('/api/schedules/templates', authenticateToken, resolveGvcnClass, (req, res) => scheduleController.getTemplates(req, res));
-app.get('/api/schedules',           authenticateToken, resolveGvcnClass, (req, res) => scheduleController.getSchedulePageData(req, res));
-app.post('/api/schedules',          authenticateToken, requireBGH, (req, res) => scheduleController.saveSlot(req, res));
-app.delete('/api/schedules',        authenticateToken, requireBGH, (req, res) => scheduleController.deleteSlot(req, res));
+app.get('/api/schedules', authenticateToken, resolveGvcnClass, (req, res) => scheduleController.getSchedulePageData(req, res));
+app.post('/api/schedules', authenticateToken, requireBGH, (req, res) => scheduleController.saveSlot(req, res));
+app.delete('/api/schedules', authenticateToken, requireBGH, (req, res) => scheduleController.deleteSlot(req, res));
 
 // 11. Report Routes (BGH)
-app.get('/api/reports/bgh',                 authenticateToken,             (req, res) => reportController.getReportData(req, res));
-app.post('/api/reports/bgh/approve',        authenticateToken, requireBGH, (req, res) => reportController.approveClass(req, res));
-app.post('/api/reports/bgh/lock-all',       authenticateToken, requireBGH, (req, res) => reportController.lockAll(req, res));
+app.get('/api/reports/bgh', authenticateToken, (req, res) => reportController.getReportData(req, res));
+app.post('/api/reports/bgh/approve', authenticateToken, requireBGH, (req, res) => reportController.approveClass(req, res));
+app.post('/api/reports/bgh/lock-all', authenticateToken, requireBGH, (req, res) => reportController.lockAll(req, res));
 app.post('/api/reports/bgh/approve-unlock', authenticateToken, requireBGH, (req, res) => reportController.approveBGHUnlock(req, res));
 
 // 12. Notification Routes
-app.get('/api/notifications/unread-count', authenticateToken,             (req, res) => notificationController.getUnreadCount(req, res));
-app.get('/api/notifications',              authenticateToken,             (req, res) => notificationController.getNotifications(req, res));
-app.patch('/api/notifications/read-all',   authenticateToken,             (req, res) => notificationController.markAllRead(req, res));
-app.post('/api/notifications/broadcast',   authenticateToken, requireBGH, (req, res) => notificationController.broadcast(req, res));
-app.patch('/api/notifications/:id/read',   authenticateToken,             (req, res) => notificationController.markRead(req, res));
+app.get('/api/notifications/unread-count', authenticateToken, (req, res) => notificationController.getUnreadCount(req, res));
+app.get('/api/notifications', authenticateToken, (req, res) => notificationController.getNotifications(req, res));
+app.patch('/api/notifications/read-all', authenticateToken, (req, res) => notificationController.markAllRead(req, res));
+app.post('/api/notifications/broadcast', authenticateToken, requireBGH, (req, res) => notificationController.broadcast(req, res));
+app.patch('/api/notifications/:id/read', authenticateToken, (req, res) => notificationController.markRead(req, res));
 
 // 13. User Management & Settings Routes
-app.get('/api/users',                   authenticateToken, requireBGH, (req, res) => userController.getUsers(req, res));
-app.post('/api/users',                  authenticateToken, requireBGH, (req, res) => userController.createUser(req, res));
-app.put('/api/users/:id',               authenticateToken, requireBGH, (req, res) => userController.updateUser(req, res));
-app.patch('/api/users/:id/deactivate',  authenticateToken, requireBGH, (req, res) => userController.deactivateUser(req, res));
-app.delete('/api/users/:id',            authenticateToken, requireBGH, (req, res) => userController.deleteUser(req, res));
+app.get('/api/users', authenticateToken, requireBGH, (req, res) => userController.getUsers(req, res));
+app.post('/api/users', authenticateToken, requireBGH, (req, res) => userController.createUser(req, res));
+app.put('/api/users/:id', authenticateToken, requireBGH, (req, res) => userController.updateUser(req, res));
+app.patch('/api/users/:id/deactivate', authenticateToken, requireBGH, (req, res) => userController.deactivateUser(req, res));
+app.delete('/api/users/:id', authenticateToken, requireBGH, (req, res) => userController.deleteUser(req, res));
 
-app.get('/api/settings/permissions', authenticateToken,             (req, res) => settingsController.getPermissions(req, res));
+app.get('/api/settings/permissions', authenticateToken, (req, res) => settingsController.getPermissions(req, res));
 app.put('/api/settings/permissions', authenticateToken, requireBGH, (req, res) => settingsController.savePermissions(req, res));
 
 // 14. Audit Trail Route (đã tách ra AuditLogController & AuditLogService)
 app.get('/api/audit-logs', authenticateToken, requireBGH, (req, res) => auditLogController.getAuditLogs(req, res));
 
 // 15. Communication Routes (Sổ liên lạc)
-app.get('/api/communication/contacts',       authenticateToken, (req, res) => communicationController.getContacts(req, res));
-app.get('/api/communication/page-data',      authenticateToken, (req, res) => communicationController.getPageData(req, res));
-app.get('/api/communication/students',       authenticateToken, (req, res) => communicationController.getStudents(req, res));
-app.get('/api/communication/messages',       authenticateToken, (req, res) => communicationController.getThread(req, res));
+app.get('/api/communication/contacts', authenticateToken, (req, res) => communicationController.getContacts(req, res));
+app.get('/api/communication/page-data', authenticateToken, (req, res) => communicationController.getPageData(req, res));
+app.get('/api/communication/students', authenticateToken, (req, res) => communicationController.getStudents(req, res));
+app.get('/api/communication/messages', authenticateToken, (req, res) => communicationController.getThread(req, res));
 app.post('/api/communication/notifications', authenticateToken, (req, res) => communicationController.sendNotification(req, res));
-app.post('/api/communication/messages',      authenticateToken, (req, res) => communicationController.sendMessage(req, res));
+app.post('/api/communication/messages', authenticateToken, (req, res) => communicationController.sendMessage(req, res));
 
 // 16. Vercel Platform Integrations (PBI-71 Cron, PBI-72 Blob, PBI-73 Gemini AI, PBI-74 Redis Cache)
 // Bảo vệ Cron endpoint: dùng CRON_SECRET khi chạy trên Vercel Cron, hoặc bắt buộc JWT BGH nếu gọi thủ công
@@ -498,9 +531,11 @@ const verifyCronOrBGH = (req, res, next) => {
 
 app.get('/api/cron/daily-alerts', verifyCronOrBGH, async (req, res) => {
   try {
-    const [attendanceRes, tuitionRes] = await Promise.all([
+    const [attendanceRes, tuitionRes, tuitionReminders] = await Promise.all([
       attendanceService.getAttendanceSummaryForBGH({}),
-      tuitionService.getTuitionsForUser({ role: 'BGH' }),
+      // Truy vấn toàn bộ khoản thu học phí từ TuitionService để tổng hợp số khoản chưa thanh toán
+      tuitionService.getTuitions({}),
+      tuitionReminderService.run(),
     ]);
     const lowAttendance = (attendanceRes?.summaries || []).filter((s) => s.tileChuyenCan < 80);
     const unpaidTuitions = (Array.isArray(tuitionRes) ? tuitionRes : []).filter((t) => t.status !== 'PAID');
@@ -509,6 +544,7 @@ app.get('/api/cron/daily-alerts', verifyCronOrBGH, async (req, res) => {
       executedAt: new Date().toISOString(),
       lowAttendanceCount: lowAttendance.length,
       unpaidTuitionCount: unpaidTuitions.length,
+      tuitionReminders,
     });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -572,7 +608,8 @@ if (!process.env.VERCEL && !process.env.NODE_TEST_CONTEXT) {
 
     try {
       await initDatabaseSchema();
-      await seedDemoData();
+      // Cho phép khởi động lại trên CSDL đang sử dụng mà chỉ chạy nâng cấp lược đồ.
+      if (process.env.SEED_DEMO_DATA !== 'false') await seedDemoData();
       console.log('[SERVER] PostgreSQL connected and schema initialized successfully.');
     } catch (err) {
       console.error('[SERVER ERROR] Không thể kết nối PostgreSQL:', err.message);

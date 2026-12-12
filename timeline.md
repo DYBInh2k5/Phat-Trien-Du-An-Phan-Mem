@@ -42,9 +42,13 @@ Trưởng nhóm & Quản lý: **Võ Duy Bình (PM / Lead BA)**
 
 ## Chi Tiết Kết Quả Hoàn Thành Dự Án (Tuần 1 -> Tuần 15)
 
+Ngày 10/12/2026, sửa luồng sổ điểm điện tử: tính trung bình theo các ô đã nhập, đối chiếu mã với tên môn cũ, kiểm tra khóa trong giao dịch lưu, cập nhật đủ bảy cột, tính lại GPA theo điểm số và xuất đầy đủ môn đang chọn.
+
 Ngày 03/12/2026, backend hoàn tất phần triển khai PBI-75 (KAN-192). Hai controller lịch thi và rèn luyện chuyển truy vấn xuống repository qua service, đồng thời bổ sung hai ca hồi quy cho phạm vi truy cập học sinh.
 
 Ngày 07/12/2026, hoàn tất triển khai **KAN-160 (PBI-43)** (CRUD khoản thu học phí & Xuất/Import Excel BGH) và **KAN-150 (PBI-33)** (Môn học đánh giá bằng nhận xét `Đ`/`CĐ` theo Thông tư 22, bổ sung `evaluation_mode` vào `public.subjects` và `average_score DEFAULT NULL` vào `public.grade_books` trong `database/schema.sql`, lọc trùng môn học tại `SubjectRepository.js`), đạt **106/106** Backend Unit Tests PASS & **13/13** Frontend Vitest PASS.
+
+Ngày 09/12/2026, hoàn tất nâng cấp **Quản lý Học phí & SePay QR** (`item_name` migration trong `db.js`, phân trang Server-side 20 khoản thu/trang kèm `LEFT JOIN students` lấy `full_name`, tìm kiếm toàn cục, tối ưu UX chống chớp & tự cuộn đầu bảng trên `BGHTuitionPage.jsx`), lưu trữ/duyệt **Đơn phúc khảo (`KAN-163`)** trên PostgreSQL, lược bỏ Xuất CSV trên `GradebookPage.jsx`, đồng thời hợp nhất `upstream/main` đạt **123/123** Backend Unit Tests PASS, **261/261** QA Suite PASS & **13/13** Frontend Vitest PASS.
 
 1. **Tuần 1 (Phân tích Yêu cầu SRS)**: 43 Use Cases, RBAC 5 Roles, RTM Matrix & Legal Rules.
 2. **Tuần 2 (Thiết kế UX/UI & Frontend SPA)**: Web Portal SPA trên React.js 18 + Vite (Chuyên đề 1).

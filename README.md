@@ -126,6 +126,7 @@ THỜI ĐIỂM TIẾN ĐỘ HIỆN TẠI: 30/11/2026 (TUẦN 15 / TỔNG KẾT &
 - [BrainStorm/Week15.md](BrainStorm/Week15.md): Tuần 15 - Tổng kết Toàn diện Dự án, Kịch bản Thuyết trình Đồ án & Đánh giá KPI 5 Thành viên.
   - PBI-75 (KAN-192) đã hoàn tất refactor Clean Architecture ở backend, bao gồm lịch thi, nhật ký rèn luyện và kiểm thử hồi quy qua Dependency Injection.
   - **07/12/2026 (`KAN-160` & `KAN-150`)**: Hoàn thiện CRUD Học phí & Xuất/Import Excel BGH (`POST/PUT/DELETE /api/tuition`, `POST /api/tuition/import`); mở rộng môn học đánh giá nhận xét `Đ`/`CĐ` theo Thông tư 22 (`evaluation_mode` trong `database/schema.sql`, lọc trùng danh mục môn tại `SubjectRepository.js`, `106/106` Backend tests PASS).
+  - **09/12/2026 (`KAN-160`, `KAN-163`, `KAN-185`, `KAN-193`)**: Phân trang Học phí Server-side 20 dòng/trang kèm `full_name` từ bảng `students` và tìm kiếm toàn cục; tối ưu UX chống chớp & cuộn mượt đầu bảng trên `BGHTuitionPage.jsx`; migration cột `item_name` và đồng bộ SePay MBBank; chuyển Đơn phúc khảo điểm sang PostgreSQL (`GradeReviewRequestRepository.js`), gỡ Xuất CSV bảng điểm và hợp nhất `upstream/main` (**123/123** Backend tests, **261/261** QA Suite, **13/13** Frontend Vitest PASS).
 
 ### 5.4 Báo Cáo Chuyên Đề Định Dạng Word (.docx) (CHUYENDE/)
 - [CHUYENDE/Chuyên Đề 1 UXUI.docx](CHUYENDE/Chuy%C3%AAn%20%C4%90%E1%BB%81%201%20UXUI.docx): Chuyên đề 1 - Nghiên cứu UI/UX và công nghệ thiết kế giao diện Web.
@@ -170,6 +171,8 @@ THỜI ĐIỂM TIẾN ĐỘ HIỆN TẠI: 30/11/2026 (TUẦN 15 / TỔNG KẾT &
 - **Bộ Kiểm thử Tự động QA Unit Testing Suite**: [members/member5_Modules_QA/tests/unitTestingSuite.test.js](members/member5_Modules_QA/tests/unitTestingSuite.test.js)
 
 ---
+
+Sổ điểm học kỳ chỉ lưu các dòng được sửa, bỏ qua ô trống khi tính trung bình và kiểm tra khóa trước khi ghi. Khi chọn **Tất cả môn**, Excel và PDF chứa một dòng cho mỗi học sinh và môn.
 
 ## 6. Liên Kết Quản Lý Dự Án, Công Cụ & Repository
 

@@ -289,9 +289,9 @@ export default function VietQrPaymentModal({ isOpen, onClose, checkoutData, onSu
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500">Số tài khoản:</span>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-slate-900">{bankInfo.accountNo || '0388888888'}</span>
+                    <span className="font-mono font-bold text-slate-900">{bankInfo.accountNo || '0981316779'}</span>
                     <button
-                      onClick={() => copyToClipboard(bankInfo.accountNo || '0388888888')}
+                      onClick={() => copyToClipboard(bankInfo.accountNo || '0981316779')}
                       className="text-blue-600 hover:text-blue-800 text-xs font-medium"
                     >
                       {copied ? 'Đã sao chép' : 'Sao chép'}
@@ -300,7 +300,7 @@ export default function VietQrPaymentModal({ isOpen, onClose, checkoutData, onSu
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500">Chủ tài khoản:</span>
-                  <span className="font-semibold text-slate-800">{bankInfo.accountName || 'TRUONG THPT CHUYEN HTQLLH'}</span>
+                  <span className="font-semibold text-slate-800">{bankInfo.accountName || 'VO DUY BINH'}</span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500">Số tiền nợ cần đóng:</span>

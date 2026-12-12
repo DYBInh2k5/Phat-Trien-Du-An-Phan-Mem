@@ -1,4 +1,6 @@
 import * as XLSX from 'xlsx';
+// Cập nhật 12/12/2026 (Codex): Excel dùng cùng nhãn trạng thái và mang theo hạn đóng.
+import { tuitionStatusKey, tuitionStatuses } from './tuitionDisplay.js';
 
 /**
  * UC-PAR-09: Export tuition receipt as a formatted print PDF / A4 layout.
@@ -210,7 +212,8 @@ export function exportToPDF(title = 'BÁO CÁO TỔNG HỢP', subtitle = 'Trư�
         <title>${title}</title>
         <style>
           body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 24px; color: #0f172a; }
-          .header { text-align: center; margin-bottom: 24px; border-bottom: 2px solid #004ac6; padding-bottom: 12px; }
+          /* Căn lề trái phần tiêu đề báo cáo PDF */
+          .header { text-align: left; margin-bottom: 24px; border-bottom: 2px solid #004ac6; padding-bottom: 12px; }
           .header h1 { margin: 0 0 6px 0; font-size: 22px; color: #004ac6; text-transform: uppercase; }
           .header p { margin: 0; font-size: 14px; color: #64748b; }
           .meta { display: flex; justify-space-between; margin-bottom: 16px; font-size: 13px; color: #475569; }
@@ -571,22 +574,17 @@ export function exportTuitionsToExcel(tuitions = [], meta = {}) {
       const amountDue = parseFloat(r.amount_due ?? r.amountDue ?? 0);
       const amountPaid = parseFloat(r.amount_paid ?? r.amountPaid ?? 0);
       const debt = Math.max(0, amountDue - amountPaid);
-      const rawStatus = String(r.status || '').toUpperCase();
-      let statusLabel = 'Chưa thanh toán';
-      if (rawStatus === 'PAID' || amountPaid >= amountDue) {
-        statusLabel = 'Đã thanh toán';
-      } else if (rawStatus === 'PARTIAL' || amountPaid > 0) {
-        statusLabel = 'Đóng một phần';
-      }
+      const statusLabel = tuitionStatuses[tuitionStatusKey(r)].label;
 
       return {
         'STT': idx + 1,
         'Mã học sinh': r.student_code ?? r.studentCode ?? '',
-        'Họ và tên': r.student_name ?? r.studentName ?? '',
+        'Họ và tên': r.full_name ?? r.fullName ?? r.student_name ?? r.studentName ?? '',
         'Lớp': r.class_name ?? r.className ?? '',
         'Học kỳ': r.semester ?? 'HK1',
         'Năm học': r.school_year ?? r.schoolYear ?? '2024-2025',
         'Khoản thu': r.item_name ?? r.itemName ?? '',
+        'Hạn đóng': r.due_date ?? r.dueDate ?? '',
         'Phải nộp (VNĐ)': amountDue,
         'Đã nộp (VNĐ)': amountPaid,
         'Còn nợ (VNĐ)': debt,
@@ -627,7 +625,7 @@ export function downloadTuitionImportTemplate() {
       { 'A': '' },
       { 'A': '1. Điền dữ liệu vào sheet "DuLieuMau", giữ nguyên dòng tiêu đề cột đầu tiên.' },
       { 'A': '2. Cột bắt buộc: MaHocSinh (VD: HS001), PhaiNop (số tiền > 0, không chứa dấu phẩy chữ).' },
-      { 'A': '3. Các cột tùy chọn: HoTen, Lop, KhoanThu, HocKy (HK1/HK2), NamHoc (VD: 2024-2025), DaNop (mặc định 0).' },
+      { 'A': '3. Các cột tùy chọn: HoTen, Lop, KhoanThu, HocKy (HK1/HK2), NamHoc (VD: 2024-2025), DaNop (mặc định 0), HanDong (YYYY-MM-DD).' },
       { 'A': '4. Nếu bỏ trống HoTen/Lop, hệ thống sẽ tự động tra cứu theo MaHocSinh trong CSDL.' },
     ];
     const wsGuide = XLSX.utils.json_to_sheet(guideRows, { skipHeader: true });
@@ -643,6 +641,7 @@ export function downloadTuitionImportTemplate() {
         'NamHoc': '2024-2025',
         'PhaiNop': 1500000,
         'DaNop': 0,
+        'HanDong': '',
       },
       {
         'MaHocSinh': 'HS002',
@@ -653,12 +652,13 @@ export function downloadTuitionImportTemplate() {
         'NamHoc': '2024-2025',
         'PhaiNop': 850000,
         'DaNop': 0,
+        'HanDong': '',
       },
     ];
     const wsData = XLSX.utils.json_to_sheet(sampleRows);
     wsData['!cols'] = [
       { wch: 12 }, { wch: 22 }, { wch: 8 }, { wch: 28 },
-      { wch: 8 }, { wch: 12 }, { wch: 14 }, { wch: 12 },
+      { wch: 8 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 14 },
     ];
 
     const wb = XLSX.utils.book_new();
@@ -685,6 +685,7 @@ const TUITION_COLUMN_ALIASES = {
   schoolYear:  ['namhoc', 'nienkhoa', 'schoolyear'],
   amountDue:   ['phainop', 'phainopvnd', 'sotienphainop', 'sotien', 'hocphi', 'amountdue'],
   amountPaid:  ['danop', 'danopvnd', 'sotiendanop', 'dathu', 'amountpaid'],
+  dueDate:     ['handong', 'handonghocphi', 'duedate'],
 };
 
 /**
@@ -743,6 +744,14 @@ export function parseTuitionImportFile(file) {
         }
 
         const items = raw.map((r, i) => {
+          // Excel có thể trả ngày dạng số serial hoặc dạng chuỗi ngày.
+          const deadlineColumn = Object.keys(colMap).find((column) => colMap[column] === 'dueDate');
+          const deadlineCell = deadlineColumn ? r[deadlineColumn] : '';
+          const parsedDeadline = typeof deadlineCell === 'number' ? XLSX.SSF.parse_date_code(deadlineCell) : null;
+          const dueDate = parsedDeadline
+            ? [String(parsedDeadline.y).padStart(4, '0'), String(parsedDeadline.m).padStart(2, '0'), String(parsedDeadline.d).padStart(2, '0')].join('-')
+            : String(deadlineCell ?? '').trim();
+          const day = new Date(dueDate + 'T00:00:00Z');
           const getField = (fieldName) => {
             const excelKey = Object.keys(colMap).find((k) => colMap[k] === fieldName);
             if (!excelKey) return '';
@@ -764,6 +773,7 @@ export function parseTuitionImportFile(file) {
             schoolYear:  getField('schoolYear') || '2024-2025',
             amountDue,
             amountPaid,
+            dueDate: dueDate || null,
             _row: i + 2,
           };
 
@@ -771,6 +781,9 @@ export function parseTuitionImportFile(file) {
           if (!row.studentCode) errors.push('Thiếu mã HS');
           if (!Number.isFinite(row.amountDue) || row.amountDue <= 0) errors.push('Số tiền phải nộp > 0');
           if (row.amountPaid < 0) errors.push('Số tiền đã nộp không hợp lệ');
+          if (dueDate && (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== dueDate)) {
+            errors.push('Hạn đóng không hợp lệ (YYYY-MM-DD)');
+          }
           row._error = errors.join(', ');
 
           return row;

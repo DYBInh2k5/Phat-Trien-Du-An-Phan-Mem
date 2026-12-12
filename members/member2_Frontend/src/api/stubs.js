@@ -29,9 +29,9 @@ const createStub = (name, endpoint) => async (payload) => {
  */
 export const fetchStudentsPaginated = async ({ page = 1, limit = 20, search = '', className = '', status = '' } = {}) => {
   const params = new URLSearchParams({ page, limit });
-  if (search)    params.set('search', search);
+  if (search) params.set('search', search);
   if (className) params.set('className', className);
-  if (status)    params.set('status', status);
+  if (status) params.set('status', status);
   const data = await apiClient(`/students?${params.toString()}`);
   // Hỗ trợ cả envelope mới { success, data, total, page, totalPages }
   // lẫn mảng thuần (tương thích ngược khi server chưa cập nhật)
@@ -73,7 +73,7 @@ export const fetchAttendance = async (className, attDate, period) => {
   try {
     const qParts = [];
     if (className) qParts.push(`className=${encodeURIComponent(className)}`);
-    if (attDate)   qParts.push(`attDate=${encodeURIComponent(attDate)}`);
+    if (attDate) qParts.push(`attDate=${encodeURIComponent(attDate)}`);
     if (period != null && period !== '') qParts.push(`period=${encodeURIComponent(period)}`);
     const qStr = qParts.length > 0 ? `?${qParts.join('&')}` : '';
     const data = await apiClient(`/attendance${qStr}`);
@@ -120,6 +120,81 @@ export const fetchTuitions = async (className, studentCode) => {
     console.info('[API Fallback] Không lấy được thông tin học phí từ PostgreSQL, dùng mockData.');
   }
   return null;
+};
+
+/**
+ * Lấy danh sách khoản thu học phí có phân trang Server-side (mỗi lần 20 khoản thu)
+ * kết hợp tìm kiếm trên toàn bộ CSDL theo Họ tên (full_name) hoặc Mã học sinh (student_code).
+ *
+ * @param {Object} [opts={}] - Tham số phân trang và bộ lọc tìm kiếm
+ * @param {number} [opts.page=1] - Số trang cần tải (bắt đầu từ 1)
+ * @param {number} [opts.limit=20] - Số bản ghi mỗi trang (truyền 0 để lấy toàn bộ khi Xuất Excel)
+ * @param {string} [opts.search=''] - Từ khóa tìm kiếm theo tên hoặc mã học sinh
+ * @param {string} [opts.className=''] - Lọc theo lớp học
+ * @param {string} [opts.status=''] - Lọc theo trạng thái ('paid' | 'unpaid' | 'partial')
+ * @returns {Promise<{
+ *   data: Array<Object>,
+ *   total: number,
+ *   page: number,
+ *   limit: number,
+ *   totalPages: number,
+ *   summary: { totalDue: number, totalPaid: number, totalDebt: number, rate: number, paidCount: number, unpaidCount: number },
+ *   classes: Array<string>
+ * }>}
+ */
+export const fetchTuitionsPaginated = async ({ page = 1, limit = 20, search = '', className = '', status = '' } = {}) => {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (search && String(search).trim()) params.set('search', String(search).trim());
+  if (className && className !== 'all') params.set('className', className);
+  if (status && status !== 'all') params.set('status', status);
+
+  const res = await apiClient(`/tuition?${params.toString()}`);
+
+  // Phản hồi chuẩn có envelope phân trang từ Backend
+  if (res && typeof res === 'object' && !Array.isArray(res) && Array.isArray(res.data)) {
+    return {
+      data: res.data,
+      total: res.total ?? res.data.length,
+      page: res.page ?? page,
+      limit: res.limit ?? limit,
+      totalPages: res.totalPages ?? 1,
+      summary: res.summary ?? {
+        totalDue: 0,
+        totalPaid: 0,
+        totalDebt: 0,
+        rate: 0,
+        paidCount: 0,
+        unpaidCount: 0,
+      },
+      classes: Array.isArray(res.classes) ? res.classes : [],
+    };
+  }
+
+  // Fallback tương thích ngược nếu server trả mảng thuần
+  const arr = Array.isArray(res) ? res : [];
+  const totalDue = arr.reduce((s, r) => s + (parseFloat(r.amount_due || r.amountDue || 0) || 0), 0);
+  const totalPaid = arr.reduce((s, r) => s + (parseFloat(r.amount_paid || r.amountPaid || 0) || 0), 0);
+  const paidCount = arr.filter((r) => {
+    const due = parseFloat(r.amount_due || r.amountDue || 0);
+    const paid = parseFloat(r.amount_paid || r.amountPaid || 0);
+    return String(r.status || '').toLowerCase() === 'paid' || (due > 0 && paid >= due);
+  }).length;
+  return {
+    data: limit > 0 ? arr.slice((page - 1) * limit, page * limit) : arr,
+    total: arr.length,
+    page,
+    limit,
+    totalPages: limit > 0 ? Math.max(1, Math.ceil(arr.length / limit)) : 1,
+    summary: {
+      totalDue,
+      totalPaid,
+      totalDebt: Math.max(0, totalDue - totalPaid),
+      rate: totalDue > 0 ? Math.round((totalPaid / totalDue) * 100) : 0,
+      paidCount,
+      unpaidCount: arr.length - paidCount,
+    },
+    classes: [...new Set(arr.map((r) => r.class_name || r.className).filter(Boolean))].sort(),
+  };
 };
 
 export const fetchClasses = async () => {
@@ -232,22 +307,22 @@ export const fetchStudentListData = async (className = null) => {
   ]);
 
   const students = (Array.isArray(rawStudents) ? rawStudents : []).map((s) => ({
-    id:        s.student_code || s.studentCode || String(s.id),
-    name:      s.full_name    || s.fullName    || '',
-    className: s.class_name   || s.className   || '',
-    gender:    s.gender       || '',
-    dob:       s.dob          || '',
-    parentName:  s.parent_name  || s.parentName  || '',
+    id: s.student_code || s.studentCode || String(s.id),
+    name: s.full_name || s.fullName || '',
+    className: s.class_name || s.className || '',
+    gender: s.gender || '',
+    dob: s.dob || '',
+    parentName: s.parent_name || s.parentName || '',
     parentPhone: s.parent_phone || s.parentPhone || '',
-    gpa:         s.gpa          != null ? parseFloat(s.gpa) : null,
+    gpa: s.gpa != null ? parseFloat(s.gpa) : null,
     academicRank: s.academic_rank || s.academicRank || '',
-    conductRank:  s.conduct_rank  || s.conductRank  || 'Tốt',
-    avatar:       s.avatar        || null,
-    status:    (s.status || 'ACTIVE').toLowerCase() === 'active' ? 'active' : 'inactive',
+    conductRank: s.conduct_rank || s.conductRank || 'Tốt',
+    avatar: s.avatar || null,
+    status: (s.status || 'ACTIVE').toLowerCase() === 'active' ? 'active' : 'inactive',
   }));
 
   const classes = (Array.isArray(rawClasses) ? rawClasses : []).map((c) => ({
-    id:   c.class_name || c.className || String(c.id),
+    id: c.class_name || c.className || String(c.id),
     name: c.class_name || c.className || String(c.id),
   }));
 
@@ -273,7 +348,7 @@ export const fetchStudentListData = async (className = null) => {
 export const fetchAttendanceSummary = async ({ dateFrom, dateTo, className } = {}) => {
   const params = new URLSearchParams();
   if (dateFrom) params.append('dateFrom', dateFrom);
-  if (dateTo)   params.append('dateTo', dateTo);
+  if (dateTo) params.append('dateTo', dateTo);
   if (className && className !== 'all') params.append('className', className);
 
   const qs = params.toString();
@@ -331,10 +406,10 @@ export const handleLoginSubmit = async ({ username, password, role }) => {
   return data;
 };
 
-export const handleSaveGrades       = createStub('handleSaveGrades', '/gradebook/save');
-export const handleSaveAttendance   = createStub('handleSaveAttendance', '/attendance/save');
+export const handleSaveGrades = createStub('handleSaveGrades', '/gradebook/save');
+export const handleSaveAttendance = createStub('handleSaveAttendance', '/attendance/save');
 export const handleSendNotification = createStub('handleSendNotification', '/notifications/send');
-export const handleExportReport     = createStub('handleExportReport', '/reports/export');
+export const handleExportReport = createStub('handleExportReport', '/reports/export');
 
 // ── Schedule API ─────────────────────────────────────────────────────────────
 
@@ -390,9 +465,9 @@ export const fetchScheduleTemplates = async (classId = '') => {
   }
   return [];
 };
-export const handleCreateUser       = createStub('handleCreateUser', '/users/create');
-export const handleUpdateUser       = createStub('handleUpdateUser', '/users/update');
-export const handleDeactivateUser   = createStub('handleDeactivateUser', '/users/deactivate');
+export const handleCreateUser = createStub('handleCreateUser', '/users/create');
+export const handleUpdateUser = createStub('handleUpdateUser', '/users/update');
+export const handleDeactivateUser = createStub('handleDeactivateUser', '/users/deactivate');
 
 // ── User Management API (Settings) ───────────────────────────────────────────
 
@@ -437,7 +512,7 @@ export const deactivateUser = async (id) => {
   return data.data;
 };
 
-export const handleApproveGradeBook  = createStub('handleApproveGradeBook', '/gradebook/approve');
+export const handleApproveGradeBook = createStub('handleApproveGradeBook', '/gradebook/approve');
 export const handleLockAllGradeBooks = createStub('handleLockAllGradeBooks', '/gradebook/lock-all');
 
 // ── Report API (BGH) ──────────────────────────────────────────────────────────
@@ -744,9 +819,34 @@ export const submitGradeReviewRequest = async ({ studentCode, subjectName, semes
 };
 
 /**
- * GV/GVCN xem danh sách đơn phúc khảo điểm đang chờ.
- * @returns {Array}
+ * GV/GVCN/BGH xem danh sách đơn phúc khảo điểm (GET /api/gradebook/review-requests).
+ * @param {{ status?: string, subjectName?: string }} [params={}]
+ * @returns {Promise<Array<Object>>}
  */
+export const fetchGradeReviewRequests = async ({ status = 'PENDING', subjectName } = {}) => {
+  const qs = new URLSearchParams();
+  if (status) qs.set('status', status);
+  if (subjectName) qs.set('subjectName', subjectName);
+  const suffix = qs.toString();
+  const data = await apiClient(`/gradebook/review-requests${suffix ? `?${suffix}` : ''}`);
+  if (!data?.success) throw new Error(data?.message || 'Không tải được danh sách đơn phúc khảo');
+  return data.data ?? [];
+};
+
+/**
+ * GV/GVCN/BGH duyệt hoặc từ chối đơn phúc khảo điểm (PATCH /api/gradebook/review-requests/:id).
+ * @param {number|string} id - ID đơn phúc khảo
+ * @param {{ status: 'APPROVED'|'REJECTED', reviewerNote?: string }} payload
+ * @returns {Promise<Object>} Đơn phúc khảo sau khi cập nhật
+ */
+export const reviewGradeRequest = async (id, { status, reviewerNote = '' }) => {
+  const data = await apiClient(`/gradebook/review-requests/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: { status, reviewerNote },
+  });
+  if (!data?.success) throw new Error(data?.message || 'Xử lý đơn phúc khảo thất bại');
+  return data.data ?? data;
+};
 // ── Tuition & VietQR Payment API (SD-04 / UC-PAR-08) ──────────────────────────
 
 /**
@@ -883,14 +983,17 @@ export const importTuitions = async (rows) => {
  */
 export const createStudent = async (payload) => {
   const data = await apiClient('/students', { method: 'POST', body: payload });
-  if (!data?.success) throw new Error(data?.message || 'Thêm học sinh thất bại');
+  // Hỗ trợ cả envelope { success: true, data } lẫn đối tượng học sinh trực tiếp { id, student_code } (tương thích ngược)
+  if (!data || data.success === false) {
+    throw new Error(data?.message || 'Thêm học sinh thất bại');
+  }
   return data.data ?? data;
 };
 
 /**
  * Cập nhật thông tin học sinh (PUT /api/students/:studentCode).
  * @param {string} studentCode - mã học sinh cần sửa
- * @param {Object} payload - các trường cần cập nhật (fullName, gender, dob, className, parentName, parentPhone, status)
+ * @param {Object} payload - các trường cần cập nhật (fullName, gender, dob, className, parentName, parentPhone, status, version?)
  * @returns DTO học sinh sau khi cập nhật
  * @throws {Error} khi backend phản hồi lỗi
  */
@@ -899,7 +1002,10 @@ export const updateStudent = async (studentCode, payload) => {
     method: 'PUT',
     body: payload,
   });
-  if (!data?.success) throw new Error(data?.message || 'Cập nhật học sinh thất bại');
+  // Hỗ trợ cả envelope { success: true, data } lẫn đối tượng học sinh trực tiếp { id, student_code } (tương thích ngược)
+  if (!data || data.success === false) {
+    throw new Error(data?.message || 'Cập nhật học sinh thất bại');
+  }
   return data.data ?? data;
 };
 

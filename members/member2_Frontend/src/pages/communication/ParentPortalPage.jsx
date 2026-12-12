@@ -1,3 +1,4 @@
+/** ParentPortalPage.jsx — Cập nhật sổ điểm học kỳ, nhóm HTQLLH / Codex, 10/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -19,6 +20,8 @@
  * ==============================================================================
  */
 
+// Cập nhật 12/12/2026 (Codex): hạn đóng và công nợ trên cổng phụ huynh.
+import { formatTuitionDueDate, tuitionStatusKey, tuitionStatuses } from '../../utils/tuitionDisplay.js';
 import { useState, useEffect } from 'react';
 import {
   fetchGradeBook,
@@ -111,6 +114,19 @@ export default function ParentPortalPage() {
   // States
   const [activeTab, setActiveTab] = useState('contact');
   const [studentGrades, setStudentGrades] = useState([]);
+  // Điểm nhận xét và điểm còn trống không tham gia trung bình học kỳ.
+  const numericGrades = studentGrades
+    .filter((grade) => grade.averageScore != null && !['Đ', 'CĐ'].includes(grade.gradeLetter))
+    .map((grade) => parseFloat(grade.averageScore))
+    .filter(Number.isFinite);
+  const semesterAverage = numericGrades.length
+    ? Number((numericGrades.reduce((sum, score) => sum + score, 0) / numericGrades.length).toFixed(1))
+    : null;
+  const semesterRank = semesterAverage == null ? '—'
+    : semesterAverage >= 9 ? 'Xuất sắc'
+    : semesterAverage >= 8 ? 'Giỏi'
+    : semesterAverage >= 6.5 ? 'Khá'
+    : semesterAverage >= 5 ? 'Trung bình' : 'Yếu';
   const [gradesLoading, setGradesLoading] = useState(true);
 
   const [leaveReason, setLeaveReason] = useState('');
@@ -187,10 +203,6 @@ export default function ParentPortalPage() {
           const mapped = data.map((item, idx) => {
             const amountDue = parseFloat(item.amount_due ?? item.amount ?? 0);
             const amountPaid = parseFloat(item.amount_paid ?? item.amountPaid ?? 0);
-            const rawStatus = (item.payment_status ?? item.status ?? 'unpaid').toLowerCase();
-            // Nếu số tiền đã đóng >= số tiền phải nộp thì chắc chắn trạng thái là 'paid'
-            const isPaid = rawStatus === 'paid' || (amountDue > 0 && amountPaid >= amountDue);
-
             // Ưu tiên hiển thị item_name có nghĩa, fallback theo kỳ/năm hoặc tên khoản thu
             const resolvedName = item.item_name 
               || item.description 
@@ -202,7 +214,8 @@ export default function ParentPortalPage() {
               name: resolvedName,
               amount: amountDue,
               amountPaid: amountPaid,
-              status: isPaid ? 'paid' : (amountPaid > 0 ? 'partial' : 'unpaid'),
+              status: tuitionStatusKey(item),
+              dueDate: item.due_date ?? item.dueDate ?? null,
               receiptNo: item.receipt_no ?? item.receiptNo ?? null,
             };
           });
@@ -276,7 +289,7 @@ export default function ParentPortalPage() {
   );
 
   const totalAmount = tuitionItems.reduce((sum, item) => sum + item.amount, 0);
-  const paidAmount  = tuitionItems.filter(i => i.status === 'paid').reduce((sum, item) => sum + item.amount, 0);
+  const paidAmount  = tuitionItems.reduce((sum, item) => sum + item.amountPaid, 0);
 
   // UC-PAR-08: Checkout & Pay tuition with Dynamic VietQR
   const handleOpenPayment = async (item) => {
@@ -423,14 +436,12 @@ export default function ParentPortalPage() {
                   <div className="bg-[#f8fafc] p-2.5 rounded-lg border border-[#e2e8f0]">
                     <span className="text-label-sm text-[#64748b] block">ĐTB Học kỳ I</span>
                     <span className="text-body-md font-bold text-[#004ac6]">
-                      {studentGrades.length > 0
-                        ? (studentGrades.reduce((acc, g) => acc + (parseFloat(g.averageScore) || 0), 0) / studentGrades.length).toFixed(1)
-                        : '8.8'}
+                      {semesterAverage?.toFixed(1) ?? '—'}
                     </span>
                   </div>
                   <div className="bg-[#f0fdf4] p-2.5 rounded-lg border border-[#bbf7d0]">
                     <span className="text-label-sm text-[#15803d] block">Học lực (TT22)</span>
-                    <span className="text-body-md font-bold text-[#15803d]">Tốt (Giỏi)</span>
+                    <span className="text-body-md font-bold text-[#15803d]">{semesterRank}</span>
                   </div>
                   <div className="bg-[#eff4ff] p-2.5 rounded-lg border border-[#bfdbfe]">
                     <span className="text-label-sm text-[#1d4ed8] block">Hạnh kiểm</span>
@@ -530,6 +541,7 @@ export default function ParentPortalPage() {
                     <th className="p-3 font-semibold text-[#475569]">STT</th>
                     <th className="p-3 font-semibold text-[#475569]">Khoản Thu</th>
                     <th className="p-3 font-semibold text-[#475569]">Số Tiền (VNĐ)</th>
+                    <th className="p-3 font-semibold text-[#475569]">Hạn đóng</th>
                     <th className="p-3 font-semibold text-[#475569] text-center">Trạng Thái</th>
                     <th className="p-3 font-semibold text-[#475569] text-right">Thao Tác</th>
                   </tr>
@@ -540,13 +552,14 @@ export default function ParentPortalPage() {
                       <td className="p-3 text-[#64748b]">{idx + 1}</td>
                       <td className="p-3 font-semibold text-[#0f172a]">{item.name}</td>
                       <td className="p-3 font-mono font-bold text-[#004ac6]">{item.amount.toLocaleString('vi-VN')} đ</td>
+                      <td className="p-3 whitespace-nowrap text-[#475569]">{formatTuitionDueDate(item.dueDate)}</td>
                       <td className="p-3 text-center">
-                        <span className={`px-2.5 py-0.5 rounded-full text-label-sm font-medium border ${item.status === 'paid' ? 'bg-[#f0fdf4] text-[#15803d] border-[#86efac]' : 'bg-[#fef2f2] text-[#b91c1c] border-[#fca5a5]'}`}>
-                          {item.status === 'paid' ? 'Đã đóng' : 'Chưa đóng'}
+                        <span className={`px-2.5 py-0.5 rounded-full text-label-sm font-medium border ${tuitionStatuses[item.status].style}`}>
+                          {tuitionStatuses[item.status].label}
                         </span>
                       </td>
                       <td className="p-3 text-right">
-                        {item.status === 'unpaid' ? (
+                        {item.status !== 'paid' ? (
                           <button
                             type="button"
                             disabled={payingItemId === item.id}

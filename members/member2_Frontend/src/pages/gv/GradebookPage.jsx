@@ -1,3 +1,4 @@
+/** GradebookPage.jsx — Cập nhật sổ điểm học kỳ, nhóm HTQLLH / Codex, 10/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -40,6 +41,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useSemester } from '../../context/SemesterContext.jsx';
+// Cập nhật 12/12/2026 (Codex): quy trình phân công và công bố phúc khảo.
+import GradeReviewWorkflow from '../../components/GradeReviewWorkflow.jsx';
 import Modal from '../../components/shared/Modal.jsx';
 import {
   fetchGradebookPageData,
@@ -110,6 +114,7 @@ function computeAverage(entry) {
  */
 function dbRowToEntry(row) {
   return {
+    status:      row.status,
     oral:        [row.scoreOral  ?? null, row.scoreOral2 ?? null],
     test15min:   [row.score15m   ?? null, row.score15m2  ?? null],
     test45min:   [row.score1Hour ?? null, row.scoreMidTerm ?? null],
@@ -142,6 +147,7 @@ function deepCopyMap(map) {
     next[sid] = {};
     for (const [subj, entry] of Object.entries(subjMap)) {
       next[sid][subj] = {
+        status:    entry.status,
         oral:      [...(entry.oral      ?? [])],
         test15min: [...(entry.test15min ?? [])],
         test45min: [...(entry.test45min ?? [])],
@@ -863,7 +869,7 @@ export default function GradebookPage() {
   // ── Filter state ─────────────────────────────────────────────────────────
   const [selectedClass,    setSelectedClass]    = useState('');
   const [selectedSubject,  setSelectedSubject]  = useState('ALL');
-  const [selectedSemester, setSelectedSemester] = useState('HK1');
+  const { semester: selectedSemester, schoolYear, selectSemester } = useSemester();
 
   // ── Data from API ─────────────────────────────────────────────────────────
   const [classes,   setClasses]   = useState([]);
@@ -874,7 +880,8 @@ export default function GradebookPage() {
 
   // ── Grade state ───────────────────────────────────────────────────────────
   const [gradeMap,   setGradeMap]  = useState({});
-  const [gradeRows,  setGradeRows] = useState([]); // raw rows — needed for save
+  const savedGradeMap = useRef({}); // Ảnh chụp điểm đã tải hoặc đã lưu thành công.
+  const [reloadKey, setReloadKey] = useState(0);
 
   // ── Edit state ────────────────────────────────────────────────────────────
   const [editingCell,  setEditingCell]  = useState(null);
@@ -903,6 +910,9 @@ export default function GradebookPage() {
   // ── Closure state ─────────────────────────────────────────────────────────
   const [closureStatus,       setClosureStatus]       = useState(null);
   const [isClosureSubmitting, setIsClosureSubmitting] = useState(false);
+
+  // ── KAN-163: State Duyệt Đơn Phúc Khảo Điểm (PostgreSQL) ──────────────────
+  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [isClosureModalOpen,  setIsClosureModalOpen]  = useState(false);
 
   // ── Modal unlock ─────────────────────────────────────────────────────────
@@ -911,8 +921,8 @@ export default function GradebookPage() {
   const [submittingUnlock,   setSubmittingUnlock]   = useState(false);
   const [unlockSentBanner,   setUnlockSentBanner]   = useState(false); // banner sau khi gửi đơn
 
-  // isReadOnly: BGH luôn read-only; GVCN read-only khi đã chốt sổ chờ duyệt hoặc đã khóa toàn trường
-  const isReadOnly = role === ROLES.BGH
+  // GV và GVCN chỉ được sửa khi đã tải thành công trạng thái của kỳ đang chọn.
+  const isReadOnly = role === ROLES.BGH || loading || Boolean(error)
     || closureStatus?.status === 'submitted'
     || closureStatus?.status === 'locked';
 
@@ -921,7 +931,7 @@ export default function GradebookPage() {
     async function loadMeta() {
       try {
         // Load with empty className to get classes + subjects; grades will be empty
-        const data = await fetchGradebookPageData({ className: '__meta__', semester: selectedSemester });
+        const data = await fetchGradebookPageData({ className: '__meta__', semester: selectedSemester, schoolYear });
         if (data.classes?.length > 0) {
           // GVCN chỉ thấy lớp của mình; BGH/GV thấy tất cả
           const filteredClasses = isGVCN && user?.className
@@ -968,28 +978,23 @@ export default function GradebookPage() {
         const data = await fetchGradebookPageData({
           className:  selectedClass,
           semester:   selectedSemester,
-          schoolYear: '2024-2025',
+          schoolYear,
         });
         if (!cancelled) {
           setClasses(data.classes ?? []);
           setSubjects(data.subjects ?? []);
           setStudents(data.students ?? []);
-          setGradeRows(data.gradeRows ?? []);
-          setGradeMap(buildGradeMapFromRows(data.gradeRows ?? []));
+          savedGradeMap.current = buildGradeMapFromRows(data.gradeRows ?? []);
+          setGradeMap(savedGradeMap.current);
         }
-        // Load closure status cho GVCN
-        if (!cancelled && isGVCN) {
-          try {
-            const closure = await fetchClosureStatus({
-              classId:    selectedClass,
-              semester:   selectedSemester,
-              schoolYear: '2024-2025',
-            });
-            if (!cancelled) setClosureStatus(closure);
-          } catch {
-            // Nếu lỗi thì coi như chưa chốt
-            if (!cancelled) setClosureStatus(null);
-          }
+        // Trạng thái chốt áp dụng cho cả giáo viên bộ môn và giáo viên chủ nhiệm.
+        if (!cancelled) {
+          const closure = await fetchClosureStatus({
+            classId: selectedClass,
+            semester: selectedSemester,
+            schoolYear,
+          });
+          if (!cancelled) setClosureStatus(closure);
         }
       } catch (err) {
         if (!cancelled) setError(err.message || 'Không thể tải sổ điểm.');
@@ -1000,7 +1005,7 @@ export default function GradebookPage() {
 
     load();
     return () => { cancelled = true; };
-  }, [selectedClass, selectedSemester]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedClass, selectedSemester, schoolYear, reloadKey]);
 
   // ── Auto-poll closure status khi GVCN đã gửi đơn xin mở khóa (chờ BGH duyệt) ──
   useEffect(() => {
@@ -1011,7 +1016,7 @@ export default function GradebookPage() {
         const closure = await fetchClosureStatus({
           classId:    selectedClass,
           semester:   selectedSemester,
-          schoolYear: '2024-2025',
+          schoolYear,
         });
         setClosureStatus(closure);
         // Nếu đã được BGH duyệt mở khóa (status = approved) → dừng poll
@@ -1025,7 +1030,7 @@ export default function GradebookPage() {
       }
     }, 5000); // poll mỗi 5 giây
     return () => clearInterval(interval);
-  }, [isGVCN, selectedClass, selectedSemester, unlockSentBanner]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isGVCN, selectedClass, selectedSemester, schoolYear, unlockSentBanner]); // eslint-disable-line react-hooks/exhaustive-deps
   const classStudents = students; // already filtered by class via API
 
   const displaySubjects = useMemo(() => {
@@ -1092,23 +1097,35 @@ export default function GradebookPage() {
 
   // ── Save handler ──────────────────────────────────────────────────────────
 
+  /**
+   * Gửi các dòng đã sửa, kể cả khi người dùng xóa điểm cuối cùng của dòng.
+   * @returns {Promise<void>}
+   */
   async function handleSave() {
+    if (isReadOnly || isSaving) return;
+    const baseline = savedGradeMap.current;
     setIsSaving(true);
     setSaveMessage(null);
 
-    // Lưu toàn bộ student × subject — kể cả ô null
-    // → đảm bảo UPSERT trên server ghi đúng, không bỏ sót bản ghi nào
+    // So sánh giá trị ô với dữ liệu đã lưu để bỏ qua các dòng nguyên trạng.
     const items = [];
     for (const student of classStudents) {
       for (const subject of subjects) {
         const entry = gradeMap[student.id]?.[subject.id] ?? null;
+        const previous = baseline[student.id]?.[subject.id];
+        const values = (row) => [
+          row?.oral?.[0], row?.oral?.[1], row?.test15min?.[0], row?.test15min?.[1],
+          row?.test45min?.[0], row?.test45min?.[1], row?.semester, row?.gradeLetter || null,
+        ];
+        const previousValues = values(previous);
+        if (!entry || values(entry).every((value, i) => (value ?? null) === (previousValues[i] ?? null))) continue;
         items.push({
           studentCode:    student.id,
           studentName:    student.name,
           className:      selectedClass,
           subjectId:      subject.id,
           semester:       selectedSemester,
-          schoolYear:     '2024-2025',
+          schoolYear,
           scoreOral:      entry?.oral?.[0]      ?? null,
           scoreOral2:     entry?.oral?.[1]      ?? null,
           score15m:       entry?.test15min?.[0] ?? null,
@@ -1129,7 +1146,8 @@ export default function GradebookPage() {
     }
 
     try {
-      await saveGradebookSpreadsheet({ className: selectedClass, semester: selectedSemester, schoolYear: '2024-2025', items });
+      await saveGradebookSpreadsheet({ className: selectedClass, semester: selectedSemester, schoolYear, items });
+      if (savedGradeMap.current === baseline) savedGradeMap.current = gradeMap;
       setSaveMessage({ type: 'success', text: 'Điểm đã được lưu thành công!' });
       // Lưu xong → bỏ dấu "ô vừa import" và banner nhắc lưu
       setImportedCellKeys([]);
@@ -1270,35 +1288,45 @@ export default function GradebookPage() {
 
   // ── Export ────────────────────────────────────────────────────────────────
 
+  /**
+   * Chuẩn hóa dữ liệu bảng điểm hiện tại của lớp thành các dòng dùng chung cho Excel/PDF.
+   * @returns {Array<Array<string|number>>} Danh sách dòng gồm [STT, Mã HS, Họ tên, Môn, TBM, Xếp loại]
+   */
+  function buildGradeExportRows() {
+    // Một dòng cho mỗi cặp học sinh và môn đang hiển thị để PDF vẫn vừa trang.
+    return classStudents.flatMap((st, idx) => displaySubjects.map((subject) => {
+      const entry = gradeMap[st.id]?.[subject.id];
+      const avg = entry?.average ?? '—';
+      const rank = isCommentSubject(subject)
+        ? entry?.gradeLetter || '—'
+        : typeof avg === 'number'
+          ? (avg >= 9 ? 'Xuất sắc' : avg >= 8 ? 'Giỏi' : avg >= 6.5 ? 'Khá' : avg >= 5 ? 'Trung bình' : 'Yếu')
+          : '—';
+      return [idx + 1, st.id, st.name, subject.name, avg, rank];
+    }));
+  }
+
+  /**
+   * Xuất bảng điểm lớp hiện tại ra tệp Excel (.xlsx).
+   */
   function handleExportExcel() {
     const className = selectedClass;
-    const headers = ['STT', 'Mã HS', 'Họ tên', 'TBM Môn', 'Học lực'];
-    const rows = classStudents.map((st, idx) => {
-      const entry = gradeMap[st.id]?.[selectedSubject !== 'ALL' ? selectedSubject : subjects[0]?.id];
-      const avg = entry?.average ?? '—';
-      const rank = typeof avg === 'number'
-        ? (avg >= 8 ? 'Giỏi' : avg >= 6.5 ? 'Khá' : avg >= 5 ? 'Trung bình' : 'Yếu')
-        : '—';
-      return [idx + 1, st.id, st.name, avg, rank];
-    });
+    const headers = ['STT', 'Mã HS', 'Họ tên', 'Môn', 'TBM Môn', 'Học lực'];
+    const rows = buildGradeExportRows();
     exportToExcel(`BangDiem_${className}_${selectedSemester}`, `Lớp ${className}`, headers, rows);
   }
 
+  /**
+   * Mở cửa sổ xem trước và xuất bảng điểm lớp hiện tại ra PDF khổ A4.
+   */
   function handleExportPDF() {
     const className = selectedClass;
     const subjectName = selectedSubject === 'ALL' ? 'Tất cả các môn' : subjects.find((s) => s.id === selectedSubject)?.name || '';
-    const headers = ['STT', 'Mã Học Sinh', 'Họ và Tên', 'Điểm Trung Bình', 'Xếp Loại'];
-    const rows = classStudents.map((st, idx) => {
-      const entry = gradeMap[st.id]?.[selectedSubject !== 'ALL' ? selectedSubject : subjects[0]?.id];
-      const avg = entry?.average ?? '—';
-      const rank = typeof avg === 'number'
-        ? (avg >= 8 ? 'Giỏi' : avg >= 6.5 ? 'Khá' : avg >= 5 ? 'Trung bình' : 'Yếu')
-        : '—';
-      return [idx + 1, st.id, st.name, avg, rank];
-    });
+    const headers = ['STT', 'Mã Học Sinh', 'Họ và Tên', 'Môn', 'Điểm Trung Bình', 'Xếp Loại'];
+    const rows = buildGradeExportRows();
     exportToPDF(
       `BẢNG ĐIỂM TỔNG HỢP LỚP ${className}`,
-      `Môn: ${subjectName} | ${selectedSemester} - Năm học 2024–2025`,
+      `Môn: ${subjectName} | ${selectedSemester} - Năm học ${schoolYear}`,
       headers, rows
     );
   }
@@ -1312,7 +1340,7 @@ export default function GradebookPage() {
       className:  selectedClass,
       gvcnName:   user?.fullName || user?.full_name || '',
       semester:   selectedSemester,
-      schoolYear: '2024-2025',
+      schoolYear,
       reason:     unlockReason,
     })
       .then(() => {
@@ -1336,7 +1364,7 @@ export default function GradebookPage() {
         className:  selectedClass,
         gvcnName:   user?.fullName || user?.full_name || '',
         semester:   selectedSemester,
-        schoolYear: '2024-2025',
+        schoolYear,
       });
       setClosureStatus(result);
       setIsClosureModalOpen(false);
@@ -1391,6 +1419,15 @@ export default function GradebookPage() {
               Xin mở khóa
             </button>
           )}
+          {/* KAN-163: Nút mở Modal Duyệt Đơn Phúc Khảo Điểm (BGH / GVCN / GV) */}
+          <button
+            type="button"
+            onClick={() => setIsReviewModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#fefce8] hover:bg-[#fef9c3] text-[#a16207] border border-[#fde047] text-body-sm font-medium transition-all"
+          >
+            <span className="material-symbols-outlined text-[18px]">rate_review</span>
+            Duyệt phúc khảo
+          </button>
           {/* KAN-159: Tải file mẫu + Import Excel (chỉ hiện với người được sửa điểm) */}
           {!isReadOnly && (
             <>
@@ -1426,14 +1463,14 @@ export default function GradebookPage() {
         <div className="flex items-center gap-3 p-4 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c]" role="alert">
           <span className="material-symbols-outlined text-[20px]">error</span>
           <p className="text-body-sm font-medium flex-1">{error}</p>
-          <button className="text-label-sm underline" onClick={() => { setError(null); if (selectedClass) { setLoading(true); fetchGradebookPageData({ className: selectedClass, semester: selectedSemester, schoolYear: '2024-2025' }).then((d) => { setStudents(d.students); setGradeRows(d.gradeRows); setGradeMap(buildGradeMapFromRows(d.gradeRows)); }).catch((e) => setError(e.message)).finally(() => setLoading(false)); } }}>
+          <button className="text-label-sm underline" onClick={() => setReloadKey((key) => key + 1)}>
             Thử lại
           </button>
         </div>
       )}
 
       {/* ── Closure Banner ── */}
-      {isGVCN && closureStatus?.status === 'submitted' && (
+      {closureStatus?.status === 'submitted' && (
         <div className="flex items-center gap-3 p-4 rounded-lg bg-[#fef9c3] border border-[#fde68a] text-[#854d0e]" role="status">
           <span className="material-symbols-outlined text-[20px]">lock</span>
           <p className="text-body-sm font-medium flex-1">
@@ -1442,7 +1479,7 @@ export default function GradebookPage() {
           </p>
         </div>
       )}
-      {isGVCN && closureStatus?.status === 'locked' && (
+      {closureStatus?.status === 'locked' && (
         <div className="flex items-center gap-3 p-4 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c]" role="status">
           <span className="material-symbols-outlined text-[20px]">lock</span>
           <p className="text-body-sm font-medium flex-1">Sổ điểm đã chốt – chỉ xem.</p>
@@ -1536,7 +1573,7 @@ export default function GradebookPage() {
             </label>
             <select value={selectedSemester}
               onChange={(e) => {
-                setSelectedSemester(e.target.value);
+                selectSemester({ semester: e.target.value, schoolYear });
                 setEditingCell(null);
                 setSaveMessage(null);
                 // Đổi học kỳ → lưới sẽ tải lại từ server, dấu "ô vừa import" không còn hiệu lực
@@ -1553,7 +1590,7 @@ export default function GradebookPage() {
           <div className="flex items-end pb-0.5">
             <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#eff4ff] text-[#004ac6] border border-[#c3c6d7] text-body-sm font-medium">
               <span className="material-symbols-outlined text-[16px]">info</span>
-              {loading ? 'Đang tải...' : `${classStudents.length} học sinh · Năm học 2024–2025`}
+              {loading ? 'Đang tải...' : `${classStudents.length} học sinh · Năm học ${schoolYear}`}
             </span>
           </div>
         </div>
@@ -1627,7 +1664,7 @@ export default function GradebookPage() {
                 {/* Row 2: Sub-column headers */}
                 <tr className="bg-[#f8fafc] border-b border-[#e2e8f0]">
                   {displaySubjects.map((sub) => (
-                    <>
+                    <React.Fragment key={sub.id}>
                       {COL_GROUPS.map((group) =>
                         Array.from({ length: MAX_COLS[group.key] }, (_, i) => (
                           <th key={`${sub.id}_${group.key}_${i}`} scope="col"
@@ -1643,7 +1680,7 @@ export default function GradebookPage() {
                         <span className="block text-[10px] text-[#94a3b8] font-medium uppercase">{sub.name}</span>
                         {selectedSemester}
                       </th>
-                    </>
+                    </React.Fragment>
                   ))}
                 </tr>
               </thead>
@@ -1699,7 +1736,7 @@ export default function GradebookPage() {
                                 className="px-2 py-1.5 text-center bg-[#f8fafc] border-l border-[#e2e8f0]"
                                 style={{ minWidth: '5.5rem' }}
                               >
-                                {isReadOnly ? (
+                                {(isReadOnly || entry?.status === 'LOCKED') ? (
                                   <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${
                                     commentVal === 'Đ'
                                       ? 'bg-[#f0fdf4] text-[#15803d] border border-[#86efac]'
@@ -1738,7 +1775,7 @@ export default function GradebookPage() {
                         }
 
                         return (
-                          <>
+                          <React.Fragment key={sub.id}>
                             {COL_GROUPS.map((group) =>
                               Array.from({ length: MAX_COLS[group.key] }, (_, i) => {
                                 const col = group.key === 'semester' ? 'semester' : `${group.key}.${i}`;
@@ -1756,7 +1793,7 @@ export default function GradebookPage() {
                                       rowKey={rowKey}
                                       col={col}
                                       isEditing={isThisCellEditing}
-                                      isReadOnly={isReadOnly}
+                                      isReadOnly={isReadOnly || entry?.status === 'LOCKED'}
                                       onStartEdit={handleStartEdit}
                                       onValueChange={setPendingValue}
                                       onBlur={handleCellBlur}
@@ -1774,7 +1811,7 @@ export default function GradebookPage() {
                                 {fmtScore(entry?.average ?? null)}
                               </div>
                             </td>
-                          </>
+                          </React.Fragment>
                         );
                       })}
                     </tr>
@@ -1916,6 +1953,10 @@ export default function GradebookPage() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal isOpen={isReviewModalOpen} onClose={() => setIsReviewModalOpen(false)} title="Phúc khảo điểm">
+        {isReviewModalOpen && <GradeReviewWorkflow role={role} semester={selectedSemester} schoolYear={schoolYear} />}
       </Modal>
     </div>
   );
