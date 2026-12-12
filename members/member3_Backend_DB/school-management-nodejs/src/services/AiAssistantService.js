@@ -67,6 +67,14 @@ export class AiAssistantService {
       return { reply: comment, provider: 'tt22-rule-engine' };
     }
 
+    if (lower.includes('đtbmhk') || lower.includes('trung bình') || lower.includes('hệ số')) {
+      return {
+        reply:
+          'Công thức Thông tư 22: ĐTBmhk = (Tổng ĐĐGtx + 2 × ĐĐGgk + 3 × ĐĐGck) / (Số ĐĐGtx + 5), làm tròn đến 1 chữ số thập phân (hệ số 1 - 2 - 3).',
+        provider: 'tt22-rule-engine',
+      };
+    }
+
     if (lower.includes('cả năm') || lower.includes('tổng kết')) {
       return {
         reply: 'Theo Thông tư 22/2021/TT-BGDĐT, Điểm trung bình môn Cả năm = (ĐTBmhk1 + 2 × ĐTBmhk2) / 3, làm tròn đến 1 chữ số thập phân.',
@@ -77,6 +85,30 @@ export class AiAssistantService {
     if (lower.includes('nhận xét') || lower.includes('đạt') || lower.includes('chưa đạt')) {
       return {
         reply: 'Các môn đánh giá bằng nhận xét (GDTC, Nghệ thuật, HĐTN...) ghi kết quả Đ (Đạt) hoặc CĐ (Chưa đạt). Để đạt mức Tốt/Khá, tất cả môn nhận xét phải đạt mức Đ.',
+        provider: 'tt22-rule-engine',
+      };
+    }
+
+    if (lower.includes('học phí') || lower.includes('sepay') || lower.includes('qr') || lower.includes('thanh toán')) {
+      return {
+        reply:
+          'Phụ huynh có thể vào Cổng Phụ Huynh → Chọn khoản thu → Bấm Thanh toán để quét mã SePay QR. Hệ thống tự động gạch nợ qua Webhook HMAC-SHA256 và cho tải Biên lai PDF A4.',
+        provider: 'tt22-rule-engine',
+      };
+    }
+
+    if (lower.includes('điểm danh') || lower.includes('chuyên cần') || lower.includes('nghỉ phép')) {
+      return {
+        reply:
+          'Hệ thống hỗ trợ điểm danh 2 cấp: GVCN điểm danh đầu giờ (tiết 0) và GVBM điểm danh theo tiết (tiết 1–10). Phụ huynh có thể gửi Đơn xin nghỉ phép online để GVCN duyệt trực tiếp.',
+        provider: 'tt22-rule-engine',
+      };
+    }
+
+    if (lower.includes('thời khóa biểu') || lower.includes('tkb') || lower.includes('xung đột')) {
+      return {
+        reply:
+          'Khi BGH xếp Thời khóa biểu, hệ thống tự động kiểm tra trùng giáo viên và trùng phòng học cùng thứ/tiết/học kỳ và chặn xung đột bằng mã HTTP 409 Conflict.',
         provider: 'tt22-rule-engine',
       };
     }
