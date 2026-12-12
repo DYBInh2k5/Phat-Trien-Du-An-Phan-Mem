@@ -331,8 +331,22 @@ export const handleLoginSubmit = async ({ username, password, role }) => {
   return data;
 };
 
-export const handleSaveGrades       = createStub('handleSaveGrades', '/gradebook/save');
-export const handleSaveAttendance   = createStub('handleSaveAttendance', '/attendance/save');
+export const handleSaveGrades       = null; // deprecated — dùng saveGradebookSpreadsheet() thay thế
+/**
+ * Lưu điểm danh lên backend thật.
+ * Ném lỗi nếu API thất bại — KHÔNG fallback giả thành công để bảo toàn tính toàn vẹn dữ liệu.
+ *
+ * @param {{ className, attDate, period, subjectName?, entries: Array }} payload
+ * @returns {Promise<{ success, count }>}
+ * @throws {Error} khi server phản hồi lỗi hoặc mất kết nối
+ */
+export const handleSaveAttendance = async (payload) => {
+  const data = await apiClient('/attendance/save', { method: 'POST', body: payload });
+  if (!data?.success) {
+    throw new Error(data?.message || 'Lưu điểm danh thất bại. Vui lòng thử lại.');
+  }
+  return data;
+};
 export const handleSendNotification = createStub('handleSendNotification', '/notifications/send');
 export const handleExportReport     = createStub('handleExportReport', '/reports/export');
 
@@ -1075,6 +1089,41 @@ export const fetchAnnualGradebookSummary = async ({ className, schoolYear = '202
   return data.data ?? [];
 };
 
+// ── G16: Gửi phiếu điểm qua Gmail SMTP (PBI-52 / KAN-169) ──────────────────
+
+/**
+ * Gửi phiếu điểm học sinh qua email Gmail SMTP.
+ */
+export const sendGradebookReportEmail = async ({ className, semester, schoolYear, emails }) => {
+  const data = await apiClient('/gradebook/send-report-email', {
+    method: 'POST',
+    body: { className, semester, schoolYear, emails: emails ?? [] },
+  });
+  if (!data?.success) throw new Error(data?.message || 'Gửi phiếu điểm thất bại');
+  return data;
+};
+
+// ── G17: Tính lại GPA học sinh (PBI-48 / KAN-165) ───────────────────────────
+
+export const recalculateStudentGPA = async (studentId) => {
+  const data = await apiClient(`/students/${encodeURIComponent(studentId)}/calculate-gpa`, {
+    method: 'POST',
+    body: {},
+  });
+  if (!data?.success && data?.gpa === undefined) {
+    throw new Error(data?.message || 'Tính lại GPA thất bại');
+  }
+  return data;
+};
+
+// ── G13: Đối soát thanh toán VietQR dành cho BGH (PBI-68 / KAN-185) ─────────
+
+export const fetchPendingPayments = async () => {
+  const data = await apiClient('/tuition/payments/pending');
+  if (!data?.success) throw new Error(data?.message || 'Không thể tải danh sách chờ duyệt');
+  return data.data ?? [];
+};
+
 /**
  * Hỏi Trợ lý Học đường AI (POST /api/ai/assistant — PBI-73).
  * @param {{ prompt: string, studentContext?: Object }} payload
@@ -1083,5 +1132,60 @@ export const fetchAnnualGradebookSummary = async ({ className, schoolYear = '202
 export const askTT22Assistant = async (payload) => {
   const data = await apiClient('/ai/assistant', { method: 'POST', body: payload });
   if (!data?.success) throw new Error(data?.message || 'Trợ lý AI không phản hồi');
+  return data;
+};
+
+/**
+ * BGH duyệt một giao dịch thanh toán.
+ * POST /api/tuition/payments/:id/approve
+ */
+export const approveTuitionPayment = async (paymentId) => {
+  const data = await apiClient(`/tuition/payments/${encodeURIComponent(paymentId)}/approve`, {
+    method: 'POST',
+    body: {},
+  });
+  if (!data?.success) throw new Error(data?.message || 'Duyệt giao dịch thất bại');
+  return data.data ?? data;
+};
+
+/**
+ * BGH từ chối một giao dịch thanh toán.
+ * POST /api/tuition/payments/:id/reject
+ */
+export const rejectTuitionPayment = async (paymentId, reason = '') => {
+  const data = await apiClient(`/tuition/payments/${encodeURIComponent(paymentId)}/reject`, {
+    method: 'POST',
+    body: { reason },
+  });
+  if (!data?.success) throw new Error(data?.message || 'Từ chối giao dịch thất bại');
+  return data.data ?? data;
+};
+
+// ── PBI-69: SystemSettingsPage mở rộng ─────────────────────────────────────
+
+/** Lấy danh sách liên kết phụ huynh-HS. GET /api/parent-students */
+export const fetchParentStudents = async () => {
+  try {
+    const data = await apiClient('/parent-students');
+    return data?.data ?? (Array.isArray(data) ? data : []);
+  } catch {
+    return [];
+  }
+};
+
+/** Tạo liên kết PH-HS. POST /api/parent-students */
+export const createParentStudentLink = async ({ parentUserId, studentCode }) => {
+  const data = await apiClient('/parent-students', {
+    method: 'POST',
+    body: { parentUserId, studentCode },
+  });
+  if (!data?.success) throw new Error(data?.message || 'Tạo liên kết thất bại');
+  return data.data ?? data;
+};
+
+/** Xóa liên kết PH-HS. DELETE /api/parent-students/:id */
+export const deleteParentStudentLink = async (id) => {
+  const data = await apiClient(`/parent-students/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  if (!data?.success) throw new Error(data?.message || 'Xóa liên kết thất bại');
   return data;
 };

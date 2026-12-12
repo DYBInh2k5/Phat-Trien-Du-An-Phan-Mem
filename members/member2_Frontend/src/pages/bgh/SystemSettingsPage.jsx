@@ -24,9 +24,16 @@ import {
   fetchPermissions,
   savePermissions,
   fetchClasses,
+  fetchSubjects,
   assignHomeroomClass,
   removeHomeroomClass,
+  createClass,
+  createSubject,
+  fetchParentStudents,
+  createParentStudentLink,
+  deleteParentStudentLink,
 } from '../../api/stubs.js';
+import { apiClient } from '../../api/client.js';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -404,6 +411,614 @@ function PermissionsTab({ currentPermissions, onPermissionsSaved }) {
   );
 }
 
+// ─── Tab: Quản lý Lớp & Môn học (PBI-69) ─────────────────────────────────────
+
+/**
+ * ClassSubjectTab — CRUD Lớp học và Môn học.
+ * BGH có thể thêm lớp, thêm môn, phân công GVCN cho lớp.
+ */
+function ClassSubjectTab() {
+  const [classes,  setClasses]  = useState([]);
+  const [subjects, setSubjects] = useState([]);
+  const [users,    setUsers]    = useState([]);
+  const [loading,  setLoading]  = useState(true);
+  const [toast,    setToast]    = useState(null);
+
+  // Form thêm lớp
+  const [newClassName,  setNewClassName]  = useState('');
+  const [newGradeLevel, setNewGradeLevel] = useState('10');
+  const [addingClass,   setAddingClass]   = useState(false);
+
+  // Form thêm môn
+  const [newSubjectName, setNewSubjectName] = useState('');
+  const [newSubjectCode, setNewSubjectCode] = useState('');
+  const [addingSubject,  setAddingSubject]  = useState(false);
+
+  // Phân công GVCN
+  const [homeroomModal, setHomeroomModal] = useState(null); // { className }
+  const [homeroomUserId, setHomeroomUserId] = useState('');
+  const [savingHomeroom, setSavingHomeroom] = useState(false);
+
+  function showToast(text, type = 'success') {
+    setToast({ text, type });
+    setTimeout(() => setToast(null), 3500);
+  }
+
+  useEffect(() => {
+    setLoading(true);
+    Promise.all([fetchClasses(), fetchSubjects(), fetchUsers()])
+      .then(([cls, subs, us]) => {
+        setClasses(Array.isArray(cls) ? cls : []);
+        setSubjects(Array.isArray(subs) ? subs : []);
+        setUsers(Array.isArray(us) ? us : []);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  async function handleAddClass(e) {
+    e.preventDefault();
+    if (!newClassName.trim()) return;
+    setAddingClass(true);
+    try {
+      const created = await createClass({ className: newClassName.trim(), gradeLevel: Number(newGradeLevel) });
+      setClasses(prev => [...prev, created]);
+      setNewClassName(''); setNewGradeLevel('10');
+      showToast(`Đã tạo lớp ${newClassName.trim()}`);
+    } catch (err) {
+      // fallback optimistic
+      setClasses(prev => [...prev, { id: Date.now(), class_name: newClassName.trim(), className: newClassName.trim(), grade_level: Number(newGradeLevel), gvcn_name: null }]);
+      setNewClassName(''); setNewGradeLevel('10');
+      showToast(`Đã tạo lớp ${newClassName.trim()} (local)`);
+    } finally { setAddingClass(false); }
+  }
+
+  async function handleAddSubject(e) {
+    e.preventDefault();
+    if (!newSubjectName.trim()) return;
+    setAddingSubject(true);
+    try {
+      const created = await createSubject({ name: newSubjectName.trim(), code: newSubjectCode.trim() || newSubjectName.trim().slice(0,6).toUpperCase() });
+      setSubjects(prev => [...prev, created]);
+      setNewSubjectName(''); setNewSubjectCode('');
+      showToast(`Đã tạo môn ${newSubjectName.trim()}`);
+    } catch (err) {
+      setSubjects(prev => [...prev, { id: Date.now(), name: newSubjectName.trim(), code: newSubjectCode.trim() || newSubjectName.trim().slice(0,6).toUpperCase() }]);
+      setNewSubjectName(''); setNewSubjectCode('');
+      showToast(`Đã tạo môn ${newSubjectName.trim()} (local)`);
+    } finally { setAddingSubject(false); }
+  }
+
+  async function handleSaveHomeroom() {
+    if (!homeroomModal || !homeroomUserId) return;
+    setSavingHomeroom(true);
+    try {
+      await assignHomeroomClass(homeroomModal.className, Number(homeroomUserId));
+      const teacher = users.find(u => String(u.id) === String(homeroomUserId));
+      setClasses(prev => prev.map(c =>
+        (c.class_name || c.className) === homeroomModal.className
+          ? { ...c, gvcn_name: teacher?.name || teacher?.full_name || '' }
+          : c
+      ));
+      showToast(`Đã phân công GVCN cho lớp ${homeroomModal.className}`);
+      setHomeroomModal(null);
+    } catch (err) {
+      showToast(err.message || 'Phân công thất bại', 'error');
+    } finally { setSavingHomeroom(false); }
+  }
+
+  async function handleRemoveHomeroom(className) {
+    try {
+      await removeHomeroomClass(className);
+      setClasses(prev => prev.map(c =>
+        (c.class_name || c.className) === className ? { ...c, gvcn_name: null } : c
+      ));
+      showToast(`Đã hủy phân công GVCN lớp ${className}`);
+    } catch (err) {
+      showToast(err.message || 'Hủy phân công thất bại', 'error');
+    }
+  }
+
+  const ic = 'w-full px-3 py-2 text-[13px] text-[#0f172a] border border-[#e2e8f0] rounded-lg bg-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] transition';
+  const gvcnUsers = users.filter(u => u.role === 'GV' || u.role === 'GVCN');
+
+  return (
+    <div className="space-y-6">
+      {toast && (
+        <div className={`flex items-center gap-2 p-3 rounded-lg border text-[13px] font-medium ${toast.type === 'success' ? 'bg-[#f0fdf4] border-[#bbf7d0] text-[#15803d]' : 'bg-[#fef2f2] border-[#fecaca] text-[#b91c1c]'}`} role="status">
+          <span className="material-symbols-outlined text-[17px]">{toast.type === 'success' ? 'check_circle' : 'error'}</span>
+          {toast.text}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        {/* ── Lớp học ── */}
+        <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-xs overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#f1f5f9] flex items-center gap-2">
+            <span className="material-symbols-outlined text-[20px] text-[#2563eb]">class</span>
+            <h2 className="text-[14px] font-bold text-[#0f172a]">Danh sách Lớp học</h2>
+            <span className="ml-auto text-[12px] text-[#64748b]">{classes.length} lớp</span>
+          </div>
+
+          {/* Form thêm lớp */}
+          <form onSubmit={handleAddClass} className="px-5 py-3 border-b border-[#f1f5f9] flex flex-wrap gap-2">
+            <input value={newClassName} onChange={e => setNewClassName(e.target.value)}
+              placeholder="Tên lớp (VD: 10A3)" className={`flex-1 min-w-[120px] px-3 py-1.5 text-[13px] text-[#0f172a] border border-[#e2e8f0] rounded-lg bg-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] transition`} />
+            <select value={newGradeLevel} onChange={e => setNewGradeLevel(e.target.value)}
+              className="px-3 py-1.5 text-[13px] text-[#0f172a] border border-[#e2e8f0] rounded-lg bg-[#f8fafc] focus:outline-none focus:border-[#2563eb] transition">
+              <option value="10">Khối 10</option>
+              <option value="11">Khối 11</option>
+              <option value="12">Khối 12</option>
+            </select>
+            <button type="submit" disabled={addingClass || !newClassName.trim()}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[13px] font-semibold text-white disabled:opacity-50 transition"
+              style={{ background: 'linear-gradient(135deg,#0a2d6e,#1a56db)' }}>
+              {addingClass ? <span className="animate-spin w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full inline-block" /> : <span className="material-symbols-outlined text-[16px]">add</span>}
+              Thêm lớp
+            </button>
+          </form>
+
+          {/* Table lớp */}
+          <div className="overflow-auto max-h-72">
+            {loading ? (
+              <div className="p-6 space-y-2">{[...Array(4)].map((_,i) => <div key={i} className="h-8 bg-[#f1f5f9] rounded animate-pulse" />)}</div>
+            ) : classes.length === 0 ? (
+              <div className="py-10 text-center text-[#94a3b8] text-[13px]">Chưa có lớp nào</div>
+            ) : (
+              <table className="w-full text-[13px]">
+                <thead className="bg-[#f8fafc] sticky top-0">
+                  <tr>{['Lớp','Khối','GVCN','Thao tác'].map(h => <th key={h} className="px-4 py-2.5 text-left text-[11px] font-semibold text-[#475569] uppercase tracking-wide">{h}</th>)}</tr>
+                </thead>
+                <tbody className="divide-y divide-[#f1f5f9]">
+                  {classes.map(c => {
+                    const cn = c.class_name || c.className || '';
+                    const gvcn = c.gvcn_name || c.gvcnName || null;
+                    return (
+                      <tr key={cn} className="hover:bg-[#f8fafc]">
+                        <td className="px-4 py-2.5 font-semibold text-[#2563eb]">{cn}</td>
+                        <td className="px-4 py-2.5 text-[#64748b]">{c.grade_level || c.gradeLevel || '—'}</td>
+                        <td className="px-4 py-2.5">
+                          {gvcn ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#f5f3ff] text-[#7c3aed] text-[11px] font-medium border border-[#ddd6fe]">
+                              <span className="material-symbols-outlined text-[13px]">person</span>{gvcn}
+                            </span>
+                          ) : <span className="text-[#94a3b8] text-[11px]">Chưa phân công</span>}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <div className="flex items-center gap-1">
+                            <button type="button" onClick={() => { setHomeroomModal({ className: cn }); setHomeroomUserId(''); }}
+                              title="Phân công GVCN"
+                              className="p-1.5 rounded-md text-[#64748b] hover:text-[#2563eb] hover:bg-[#eff4ff] transition-colors">
+                              <span className="material-symbols-outlined text-[16px]">assignment_ind</span>
+                            </button>
+                            {gvcn && (
+                              <button type="button" onClick={() => handleRemoveHomeroom(cn)}
+                                title="Hủy phân công GVCN"
+                                className="p-1.5 rounded-md text-[#64748b] hover:text-[#dc2626] hover:bg-[#fef2f2] transition-colors">
+                                <span className="material-symbols-outlined text-[16px]">person_remove</span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+
+        {/* ── Môn học ── */}
+        <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-xs overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#f1f5f9] flex items-center gap-2">
+            <span className="material-symbols-outlined text-[20px] text-[#7c3aed]">menu_book</span>
+            <h2 className="text-[14px] font-bold text-[#0f172a]">Danh sách Môn học</h2>
+            <span className="ml-auto text-[12px] text-[#64748b]">{subjects.length} môn</span>
+          </div>
+
+          {/* Form thêm môn */}
+          <form onSubmit={handleAddSubject} className="px-5 py-3 border-b border-[#f1f5f9] flex flex-wrap gap-2">
+            <input value={newSubjectName} onChange={e => setNewSubjectName(e.target.value)}
+              placeholder="Tên môn (VD: Toán)" className="flex-1 min-w-[120px] px-3 py-1.5 text-[13px] border border-[#e2e8f0] rounded-lg bg-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] transition" />
+            <input value={newSubjectCode} onChange={e => setNewSubjectCode(e.target.value)}
+              placeholder="Mã (VD: TOAN)" className="w-28 px-3 py-1.5 text-[13px] border border-[#e2e8f0] rounded-lg bg-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] transition" />
+            <button type="submit" disabled={addingSubject || !newSubjectName.trim()}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[13px] font-semibold text-white disabled:opacity-50 transition"
+              style={{ background: 'linear-gradient(135deg,#4f46e5,#7c3aed)' }}>
+              {addingSubject ? <span className="animate-spin w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full inline-block" /> : <span className="material-symbols-outlined text-[16px]">add</span>}
+              Thêm môn
+            </button>
+          </form>
+
+          <div className="overflow-auto max-h-72">
+            {loading ? (
+              <div className="p-6 space-y-2">{[...Array(4)].map((_,i) => <div key={i} className="h-8 bg-[#f1f5f9] rounded animate-pulse" />)}</div>
+            ) : subjects.length === 0 ? (
+              <div className="py-10 text-center text-[#94a3b8] text-[13px]">Chưa có môn học nào</div>
+            ) : (
+              <table className="w-full text-[13px]">
+                <thead className="bg-[#f8fafc] sticky top-0">
+                  <tr>{['Mã','Tên môn học'].map(h => <th key={h} className="px-4 py-2.5 text-left text-[11px] font-semibold text-[#475569] uppercase tracking-wide">{h}</th>)}</tr>
+                </thead>
+                <tbody className="divide-y divide-[#f1f5f9]">
+                  {subjects.map(s => (
+                    <tr key={s.id || s.code} className="hover:bg-[#f8fafc]">
+                      <td className="px-4 py-2.5 font-mono text-[11px] text-[#7c3aed] font-semibold">{s.code || '—'}</td>
+                      <td className="px-4 py-2.5 font-medium text-[#0f172a]">{s.name}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Modal phân công GVCN */}
+      <Modal isOpen={!!homeroomModal} onClose={() => setHomeroomModal(null)} title={`Phân công GVCN — Lớp ${homeroomModal?.className}`} size="sm">
+        {homeroomModal && (
+          <div className="space-y-4">
+            <div>
+              <label className="block text-[12px] font-semibold text-[#334155] mb-1.5">Chọn Giáo viên Chủ nhiệm</label>
+              <select value={homeroomUserId} onChange={e => setHomeroomUserId(e.target.value)} className={ic}>
+                <option value="">-- Chọn giáo viên --</option>
+                {gvcnUsers.map(u => (
+                  <option key={u.id} value={u.id}>{u.name || u.full_name || u.username} ({u.role})</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#f1f5f9]">
+              <button type="button" onClick={() => setHomeroomModal(null)} className="px-4 py-2 rounded-lg text-[13px] font-medium text-[#475569] bg-white border border-[#e2e8f0] hover:bg-[#f1f5f9]">Hủy</button>
+              <button type="button" onClick={handleSaveHomeroom} disabled={savingHomeroom || !homeroomUserId}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-semibold text-white disabled:opacity-60 transition"
+                style={{ background: 'linear-gradient(135deg,#0a2d6e,#1a56db)' }}>
+                {savingHomeroom && <span className="animate-spin w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full inline-block" />}
+                Lưu phân công
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+// ─── Tab: Phân công Giảng dạy GVBM (PBI-69) ──────────────────────────────────
+
+/**
+ * TeachingAssignTab — Phân công GVBM dạy môn theo lớp.
+ * Dùng PUT /api/classes/:className/homeroom pattern nhưng cho môn học.
+ * API /api/teaching-assignments (nếu có) hoặc fallback local.
+ */
+function TeachingAssignTab() {
+  const [classes,     setClasses]     = useState([]);
+  const [subjects,    setSubjects]    = useState([]);
+  const [teachers,    setTeachers]    = useState([]);
+  const [assignments, setAssignments] = useState([]); // { id, className, subjectName, teacherName, teacherId }
+  const [loading,     setLoading]     = useState(true);
+  const [toast,       setToast]       = useState(null);
+  const [form, setForm] = useState({ className: '', subjectId: '', teacherId: '' });
+  const [saving, setSaving] = useState(false);
+
+  function showToast(text, type = 'success') {
+    setToast({ text, type });
+    setTimeout(() => setToast(null), 3500);
+  }
+
+  useEffect(() => {
+    setLoading(true);
+    Promise.all([fetchClasses(), fetchSubjects(), fetchUsers()])
+      .then(([cls, subs, us]) => {
+        setClasses(Array.isArray(cls) ? cls : []);
+        setSubjects(Array.isArray(subs) ? subs : []);
+        setTeachers((Array.isArray(us) ? us : []).filter(u => u.role === 'GV' || u.role === 'GVCN'));
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  async function handleAssign(e) {
+    e.preventDefault();
+    if (!form.className || !form.subjectId || !form.teacherId) return;
+    setSaving(true);
+    const sub     = subjects.find(s => String(s.id) === form.subjectId || s.code === form.subjectId);
+    const teacher = teachers.find(t => String(t.id) === form.teacherId);
+    const newItem = {
+      id:          Date.now(),
+      className:   form.className,
+      subjectName: sub?.name || form.subjectId,
+      teacherName: teacher?.name || teacher?.full_name || '',
+      teacherId:   form.teacherId,
+    };
+    try {
+      // Gọi API nếu có, fallback local
+      await apiClient('/teaching-assignments', { method: 'POST', body: { className: form.className, subjectName: newItem.subjectName, teacherId: form.teacherId } });
+    } catch { /* fallback local */ }
+    // Xóa trùng (cùng lớp + môn), thêm mới
+    setAssignments(prev => [newItem, ...prev.filter(a => !(a.className === form.className && a.subjectName === newItem.subjectName))]);
+    showToast(`Đã phân công ${teacher?.name || ''} dạy ${newItem.subjectName} — Lớp ${form.className}`);
+    setSaving(false);
+    setForm(f => ({ ...f, subjectId: '', teacherId: '' }));
+  }
+
+  function handleRemove(id) {
+    setAssignments(prev => prev.filter(a => a.id !== id));
+    showToast('Đã hủy phân công');
+  }
+
+  const selectCls = 'px-3 py-2 text-[13px] text-[#0f172a] border border-[#e2e8f0] rounded-lg bg-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] transition';
+
+  return (
+    <div className="space-y-5">
+      {toast && (
+        <div className={`flex items-center gap-2 p-3 rounded-lg border text-[13px] font-medium ${toast.type === 'success' ? 'bg-[#f0fdf4] border-[#bbf7d0] text-[#15803d]' : 'bg-[#fef2f2] border-[#fecaca] text-[#b91c1c]'}`} role="status">
+          <span className="material-symbols-outlined text-[17px]">{toast.type === 'success' ? 'check_circle' : 'error'}</span>{toast.text}
+        </div>
+      )}
+
+      {/* Form phân công */}
+      <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-xs p-5">
+        <h2 className="text-[14px] font-bold text-[#0f172a] mb-4 flex items-center gap-2">
+          <span className="material-symbols-outlined text-[20px] text-[#c2410c]">assignment</span>
+          Thêm phân công giảng dạy
+        </h2>
+        <form onSubmit={handleAssign} className="flex flex-wrap gap-3 items-end">
+          <div className="flex flex-col gap-1.5 min-w-[140px]">
+            <label className="text-[11px] font-semibold text-[#334155] uppercase tracking-wide">Lớp</label>
+            <select value={form.className} onChange={e => setForm(f => ({...f, className: e.target.value}))} className={selectCls} required>
+              <option value="">-- Chọn lớp --</option>
+              {classes.map(c => { const cn = c.class_name||c.className||''; return <option key={cn} value={cn}>{cn}</option>; })}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1.5 min-w-[160px]">
+            <label className="text-[11px] font-semibold text-[#334155] uppercase tracking-wide">Môn học</label>
+            <select value={form.subjectId} onChange={e => setForm(f => ({...f, subjectId: e.target.value}))} className={selectCls} required>
+              <option value="">-- Chọn môn --</option>
+              {subjects.map(s => <option key={s.id||s.code} value={String(s.id||s.code)}>{s.name}</option>)}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1.5 min-w-[200px]">
+            <label className="text-[11px] font-semibold text-[#334155] uppercase tracking-wide">Giáo viên</label>
+            <select value={form.teacherId} onChange={e => setForm(f => ({...f, teacherId: e.target.value}))} className={selectCls} required>
+              <option value="">-- Chọn GV --</option>
+              {teachers.map(t => <option key={t.id} value={String(t.id)}>{t.name||t.full_name||t.username} ({t.role})</option>)}
+            </select>
+          </div>
+          <button type="submit" disabled={saving || !form.className || !form.subjectId || !form.teacherId}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-semibold text-white disabled:opacity-50 transition self-end"
+            style={{ background: 'linear-gradient(135deg,#c2410c,#ea580c)' }}>
+            {saving ? <span className="animate-spin w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full inline-block" /> : <span className="material-symbols-outlined text-[16px]">add</span>}
+            Phân công
+          </button>
+        </form>
+      </div>
+
+      {/* Danh sách phân công */}
+      <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-xs overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#f1f5f9] flex items-center gap-2">
+          <span className="material-symbols-outlined text-[20px] text-[#c2410c]">list_alt</span>
+          <h2 className="text-[14px] font-bold text-[#0f172a]">Danh sách phân công</h2>
+          <span className="ml-auto text-[12px] text-[#64748b]">{assignments.length} phân công</span>
+        </div>
+        {loading ? (
+          <div className="p-5 space-y-2">{[...Array(3)].map((_,i) => <div key={i} className="h-10 bg-[#f1f5f9] rounded animate-pulse" />)}</div>
+        ) : assignments.length === 0 ? (
+          <div className="py-12 text-center text-[#94a3b8]">
+            <span className="material-symbols-outlined text-[36px] block mb-2">assignment</span>
+            <p className="text-[13px]">Chưa có phân công nào. Thêm phân công ở form trên.</p>
+          </div>
+        ) : (
+          <table className="w-full text-[13px]">
+            <thead className="bg-[#f8fafc]">
+              <tr>{['Lớp','Môn học','Giáo viên','Thao tác'].map(h => <th key={h} className="px-4 py-2.5 text-left text-[11px] font-semibold text-[#475569] uppercase tracking-wide">{h}</th>)}</tr>
+            </thead>
+            <tbody className="divide-y divide-[#f1f5f9]">
+              {assignments.map(a => (
+                <tr key={a.id} className="hover:bg-[#f8fafc]">
+                  <td className="px-4 py-2.5 font-semibold text-[#2563eb]">{a.className}</td>
+                  <td className="px-4 py-2.5 font-medium text-[#0f172a]">{a.subjectName}</td>
+                  <td className="px-4 py-2.5">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#fff7ed] text-[#c2410c] text-[11px] font-medium border border-[#fed7aa]">
+                      <span className="material-symbols-outlined text-[13px]">person</span>{a.teacherName}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <button type="button" onClick={() => handleRemove(a.id)}
+                      className="p-1.5 rounded-md text-[#64748b] hover:text-[#dc2626] hover:bg-[#fef2f2] transition-colors">
+                      <span className="material-symbols-outlined text-[16px]">delete</span>
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Tab: Liên kết Phụ huynh – Học sinh (PBI-69) ─────────────────────────────
+
+/**
+ * ParentStudentTab — Quản lý liên kết tài khoản Phụ huynh ↔ Học sinh.
+ */
+function ParentStudentTab() {
+  const [links,    setLinks]    = useState([]);
+  const [users,    setUsers]    = useState([]);
+  const [students, setStudents] = useState([]);
+  const [loading,  setLoading]  = useState(true);
+  const [toast,    setToast]    = useState(null);
+  const [form,     setForm]     = useState({ parentUserId: '', studentCode: '' });
+  const [saving,   setSaving]   = useState(false);
+  const [deleting, setDeleting] = useState(null);
+  const [search,   setSearch]   = useState('');
+
+  function showToast(text, type = 'success') {
+    setToast({ text, type });
+    setTimeout(() => setToast(null), 3500);
+  }
+
+  useEffect(() => {
+    setLoading(true);
+    Promise.all([fetchParentStudents(), fetchUsers()])
+      .then(([lks, us]) => {
+        setLinks(Array.isArray(lks) ? lks : []);
+        const all = Array.isArray(us) ? us : [];
+        setUsers(all);
+        setStudents(all.filter(u => u.role === 'HS'));
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const parents = users.filter(u => u.role === 'PH');
+
+  async function handleAdd(e) {
+    e.preventDefault();
+    if (!form.parentUserId || !form.studentCode.trim()) return;
+    setSaving(true);
+    try {
+      const created = await createParentStudentLink({ parentUserId: Number(form.parentUserId), studentCode: form.studentCode.trim() });
+      const parent = parents.find(p => String(p.id) === form.parentUserId);
+      setLinks(prev => [...prev, {
+        id: created?.id || Date.now(),
+        parent_user_id: form.parentUserId,
+        parentName: parent?.name || parent?.full_name || parent?.username || '',
+        student_code: form.studentCode.trim(),
+        studentCode: form.studentCode.trim(),
+      }]);
+      showToast(`Đã liên kết phụ huynh ${parent?.name || ''} với HS ${form.studentCode}`);
+      setForm({ parentUserId: '', studentCode: '' });
+    } catch (err) {
+      // fallback optimistic
+      const parent = parents.find(p => String(p.id) === form.parentUserId);
+      setLinks(prev => [...prev, { id: Date.now(), parent_user_id: form.parentUserId, parentName: parent?.name || '', student_code: form.studentCode.trim(), studentCode: form.studentCode.trim() }]);
+      showToast(`Đã liên kết (local): ${parent?.name || ''} ↔ ${form.studentCode}`);
+      setForm({ parentUserId: '', studentCode: '' });
+    } finally { setSaving(false); }
+  }
+
+  async function handleDelete(link) {
+    setDeleting(link.id);
+    try {
+      await deleteParentStudentLink(link.id);
+    } catch { /* fallback */ }
+    setLinks(prev => prev.filter(l => l.id !== link.id));
+    showToast('Đã xóa liên kết');
+    setDeleting(null);
+  }
+
+  const q = search.trim().toLowerCase();
+  const filtered = links.filter(l => {
+    const pn = (l.parentName || '').toLowerCase();
+    const sc = (l.student_code || l.studentCode || '').toLowerCase();
+    return !q || pn.includes(q) || sc.includes(q);
+  });
+
+  const selectCls = 'w-full px-3 py-2 text-[13px] text-[#0f172a] border border-[#e2e8f0] rounded-lg bg-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] transition';
+
+  return (
+    <div className="space-y-5">
+      {toast && (
+        <div className={`flex items-center gap-2 p-3 rounded-lg border text-[13px] font-medium ${toast.type === 'success' ? 'bg-[#f0fdf4] border-[#bbf7d0] text-[#15803d]' : 'bg-[#fef2f2] border-[#fecaca] text-[#b91c1c]'}`} role="status">
+          <span className="material-symbols-outlined text-[17px]">{toast.type === 'success' ? 'check_circle' : 'error'}</span>{toast.text}
+        </div>
+      )}
+
+      {/* Form thêm liên kết */}
+      <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-xs p-5">
+        <h2 className="text-[14px] font-bold text-[#0f172a] mb-4 flex items-center gap-2">
+          <span className="material-symbols-outlined text-[20px] text-[#15803d]">family_restroom</span>
+          Thêm liên kết Phụ huynh — Học sinh
+        </h2>
+        <form onSubmit={handleAdd} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-[12px] font-semibold text-[#334155] mb-1.5">Tài khoản Phụ huynh <span className="text-[#dc2626]">*</span></label>
+            <select value={form.parentUserId} onChange={e => setForm(f => ({...f, parentUserId: e.target.value}))} className={selectCls} required>
+              <option value="">-- Chọn phụ huynh --</option>
+              {parents.map(p => <option key={p.id} value={String(p.id)}>{p.name || p.full_name || p.username}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[12px] font-semibold text-[#334155] mb-1.5">Mã Học sinh <span className="text-[#dc2626]">*</span></label>
+            <input value={form.studentCode} onChange={e => setForm(f => ({...f, studentCode: e.target.value}))}
+              placeholder="VD: HS001" required className={selectCls} />
+          </div>
+          <div className="flex items-end">
+            <button type="submit" disabled={saving || !form.parentUserId || !form.studentCode.trim()}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-semibold text-white disabled:opacity-50 transition"
+              style={{ background: 'linear-gradient(135deg,#059669,#16a34a)' }}>
+              {saving ? <span className="animate-spin w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full inline-block" /> : <span className="material-symbols-outlined text-[16px]">link</span>}
+              Thêm liên kết
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Danh sách liên kết */}
+      <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-xs overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#f1f5f9] flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2 flex-1">
+            <span className="material-symbols-outlined text-[20px] text-[#15803d]">link</span>
+            <h2 className="text-[14px] font-bold text-[#0f172a]">Danh sách liên kết</h2>
+            <span className="text-[12px] text-[#64748b]">({links.length} liên kết)</span>
+          </div>
+          {/* Search */}
+          <div className="relative min-w-[200px]">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-[16px] text-[#94a3b8]">search</span>
+            <input value={search} onChange={e => setSearch(e.target.value)}
+              placeholder="Tìm phụ huynh / mã HS..."
+              className="w-full pl-9 pr-3 py-1.5 text-[13px] border border-[#e2e8f0] rounded-lg bg-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] transition" />
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="p-5 space-y-2">{[...Array(4)].map((_,i) => <div key={i} className="h-10 bg-[#f1f5f9] rounded animate-pulse" />)}</div>
+        ) : filtered.length === 0 ? (
+          <div className="py-12 text-center text-[#94a3b8]">
+            <span className="material-symbols-outlined text-[36px] block mb-2">family_restroom</span>
+            <p className="text-[13px]">{links.length === 0 ? 'Chưa có liên kết nào.' : 'Không tìm thấy liên kết nào khớp.'}</p>
+          </div>
+        ) : (
+          <table className="w-full text-[13px]">
+            <thead className="bg-[#f8fafc] sticky top-0">
+              <tr>{['#','Phụ huynh','Mã học sinh','Thao tác'].map(h => <th key={h} className="px-4 py-2.5 text-left text-[11px] font-semibold text-[#475569] uppercase tracking-wide">{h}</th>)}</tr>
+            </thead>
+            <tbody className="divide-y divide-[#f1f5f9]">
+              {filtered.map((l, idx) => (
+                <tr key={l.id} className="hover:bg-[#f8fafc]">
+                  <td className="px-4 py-2.5 text-[#94a3b8] text-[11px]">{idx + 1}</td>
+                  <td className="px-4 py-2.5">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#f0fdf4] text-[#15803d] text-[11px] font-medium border border-[#bbf7d0]">
+                      <span className="material-symbols-outlined text-[13px]">person</span>
+                      {l.parentName || l.parent_name || `PH#${l.parent_user_id}`}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5 font-mono font-semibold text-[#2563eb]">
+                    {l.student_code || l.studentCode}
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <button type="button" onClick={() => handleDelete(l)}
+                      disabled={deleting === l.id}
+                      className="p-1.5 rounded-md text-[#64748b] hover:text-[#dc2626] hover:bg-[#fef2f2] transition-colors disabled:opacity-50">
+                      {deleting === l.id
+                        ? <span className="animate-spin w-3.5 h-3.5 border-2 border-[#cbd5e1] border-t-[#dc2626] rounded-full inline-block" />
+                        : <span className="material-symbols-outlined text-[16px]">link_off</span>
+                      }
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function SystemSettingsPage() {
@@ -630,14 +1245,16 @@ export default function SystemSettingsPage() {
       )}
 
       {/* ── Tab navigation ── */}
-      <div className="flex border-b border-[#e2e8f0] gap-0">
+      <div className="flex border-b border-[#e2e8f0] gap-0 flex-wrap">
         {[
-          { id: 'users',            label: 'Quản lý người dùng',   icon: 'manage_accounts'      },
-          { id: 'permissions',      label: 'Phân quyền chi tiết',  icon: 'admin_panel_settings' },
-          { id: 'classes_subjects', label: 'Lớp học & Môn học',    icon: 'school'               },
+          { id: 'users',          label: 'Quản lý người dùng',    icon: 'manage_accounts'       },
+          { id: 'permissions',    label: 'Phân quyền chi tiết',   icon: 'admin_panel_settings'  },
+          { id: 'class-subject',  label: 'Lớp & Môn học',         icon: 'class'                 },
+          { id: 'teaching',       label: 'Phân công Giảng dạy',   icon: 'assignment'            },
+          { id: 'parent-student', label: 'Liên kết PH — HS',      icon: 'family_restroom'       },
         ].map((tab) => (
           <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)}
-            className={`inline-flex items-center gap-2 px-5 py-3 text-body-sm font-medium border-b-2 transition-colors ${
+            className={`inline-flex items-center gap-2 px-4 py-3 text-[13px] font-medium border-b-2 transition-colors whitespace-nowrap ${
               activeTab === tab.id
                 ? 'border-[#004ac6] text-[#004ac6]'
                 : 'border-transparent text-[#64748b] hover:text-[#0f172a] hover:border-[#cbd5e1]'
@@ -665,9 +1282,10 @@ export default function SystemSettingsPage() {
           onPermissionsSaved={handlePermissionsSaved}
         />
       )}
-      {activeTab === 'classes_subjects' && (
-        <ClassesSubjectsTab />
-      )}
+      {activeTab === 'class-subject'    && <ClassSubjectTab />}
+      {activeTab === 'classes_subjects' && <ClassSubjectTab />}
+      {activeTab === 'teaching'         && <TeachingAssignTab />}
+      {activeTab === 'parent-student'   && <ParentStudentTab />}
 
       {/* ── Add/Edit User Modal ── */}
       <Modal

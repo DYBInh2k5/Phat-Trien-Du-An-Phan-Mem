@@ -258,4 +258,18 @@ Trong buổi rà soát cùng Member 3 và Leader, nhóm đã tiến hành đối
    - **Backend & Frontend**: cập nhật `Subject.js`, `SubjectRepository.js` (kèm `deduplicateSubjects()` lọc trùng bộ mã cũ/mới), `GradeBook.js`, `GradeBookService.js`, `GradebookPage.jsx` (chọn `Đ`/`CĐ`), `StudentGradebookPage.jsx` (loại trừ môn nhận xét khỏi GPA).
    - **Kiểm thử**: bổ sung 4 tests `KAN-160` (`tuition-payment.test.js`) và 5 tests `KAN-150` (`gradebook.test.js`), đạt **106/106** Backend Unit Tests PASS, **13/13** Frontend Vitest PASS, Vite production build PASS.
 
+---
+
+## IX. Cập Nhật Đồng Bộ Frontend & Chuẩn Hóa Logic Học Phí Ngày 12/12/2026 (Nhánh `pr/my-contributions`)
+
+1. **Giải quyết xung đột & Đồng bộ nhánh đóng góp Frontend (`pr/my-contributions` ← `main` + `upstream/main`)**:
+   - Gộp sạch xung đột tại `package-lock.json` (`@vercel/analytics`, `@vercel/speed-insights`, `autoprefixer ^10.7.1`), `exportEngine.js` (giữ đồng thời bộ hàm Excel học phí và `exportMembersToCSV`), `StudentGradebookPage.jsx` (kết hợp biểu đồ Recharts với xử lý môn nhận xét `Đ`/`CĐ` theo `KAN-150`), và `BGHTuitionPage.jsx`.
+   - Khôi phục import `../api/stubs.js` tại `ClassesSubjectsTab.jsx` và chuẩn hóa helper `createStub` trong `stubs.js`.
+2. **Chuẩn hóa toàn diện logic trạng thái thanh toán & UX tại `BGHTuitionPage.jsx`**:
+   - Bổ sung 2 hàm dùng chung `getTuitionAmounts(record)` và `isTuitionPaid(record)` (hỗ trợ cả `snake_case` & `camelCase`, tránh tính nhầm khoản `0đ` là đã thanh toán), áp dụng đồng nhất cho `kpi`, bộ lọc `filtered`, bảng dữ liệu, xuất Excel `exportTuitionExcel`, nút `Demo VietQR` và `handleApprove` (cập nhật cả `amount_paid`/`amountPaid` và so khớp ID qua `String(...)`).
+   - Sửa `DeleteConfirmModal` hiển thị thông báo lỗi thực tế từ backend (`setDelErr`) thay vì tự xóa lạc quan; giữ hiển thị nút thao tác (`Sửa`/`Xóa`/`VietQR`) và vô hiệu hóa nút xóa khi khoản thu đã phát sinh thanh toán; cập nhật nhãn KPI thành `khoản thu đã thanh toán` / `khoản thu chưa thanh toán`.
+3. **Kiểm chứng Build & Test Frontend**:
+   - `vite build` (`members/member2_Frontend`): **PASS** (`696 modules transformed`).
+   - `vitest run` (`members/member2_Frontend`): **13/13 PASS** (3/3 test files).
+
 
