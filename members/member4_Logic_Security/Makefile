@@ -1,21 +1,20 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-# DB dùng cho integration test (test XOÁ users/grade_books/attendances -> dùng DB riêng!)
-TEST_DATABASE_URL ?= postgres://postgres:postgres@localhost:5432/htqllh
+# Integration test cần Postgres LOCAL có quyền CREATE DATABASE (mỗi file test tự tạo DB tạm).
+TEST_DATABASE_URL ?= postgres://htqllh:htqllh_dev@localhost:5432/postgres
 export TEST_DATABASE_URL
 
-.PHONY: help install up down logs db-init seed seed-demo dev start \
-	lint lint-fix format format-check test test-unit test-integration \
-	coverage coverage-unit coverage-html postman postman-run ci clean
+.PHONY: help install up down logs db-migrate db-status db-setup db-reset seed seed-demo dev start check check-fix \
+	test test-unit test-integration coverage audit openapi postman postman-run verify clean
 
 help: ## Liệt kê các lệnh
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
-install: ## Cài dependencies
-	npm install
+install: ## Cài dependencies đúng lockfile
+	npm ci
 
-up: ## Bật Postgres (docker compose)
+up: ## Bật Postgres local (docker compose)
 	docker compose up -d
 
 down: ## Tắt docker compose
@@ -24,58 +23,62 @@ down: ## Tắt docker compose
 logs: ## Xem log docker compose
 	docker compose logs -f
 
-db-init: ## Áp dụng db/schema.sql
-	npm run db:init
+db-migrate: ## Áp migration chưa chạy (Neon: dùng DIRECT_DATABASE_URL)
+	npm run db:migrate
+
+db-status: ## Trạng thái migration
+	npm run db:migrate:status
+
+db-setup: ## Migrate + seed demo
+	npm run db:setup
+
+db-reset: ## XÓA SẠCH database dev (hỏi lại, chặn production)
+	npm run db:reset
 
 seed: ## Seed tài khoản ADMIN
-	npm run seed:admin
+	npm run seed
 
-seed-demo: ## Seed ADMIN + dữ liệu demo (GV, HS, PH)
+seed-demo: ## Seed ADMIN + dữ liệu demo (BGH, GV, HS, PH)
 	npm run seed:demo
 
 dev: ## Chạy server (watch)
 	npm run dev
 
-start: ## Chạy server production
+start: ## Chạy server
 	npm start
 
-lint: ## ESLint
-	npm run lint
+check: ## Biome lint + format (không sửa)
+	npm run ci:check
 
-lint-fix: ## ESLint --fix
-	npm run lint:fix
+check-fix: ## Biome tự sửa
+	npm run check:fix
 
-format: ## Prettier --write
-	npm run format
-
-format-check: ## Prettier --check
-	npm run format:check
-
-test: ## Toàn bộ test (cần TEST_DATABASE_URL)
+test: ## Toàn bộ test
 	npm test
 
 test-unit: ## Unit test (không cần DB)
 	npm run test:unit
 
-test-integration: ## Integration test (cần DB)
+test-integration: ## Integration test (cần TEST_DATABASE_URL)
 	npm run test:integration
 
-coverage: ## Coverage native Node + báo cáo HTML (coverage/index.html)
+coverage: ## Coverage + HTML (coverage/index.html)
 	npm run test:coverage
 
-coverage-unit: ## Coverage chỉ unit test (không ngưỡng)
-	npm run test:coverage:unit
+audit: ## Kiểm tra CVE (npm audit)
+	npm run audit
 
-coverage-html: ## Dựng lại HTML từ coverage/lcov.info
-	npm run coverage:html
+openapi: ## Xuất docs/openapi.json
+	npm run openapi
 
-postman: ## Sinh lại Postman collection
-	npm run postman:generate
+postman: ## Sinh lại Postman collection từ route
+	npm run postman
 
 postman-run: ## Chạy Postman collection bằng newman (server phải đang chạy)
 	npm run postman:run
 
-ci: lint format-check coverage ## Lint + format + coverage (như CI)
+verify: ## Biome + audit + coverage (giống CI sau này)
+	npm run verify
 
 clean: ## Xoá coverage/
 	rm -rf coverage

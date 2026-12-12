@@ -1,26 +1,18 @@
 import { z } from 'zod';
 
-export const idParamSchema = z.strictObject({
-  id: z.coerce.number().int().positive(),
-});
+export const uuidSchema = z.uuid({ message: 'Phải là UUID hợp lệ' });
 
-export const semesterSchema = z.enum(['HK1', 'HK2']);
-
-export const schoolYearSchema = z
-  .string()
-  .regex(/^\d{4}-\d{4}$/, 'schoolYear phải có dạng YYYY-YYYY')
-  .refine((value) => Number(value.slice(5)) === Number(value.slice(0, 4)) + 1, {
-    message: 'Năm sau phải bằng năm trước + 1 (vd 2025-2026)',
-  });
+export const idParamSchema = z.strictObject({ id: uuidSchema });
 
 export const dateStringSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày phải có dạng YYYY-MM-DD')
-  .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), {
-    message: 'Ngày không hợp lệ',
-  });
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+  }, 'Ngày không hợp lệ');
 
-/** Điểm 0-10, tối đa 1 chữ số thập phân. */
+/** Điểm 0-10, tối đa 1 chữ số thập phân (khớp numeric(3,1)). */
 export const scoreSchema = z
   .number()
   .min(0, 'Điểm phải từ 0 đến 10')
@@ -38,3 +30,24 @@ export const passwordSchema = z
   .refine((value) => /[A-Za-z]/.test(value) && /\d/.test(value), {
     message: 'Mật khẩu phải có cả chữ và số',
   });
+
+/** URL ảnh (avatar, ảnh hồ sơ, file đính kèm): chỉ https, khớp CHECK của DB. */
+export const imageUrlSchema = z
+  .url({ protocol: /^https$/, message: 'URL phải bắt đầu bằng https://' })
+  .max(2048);
+
+export const phoneSchema = z
+  .string()
+  .trim()
+  .regex(/^[0-9]{9,11}$/, 'Số điện thoại gồm 9-11 chữ số');
+
+export const studentCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9][A-Z0-9_-]{1,29}$/, 'Mã học sinh gồm A-Z, 0-9, _ - (2-30 ký tự)');
+
+export const booleanQuery = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((value) => value === 'true');

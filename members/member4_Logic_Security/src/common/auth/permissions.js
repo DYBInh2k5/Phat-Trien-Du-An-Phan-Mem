@@ -1,35 +1,64 @@
+/** Role lưu trong user_roles. GVCN KHÔNG là role: suy ra từ homeroom_assignments. */
 export const ROLES = Object.freeze({
   ADMIN: 'ADMIN',
-  TEACHER: 'TEACHER',
-  STUDENT: 'STUDENT',
-  PARENT: 'PARENT',
+  BGH: 'BGH',
+  GV: 'GV',
+  HS: 'HS',
+  PH: 'PH',
 });
 
 export const ALL_ROLES = Object.freeze(Object.values(ROLES));
+const { ADMIN, BGH, GV, HS, PH } = ROLES;
+const STAFF = Object.freeze([ADMIN, BGH, GV]);
+const MANAGERS = Object.freeze([ADMIN, BGH]);
 
-/** Không role nào được tự đăng ký. */
-export const SELF_REGISTER_ROLES = Object.freeze([]);
-
-/** Mọi role đều do Admin cấp tài khoản (POST /users); người dùng chỉ tự đăng nhập. */
-export const ADMIN_PROVISIONED_ROLES = ALL_ROLES;
-
-/** Tầng 1 của RBAC: role nào được gọi chức năng nào. Tầng 2 (ownership) nằm ở access-policy.js. */
+/**
+ * Tầng 1 của RBAC: role nào được gọi chức năng nào.
+ * Tầng 2 (ownership / BOLA: lớp nào, học sinh nào) nằm ở common/auth/scope.js và service.
+ */
 export const PERMISSIONS = Object.freeze({
-  'user:manage': Object.freeze([ROLES.ADMIN]),
+  'user:manage': Object.freeze([ADMIN]),
+  'catalog:read': ALL_ROLES,
+  'student:read': ALL_ROLES,
+  'student:write': MANAGERS,
+  'teaching:read': STAFF,
+  'teaching:manage': MANAGERS,
+  'gradebook:read': STAFF,
+  'gradebook:write': STAFF,
+  'gradebook:approve': MANAGERS,
+  'gradebook:lock': STAFF,
+  'gradebook:lock-all': MANAGERS,
+  'gradebook:unlock': MANAGERS,
   'grade:read': ALL_ROLES,
-  'grade:write': Object.freeze([ROLES.ADMIN, ROLES.TEACHER]),
-  'grade:delete': Object.freeze([ROLES.ADMIN, ROLES.TEACHER]),
-  'grade:restore': Object.freeze([ROLES.ADMIN]),
-  'grade:lock': Object.freeze([ROLES.ADMIN, ROLES.TEACHER]),
-  'grade:unlock': Object.freeze([ROLES.ADMIN]),
+  'attendance:read': ALL_ROLES,
+  'attendance:write': STAFF,
+  'leave:read': ALL_ROLES,
+  'leave:create': Object.freeze([HS, PH]),
+  'leave:review': STAFF,
+  'alert:read': STAFF,
+  'alert:act': STAFF,
+  'alert:create': MANAGERS,
+  'audit:read': MANAGERS,
+  'dashboard:bgh': MANAGERS,
+  'report:bgh': MANAGERS,
+  'dashboard:gvcn': STAFF,
   'conduct:read': ALL_ROLES,
-  'class:manage': Object.freeze([ROLES.ADMIN]),
+  'notification:read': ALL_ROLES,
 });
 
-export function hasPermission(role, permission) {
-  const allowed = PERMISSIONS[permission];
-  if (!allowed) {
+export function assertPermission(permission) {
+  if (!PERMISSIONS[permission]) {
     throw new Error(`Permission không tồn tại: ${permission}`);
   }
-  return allowed.includes(role);
 }
+
+/** @param {string[]} roles @param {string} permission */
+export function hasPermission(roles, permission) {
+  assertPermission(permission);
+  return roles.some((role) => PERMISSIONS[permission].includes(role));
+}
+
+export const hasRole = (actor, ...roles) => actor.roles.some((role) => roles.includes(role));
+
+/** ADMIN/BGH: xem và quản lý toàn trường. */
+export const isManager = (actor) => hasRole(actor, ADMIN, BGH);

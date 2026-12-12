@@ -20,6 +20,13 @@ const make = (status, code) => (message, details) =>
 /** Factory để ném lỗi gọn: throw Errors.notFound('Học sinh') */
 export const Errors = Object.freeze({
   badRequest: make(400, ERROR_CODES.BAD_REQUEST),
+  reasonRequired: (minLength) =>
+    new AppError({
+      status: 400,
+      code: ERROR_CODES.REASON_REQUIRED,
+      message: `Cần nhập lý do tối thiểu ${minLength} ký tự`,
+      details: { minLength },
+    }),
   unauthenticated: (message = 'Chưa đăng nhập hoặc token không hợp lệ') =>
     new AppError({ status: 401, code: ERROR_CODES.UNAUTHENTICATED, message }),
   tokenExpired: () =>
@@ -38,25 +45,14 @@ export const Errors = Object.freeze({
     }),
   forbidden: (message = 'Bạn không có quyền thực hiện thao tác này') =>
     new AppError({ status: 403, code: ERROR_CODES.FORBIDDEN, message }),
+  /** Tài khoản/role ADMIN được bảo vệ: không thu hồi role ADMIN, không xóa tài khoản ADMIN. */
+  adminProtected: (message) =>
+    new AppError({ status: 403, code: ERROR_CODES.ADMIN_PROTECTED, message }),
   notFound: (what = 'Tài nguyên') =>
     new AppError({ status: 404, code: ERROR_CODES.NOT_FOUND, message: `${what} không tồn tại` }),
   conflict: make(409, ERROR_CODES.CONFLICT),
-  gradebookLocked: () =>
-    new AppError({
-      status: 409,
-      code: ERROR_CODES.GRADEBOOK_LOCKED,
-      message: 'Sổ điểm đã chốt, không thể chỉnh sửa',
-    }),
-  gradebookAlreadyLocked: () =>
-    new AppError({
-      status: 409,
-      code: ERROR_CODES.GRADEBOOK_ALREADY_LOCKED,
-      message: 'Sổ điểm này đã được chốt trước đó',
-    }),
-  alreadyDeleted: () =>
-    new AppError({ status: 409, code: ERROR_CODES.ALREADY_DELETED, message: 'Bản ghi đã bị xóa' }),
-  notDeleted: () =>
-    new AppError({ status: 409, code: ERROR_CODES.NOT_DELETED, message: 'Bản ghi chưa bị xóa' }),
+  serviceUnavailable: make(503, ERROR_CODES.SERVICE_UNAVAILABLE),
+  invalidState: make(409, ERROR_CODES.INVALID_STATE),
   validation: (details) =>
     new AppError({
       status: 422,
@@ -64,6 +60,4 @@ export const Errors = Object.freeze({
       message: 'Dữ liệu không hợp lệ',
       details,
     }),
-  tooManyRequests: (message = 'Thao tác quá nhanh, vui lòng thử lại sau') =>
-    new AppError({ status: 429, code: ERROR_CODES.TOO_MANY_REQUESTS, message }),
 });

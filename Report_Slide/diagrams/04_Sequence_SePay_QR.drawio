@@ -1,0 +1,38 @@
+<mxfile host="app.diagrams.net" modified="2026-12-11T07:25:00.000Z" agent="Antigravity" version="24.7.17">
+  <diagram id="seq-sepay" name="Luồng thanh toán SePay QR &amp; Webhook">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1120" pageHeight="620" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="SƠ ĐỒ TUẦN TỰ: THANH TOÁN HỌC PHÍ SEPAY QR &amp; WEBHOOK HMAC-SHA256 (PBI-76)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=16;fontStyle=1;fontColor=#1B365D;" vertex="1" parent="1">
+          <mxGeometry x="120" y="15" width="880" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="a1" value="Phụ huynh&#xa;(ParentPortal)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#EFF6FF;strokeColor=#1D4ED8;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="50" y="70" width="130" height="490" as="geometry" />
+        </mxCell>
+        <mxCell id="a2" value="VietQrPaymentModal&#xa;(Frontend)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#F0FDF4;strokeColor=#15803D;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="270" y="70" width="150" height="490" as="geometry" />
+        </mxCell>
+        <mxCell id="a3" value="TuitionController /&#xa;TuitionService" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#FEFCE8;strokeColor=#CA8A04;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="500" y="70" width="150" height="490" as="geometry" />
+        </mxCell>
+        <mxCell id="a4" value="Cổng SePay QR&#xa;&amp; Webhook" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#FAF5FF;strokeColor=#7E22CE;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="730" y="70" width="140" height="490" as="geometry" />
+        </mxCell>
+        <mxCell id="a5" value="Neon PostgreSQL&#xa;(UnitOfWork)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#FFF7ED;strokeColor=#EA580C;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="940" y="70" width="140" height="490" as="geometry" />
+        </mxCell>
+        <mxCell id="m1" value="1. Bấm Thanh toán học phí" style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="115" y="145" as="sourcePoint" /><mxPoint x="345" y="145" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m2" value="2. POST /api/tuition/:id/checkout" style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="345" y="180" as="sourcePoint" /><mxPoint x="575" y="180" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m3" value="3. Tạo / Tái sử dụng phiên OPEN (TTL 15 phút)" style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="575" y="215" as="sourcePoint" /><mxPoint x="1010" y="215" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m4" value="4. Trả sepayQrUrl + orderCode" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="575" y="255" as="sourcePoint" /><mxPoint x="345" y="255" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m5" value="5. Hiển thị mã QR SePay (kèm Sandbox 0đ)" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="345" y="290" as="sourcePoint" /><mxPoint x="115" y="290" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m6" value="6. Quét QR chuyển khoản ngân hàng" style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="115" y="335" as="sourcePoint" /><mxPoint x="800" y="335" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m7" value="7. POST /api/tuition/webhook (HMAC-SHA256)" style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;strokeColor=#7E22CE;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="800" y="380" as="sourcePoint" /><mxPoint x="575" y="380" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m8" value="8. UnitOfWork gạch nợ PAID + sinh Biên lai (Idempotent)" style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;strokeColor=#EA580C;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="575" y="425" as="sourcePoint" /><mxPoint x="1010" y="425" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m9" value="9. Polling GET /payments/:orderCode/status" style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="345" y="470" as="sourcePoint" /><mxPoint x="575" y="470" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m10" value="10. Trạng thái PAID + Biên lai PDF A4" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;strokeColor=#15803D;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="575" y="510" as="sourcePoint" /><mxPoint x="345" y="510" as="targetPoint" /></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,20 +1,20 @@
+# Postgres local cho dev + integration test (bản Neon đang dùng là PG 18).
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     container_name: htqllh-db
     environment:
-      POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
-      POSTGRES_DB: ${DB_NAME:-htqllh}
-      POSTGRES_HOST_AUTH_METHOD: md5
+      POSTGRES_USER: htqllh
+      POSTGRES_PASSWORD: htqllh_dev
+      POSTGRES_DB: htqllh
     ports:
-      - '${DB_PORT:-5434}:5432'
+      - "5432:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
-      # schema.sql của nhóm được mount NGUYÊN BẢN, chạy tự động lần đầu tạo volume
-      - ./db/schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+      - pgdata:/var/lib/postgresql
+      # Migration chạy tự động lần đầu tạo volume; sau đó dùng npm run db:migrate (ghi schema_migrations)
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      test: ["CMD-SHELL", "pg_isready -U htqllh -d htqllh"]
       interval: 5s
       timeout: 3s
       retries: 10

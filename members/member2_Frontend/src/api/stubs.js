@@ -455,9 +455,10 @@ export const handleDeleteScheduleSlot = async ({ classId, weekStart, dayOfWeek, 
  * @param {string} classId
  * @returns {Array<{ id, classId, dayOfWeek, period, subjectName, teacherName, room }>}
  */
-export const fetchScheduleTemplates = async (classId) => {
+export const fetchScheduleTemplates = async (classId = '') => {
   try {
-    const data = await apiClient(`/schedules/templates?classId=${encodeURIComponent(classId)}`);
+    const queryStr = classId ? `?classId=${encodeURIComponent(classId)}` : '';
+    const data = await apiClient(`/schedules/templates${queryStr}`);
     if (data?.success) return data.templates ?? [];
   } catch {
     console.info('[API Fallback] Không lấy được schedule templates, bỏ qua kiểm tra lịch.');

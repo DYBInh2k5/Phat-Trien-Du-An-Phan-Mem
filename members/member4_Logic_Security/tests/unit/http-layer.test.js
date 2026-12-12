@@ -1,310 +1,488 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import express from 'express';
+import pino from 'pino';
+import request from 'supertest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { AppError, Errors } from '../../src/common/errors/app-error.js';
-import { createErrorHandler } from '../../src/common/middleware/error-handler.js';
-import { notFoundHandler } from '../../src/common/middleware/not-found.js';
-import { requestId } from '../../src/common/middleware/request-id.js';
-import { validate } from '../../src/common/middleware/validate.js';
-import { created, done, ok } from '../../src/common/http/response.js';
+import { createApp } from '../../src/app.js';
+import { createAuditLogger } from '../../src/common/auth/audit-logger.js';
+import { createSessionStore } from '../../src/common/auth/session-store.js';
+import { createTokenService } from '../../src/common/auth/token-service.js';
+import { Errors } from '../../src/common/errors/app-error.js';
 import {
-  MAX_LIMIT,
   buildMeta,
+  MAX_LIMIT,
   paginationShape,
   parseSort,
   sortSchema,
   toOffset,
 } from '../../src/common/http/pagination.js';
+import { buildRouter } from '../../src/common/http/route.js';
 import {
+  booleanQuery,
   dateStringSchema,
-  idParamSchema,
+  imageUrlSchema,
   passwordSchema,
-  schoolYearSchema,
+  phoneSchema,
   scoreSchema,
+  studentCodeSchema,
+  uuidSchema,
 } from '../../src/common/http/schemas.js';
-import { createAuditLogger } from '../../src/common/auth/audit-logger.js';
+import { createAuthenticate } from '../../src/common/middleware/authenticate.js';
+import { can } from '../../src/common/middleware/can.js';
+import { createErrorHandler } from '../../src/common/middleware/error-handler.js';
+import { createIpLimiter, createLoginLimiter } from '../../src/common/middleware/rate-limit.js';
+import { requestId } from '../../src/common/middleware/request-id.js';
+import { validate } from '../../src/common/middleware/validate.js';
+import { loadConfig } from '../../src/config/env.js';
+import { actorContext, withTransaction } from '../../src/db/transaction.js';
+import { buildOpenApi } from '../../src/docs/openapi.js';
 
-function fakeRes() {
-  const res = { statusCode: 200, headers: {}, payload: undefined };
-  res.status = (code) => {
-    res.statusCode = code;
-    return res;
-  };
-  res.json = (body) => {
-    res.payload = body;
-    return res;
-  };
-  res.setHeader = (name, value) => {
-    res.headers[name] = value;
-  };
-  return res;
+const USER_ID = '01a2493e-a678-74bc-ab78-feb6a0fb165f';
+const silent = pino({ level: 'silent' });
+
+/** App express tối thiểu để test middleware riêng lẻ. */
+function miniApp(mount) {
+  const app = express();
+  app.use(requestId);
+  app.use(express.json());
+  mount(app);
+  app.use(createErrorHandler({ logger: silent, isProduction: false }));
+  return app;
 }
 
-// ---------- response ----------
-test('ok / created / done dựng đúng khung response', () => {
-  const a = fakeRes();
-  ok(a, { id: 1 });
-  assert.deepEqual([a.statusCode, a.payload], [200, { success: true, data: { id: 1 } }]);
-
-  const b = fakeRes();
-  ok(b, [1], { page: 1, limit: 20, total: 1, totalPages: 1 });
-  assert.deepEqual(b.payload.meta, { page: 1, limit: 20, total: 1, totalPages: 1 });
-
-  const c = fakeRes();
-  created(c, { id: 2 });
-  assert.equal(c.statusCode, 201);
-
-  const d = fakeRes();
-  done(d);
-  assert.deepEqual(d.payload, { success: true, data: null });
-});
-
-// ---------- errors ----------
-test('Errors.*: status + code đúng bảng mã lỗi chung', () => {
-  const table = [
-    [Errors.badRequest('x'), 400, 'BAD_REQUEST'],
-    [Errors.unauthenticated(), 401, 'UNAUTHENTICATED'],
-    [Errors.tokenExpired(), 401, 'TOKEN_EXPIRED'],
-    [Errors.invalidCredentials(), 401, 'INVALID_CREDENTIALS'],
-    [Errors.refreshTokenInvalid(), 401, 'REFRESH_TOKEN_INVALID'],
-    [Errors.forbidden(), 403, 'FORBIDDEN'],
-    [Errors.notFound('Lớp'), 404, 'NOT_FOUND'],
-    [Errors.conflict('x'), 409, 'CONFLICT'],
-    [Errors.gradebookLocked(), 409, 'GRADEBOOK_LOCKED'],
-    [Errors.gradebookAlreadyLocked(), 409, 'GRADEBOOK_ALREADY_LOCKED'],
-    [Errors.alreadyDeleted(), 409, 'ALREADY_DELETED'],
-    [Errors.notDeleted(), 409, 'NOT_DELETED'],
-    [Errors.validation([]), 422, 'VALIDATION_ERROR'],
-    [Errors.tooManyRequests(), 429, 'TOO_MANY_REQUESTS'],
-  ];
-  for (const [error, status, code] of table) {
-    assert.ok(error instanceof AppError);
-    assert.equal(error.status, status);
-    assert.equal(error.code, code);
-    assert.ok(error.message.length > 0);
-  }
-  assert.equal(Errors.notFound('Lớp học').message, 'Lớp học không tồn tại');
-});
-
-// ---------- error handler ----------
-const makeHandler = (isProduction) => {
-  const logged = [];
-  const handler = createErrorHandler({
-    logger: { error: (...args) => logged.push(args) },
-    isProduction,
+describe('schemas dùng chung', () => {
+  it('uuid / ngày / điểm', () => {
+    expect(uuidSchema.safeParse(USER_ID).success).toBe(true);
+    expect(uuidSchema.safeParse('123').success).toBe(false);
+    expect(dateStringSchema.safeParse('2025-02-28').success).toBe(true);
+    expect(dateStringSchema.safeParse('2025-02-30').success).toBe(false);
+    expect(dateStringSchema.safeParse('2025-2-1').success).toBe(false);
+    expect(scoreSchema.safeParse(8.5).success).toBe(true);
+    expect(scoreSchema.safeParse(0).success).toBe(true);
+    expect(scoreSchema.safeParse(8.25).success).toBe(false);
+    expect(scoreSchema.safeParse(-0.1).success).toBe(false);
+    expect(scoreSchema.safeParse(10.1).success).toBe(false);
   });
-  const run = (err) => {
-    const res = fakeRes();
-    handler(err, { id: 'req-1' }, res, () => {});
-    return res;
+
+  it('mật khẩu: >= 8 ký tự, có chữ và số, <= 72 byte (giới hạn bcrypt)', () => {
+    expect(passwordSchema.safeParse('Demo@12345').success).toBe(true);
+    expect(passwordSchema.safeParse('abcdefgh').success).toBe(false);
+    expect(passwordSchema.safeParse('12345678').success).toBe(false);
+    expect(passwordSchema.safeParse('a1').success).toBe(false);
+    // 30 ký tự tiếng Việt có dấu = hơn 72 byte UTF-8
+    expect(passwordSchema.safeParse(`a1${'ệ'.repeat(30)}`).success).toBe(false);
+  });
+
+  it('SĐT, mã HS (tự viết hoa), URL ảnh chỉ https', () => {
+    expect(phoneSchema.parse(' 0901234567 ')).toBe('0901234567');
+    expect(phoneSchema.safeParse('09-0123').success).toBe(false);
+    expect(studentCodeSchema.parse('hs001')).toBe('HS001');
+    expect(studentCodeSchema.safeParse('H').success).toBe(false);
+    expect(studentCodeSchema.safeParse("HS'; DROP").success).toBe(false);
+    expect(imageUrlSchema.safeParse('https://cdn.x/a.png').success).toBe(true);
+    expect(imageUrlSchema.safeParse('http://cdn.x/a.png').success).toBe(false);
+    expect(imageUrlSchema.safeParse('javascript:alert(1)').success).toBe(false);
+    expect(imageUrlSchema.safeParse(`https://x.com/${'a'.repeat(2048)}`).success).toBe(false);
+  });
+
+  it('booleanQuery chỉ nhận "true"/"false"', () => {
+    expect(booleanQuery.parse(undefined)).toBe(false);
+    expect(booleanQuery.parse('true')).toBe(true);
+    expect(booleanQuery.safeParse('1').success).toBe(false);
+  });
+});
+
+describe('phân trang + sort', () => {
+  const query = z.strictObject(paginationShape);
+
+  it('mặc định page 1, limit 20; chặn limit > MAX', () => {
+    expect(query.parse({})).toEqual({ page: 1, limit: 20 });
+    expect(query.parse({ page: '3', limit: '5' })).toEqual({ page: 3, limit: 5 });
+    expect(query.safeParse({ limit: String(MAX_LIMIT + 1) }).success).toBe(false);
+    expect(query.safeParse({ page: '0' }).success).toBe(false);
+    expect(query.safeParse({ page: '1.5' }).success).toBe(false);
+  });
+
+  it('offset + meta', () => {
+    expect(toOffset({ page: 3, limit: 10 })).toBe(20);
+    expect(buildMeta({ page: 1, limit: 10 }, 25)).toEqual({
+      page: 1,
+      limit: 10,
+      total: 25,
+      totalPages: 3,
+    });
+    expect(buildMeta({ page: 1, limit: 10 }, 0).totalPages).toBe(1);
+  });
+
+  it('sort theo whitelist, không bao giờ trả cột ngoài map', () => {
+    const sort = sortSchema(['name', 'createdAt'], 'name');
+    expect(sort.parse(undefined)).toBe('name');
+    expect(sort.parse('-createdAt')).toBe('-createdAt');
+    expect(sort.safeParse('password').success).toBe(false);
+    expect(sort.safeParse('name;drop table users').success).toBe(false);
+    const map = { name: 'u.full_name', createdAt: 'u.created_at' };
+    expect(parseSort('-createdAt', map)).toEqual({ column: 'u.created_at', direction: 'DESC' });
+    expect(parseSort('name', map)).toEqual({ column: 'u.full_name', direction: 'ASC' });
+  });
+});
+
+describe('validate middleware', () => {
+  const app = miniApp((a) =>
+    a.post(
+      '/x/:id',
+      validate({
+        params: z.strictObject({ id: uuidSchema }),
+        query: z.strictObject({ n: z.coerce.number().int().default(1) }),
+        body: z.strictObject({ name: z.string().min(1) }),
+      }),
+      (req, res) => res.json(req.valid),
+    ),
+  );
+
+  it('gom lỗi của params + query + body; chặn field lạ (mass assignment)', async () => {
+    const res = await request(app).post('/x/abc?n=x').send({ name: '', role: 'ADMIN' });
+    expect(res.status).toBe(422);
+    const where = res.body.error.details.map((d) => d.in);
+    expect(where).toEqual(expect.arrayContaining(['params', 'query', 'body']));
+    expect(res.body.error.details.some((d) => /role|unrecognized/i.test(d.message))).toBe(true);
+  });
+
+  it('dữ liệu hợp lệ được ép kiểu vào req.valid', async () => {
+    const res = await request(app).post(`/x/${USER_ID}?n=7`).send({ name: 'A' });
+    expect(res.body).toEqual({ params: { id: USER_ID }, query: { n: 7 }, body: { name: 'A' } });
+  });
+
+  it('thiếu body => coi như {}', async () => {
+    const res = await request(app).post(`/x/${USER_ID}`);
+    expect(res.status).toBe(422);
+    expect(res.body.error.details[0]).toMatchObject({ in: 'body', field: 'name' });
+  });
+});
+
+describe('request-id', () => {
+  const app = miniApp((a) => a.get('/', (req, res) => res.json({ id: req.id })));
+
+  it('nhận id an toàn từ client, thay id độc hại bằng uuid mới', async () => {
+    const ok = await request(app).get('/').set('x-request-id', 'trace_12345678');
+    expect(ok.body.id).toBe('trace_12345678');
+    const evil = await request(app).get('/').set('x-request-id', '<script>alert(1)</script>');
+    expect(evil.body.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(evil.headers['x-request-id']).toBe(evil.body.id);
+    const short = await request(app).get('/').set('x-request-id', 'abc');
+    expect(short.body.id).not.toBe('abc');
+  });
+});
+
+describe('rate limit', () => {
+  const build = (limiter) => miniApp((a) => a.post('/login', limiter, (_req, res) => res.json({})));
+
+  it('tắt => không chặn', async () => {
+    const app = build(createLoginLimiter(false));
+    for (let i = 0; i < 8; i += 1) {
+      expect((await request(app).post('/login').send({ username: 'a' })).status).toBe(200);
+    }
+  });
+
+  it('login: 5 lần/phút theo IP + username (username khác không bị ảnh hưởng)', async () => {
+    const app = build(createLoginLimiter(true));
+    for (let i = 0; i < 5; i += 1) {
+      await request(app).post('/login').send({ username: 'Victim' });
+    }
+    const blocked = await request(app).post('/login').send({ username: 'victim' });
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error.code).toBe('TOO_MANY_REQUESTS');
+    expect(blocked.headers.ratelimit).toBeTruthy();
+    expect((await request(app).post('/login').send({ username: 'other' })).status).toBe(200);
+    expect((await request(app).post('/login').send({})).status).toBe(200);
+  });
+
+  it('theo IP với ngưỡng tùy chỉnh', async () => {
+    const app = build(createIpLimiter(true, 2));
+    await request(app).post('/login');
+    await request(app).post('/login');
+    expect((await request(app).post('/login')).status).toBe(429);
+  });
+});
+
+describe('authenticate + can', () => {
+  const tokens = createTokenService({
+    accessSecret: 'a'.repeat(32),
+    refreshSecret: 'b'.repeat(32),
+    accessTtlSeconds: 60,
+    refreshTtlSeconds: 60,
+  });
+  const users = new Map([
+    [USER_ID, { id: USER_ID, username: 'gv', fullName: 'GV', roles: ['GV'], status: 'ACTIVE' }],
+  ]);
+  const usersRepository = { findById: vi.fn(async (id) => users.get(id) ?? null) };
+  const sessionStore = createSessionStore();
+  const authenticate = createAuthenticate({ tokenService: tokens, sessionStore, usersRepository });
+  const app = miniApp((a) => {
+    a.get('/me', authenticate, (req, res) => res.json(req.user));
+    a.get('/bgh', authenticate, can('dashboard:bgh'), (_req, res) => res.json({}));
+    a.get('/no-auth', can('dashboard:bgh'), (_req, res) => res.json({}));
+  });
+  const token = (sid = 's1', extra = {}) => tokens.signAccess({ userId: USER_ID, sid, ...extra });
+
+  it('thiếu / sai scheme / token rác => 401', async () => {
+    expect((await request(app).get('/me')).status).toBe(401);
+    expect((await request(app).get('/me').set('authorization', `Token ${token()}`)).status).toBe(
+      401,
+    );
+    expect((await request(app).get('/me').set('authorization', 'Bearer')).status).toBe(401);
+    expect((await request(app).get('/me').set('authorization', 'Bearer x.y.z')).status).toBe(401);
+  });
+
+  it('req.user lấy role từ DB (không tin token), có impersonatedBy', async () => {
+    const res = await request(app)
+      .get('/me')
+      .set('authorization', `Bearer ${token('s1', { impersonatedBy: USER_ID })}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ id: USER_ID, roles: ['GV'], impersonatedBy: USER_ID });
+  });
+
+  it('phiên bị thu hồi / tài khoản bị khóa / user không còn => 401', async () => {
+    await sessionStore.revokeSession('dead', 60);
+    const revoked = await request(app)
+      .get('/me')
+      .set('authorization', `Bearer ${token('dead')}`);
+    expect(revoked.body.error.message).toMatch(/thu hồi/);
+    users.get(USER_ID).status = 'LOCKED';
+    expect((await request(app).get('/me').set('authorization', `Bearer ${token()}`)).status).toBe(
+      401,
+    );
+    users.get(USER_ID).status = 'ACTIVE';
+    users.delete(USER_ID);
+    expect((await request(app).get('/me').set('authorization', `Bearer ${token()}`)).status).toBe(
+      401,
+    );
+    users.set(USER_ID, { id: USER_ID, username: 'gv', roles: ['GV'], status: 'ACTIVE' });
+  });
+
+  it('can: sai role => 403; không có req.user => 403; sai tên permission => lỗi khởi động', async () => {
+    const res = await request(app).get('/bgh').set('authorization', `Bearer ${token()}`);
+    expect(res.status).toBe(403);
+    expect((await request(app).get('/no-auth')).status).toBe(403);
+    expect(() => can('khong:ton:tai')).toThrow(/Permission không tồn tại/);
+  });
+});
+
+describe('buildRouter', () => {
+  const authenticate = (req, _res, next) => {
+    req.user = { roles: [req.get('x-role') ?? 'HS'] };
+    next();
   };
-  return { run, logged };
-};
-
-test('error handler: AppError giữ nguyên status/code/details và kèm requestId', () => {
-  const { run } = makeHandler(true);
-  const res = run(Errors.validation([{ in: 'body', field: 'a', message: 'sai' }]));
-  assert.equal(res.statusCode, 422);
-  assert.deepEqual(res.payload, {
-    success: false,
-    error: {
-      code: 'VALIDATION_ERROR',
-      message: 'Dữ liệu không hợp lệ',
-      details: [{ in: 'body', field: 'a', message: 'sai' }],
-    },
-    requestId: 'req-1',
-  });
-  assert.equal('details' in run(Errors.forbidden()).payload.error, false);
-});
-
-test('error handler: lỗi body-parser và lỗi Postgres được dịch sang mã chuẩn', () => {
-  const { run } = makeHandler(true);
-  assert.deepEqual(
-    [
-      run({ type: 'entity.parse.failed' }).statusCode,
-      run({ type: 'entity.parse.failed' }).payload.error.code,
+  const module = {
+    prefix: '/demo',
+    tag: 'Demo',
+    routes: [
+      { method: 'get', path: '/public', auth: false, summary: 'p', handler: () => ({ ok: 1 }) },
+      {
+        method: 'post',
+        path: '/',
+        summary: 'c',
+        permission: 'student:write',
+        status: 201,
+        schemas: { body: z.strictObject({ name: z.string() }) },
+        handler: (req) => ({ name: req.valid.body.name }),
+      },
+      {
+        method: 'get',
+        path: '/list',
+        summary: 'l',
+        list: true,
+        handler: () => ({ items: [1, 2], meta: { total: 2 } }),
+      },
+      { method: 'delete', path: '/x', summary: 'd', handler: () => undefined },
+      {
+        method: 'get',
+        path: '/boom',
+        summary: 'b',
+        before: [(_req, _res, next) => next(Errors.conflict('trước handler'))],
+        handler: () => ({}),
+      },
+      {
+        method: 'get',
+        path: '/async-error',
+        summary: 'e',
+        handler: async () => {
+          throw Errors.notFound('X');
+        },
+      },
     ],
-    [400, 'BAD_REQUEST'],
-  );
-  assert.equal(run({ type: 'entity.too.large' }).statusCode, 413);
-  assert.equal(run({ type: 'entity.too.large' }).payload.error.code, 'PAYLOAD_TOO_LARGE');
-  assert.equal(run({ code: '23505' }).statusCode, 409);
-  assert.equal(run({ code: '23505' }).payload.error.code, 'CONFLICT');
-  assert.equal(run({ code: '23503' }).statusCode, 422);
-  assert.equal(run({ code: '22003' }).payload.error.code, 'VALIDATION_ERROR');
-});
-
-test('error handler: lỗi lạ => 500, production giấu chi tiết, dev hiện message, luôn log', () => {
-  const prod = makeHandler(true);
-  const resProd = prod.run(new Error('mật khẩu DB là hunter2'));
-  assert.equal(resProd.statusCode, 500);
-  assert.equal(resProd.payload.error.code, 'INTERNAL_ERROR');
-  assert.equal(resProd.payload.error.message, 'Lỗi hệ thống');
-  assert.ok(!JSON.stringify(resProd.payload).includes('hunter2'));
-  assert.equal(prod.logged.length, 1);
-
-  const dev = makeHandler(false);
-  assert.match(dev.run(new Error('boom')).payload.error.message, /boom/);
-  assert.match(dev.run(undefined).payload.error.message, /unknown/);
-});
-
-test('notFoundHandler trả JSON chuẩn có requestId', () => {
-  const res = fakeRes();
-  notFoundHandler({ method: 'GET', path: '/xyz', id: 'r1' }, res);
-  assert.equal(res.statusCode, 404);
-  assert.equal(res.payload.error.code, 'NOT_FOUND');
-  assert.equal(res.payload.requestId, 'r1');
-});
-
-// ---------- request id ----------
-test('requestId: nhận X-Request-Id hợp lệ, thay thế giá trị nguy hiểm/không hợp lệ', () => {
-  const run = (header) => {
-    const req = { get: () => header };
-    const res = fakeRes();
-    requestId(req, res, () => {});
-    return { req, res };
   };
-  assert.equal(run('abc-12345678').req.id, 'abc-12345678');
-  assert.equal(run('abc-12345678').res.headers['X-Request-Id'], 'abc-12345678');
-  for (const bad of ['x', 'a b c d e f g h', 'ab\r\nSet-Cookie: x=1', 'a'.repeat(65), undefined]) {
-    const { req } = run(bad);
-    assert.match(req.id, /^[0-9a-f-]{36}$/, `phải sinh UUID mới cho: ${String(bad)}`);
-  }
+  const app = miniApp((a) => a.use('/demo', buildRouter(module, { authenticate })));
+
+  it('envelope { success, data } + status tùy chỉnh + list có meta + null khi không trả gì', async () => {
+    expect((await request(app).get('/demo/public')).body).toEqual({
+      success: true,
+      data: { ok: 1 },
+    });
+    const created = await request(app).post('/demo').set('x-role', 'BGH').send({ name: 'A' });
+    expect(created.status).toBe(201);
+    expect(created.body.data).toEqual({ name: 'A' });
+    expect((await request(app).get('/demo/list')).body).toEqual({
+      success: true,
+      data: [1, 2],
+      meta: { total: 2 },
+    });
+    expect((await request(app).delete('/demo/x')).body).toEqual({ success: true, data: null });
+  });
+
+  it('thứ tự chuỗi: before → auth → permission → validate → handler; lỗi async được bắt', async () => {
+    expect((await request(app).post('/demo').send({ bad: 1 })).status).toBe(403);
+    expect((await request(app).post('/demo').set('x-role', 'BGH').send({})).status).toBe(422);
+    expect((await request(app).get('/demo/boom')).status).toBe(409);
+    expect((await request(app).get('/demo/async-error')).status).toBe(404);
+  });
 });
 
-// ---------- validate ----------
-test('validate: gán dữ liệu đã ép kiểu vào req.valid, không đụng req.body', () => {
-  const middleware = validate({
-    params: idParamSchema,
-    query: z.strictObject({ page: z.coerce.number().int().default(1) }),
-    body: z.strictObject({ name: z.string().trim() }),
-  });
-  const req = { params: { id: '5' }, query: {}, body: { name: '  An ' } };
-  let error;
-  middleware(req, {}, (e) => {
-    error = e;
-  });
-  assert.equal(error, undefined);
-  assert.deepEqual(req.valid, { params: { id: 5 }, query: { page: 1 }, body: { name: 'An' } });
-  assert.deepEqual(req.body, { name: '  An ' });
-});
-
-test('validate: gom lỗi của cả params/query/body, báo rõ nằm ở đâu, chặn field lạ', () => {
-  const middleware = validate({
-    params: idParamSchema,
-    query: z.strictObject({ page: z.coerce.number().int().min(1) }),
-    body: z.strictObject({ name: z.string() }),
-  });
-  let error;
-  middleware(
-    { params: { id: 'abc' }, query: { page: '0' }, body: { name: 1, role: 'ADMIN' } },
-    {},
-    (e) => {
-      error = e;
-    },
+describe('buildOpenApi', () => {
+  const spec = buildOpenApi(
+    [
+      {
+        prefix: '/items',
+        tag: 'Items',
+        routes: [
+          {
+            method: 'get',
+            path: '/:id',
+            summary: 'Chi tiết',
+            permission: 'gradebook:approve',
+            description: 'Mô tả',
+            schemas: {
+              params: z.strictObject({ id: uuidSchema }),
+              query: z.strictObject({ q: z.string().optional(), page: z.coerce.number() }),
+            },
+            handler: () => null,
+          },
+          {
+            method: 'post',
+            path: '/',
+            summary: 'Tạo',
+            auth: false,
+            status: 201,
+            schemas: { body: z.strictObject({ name: z.string() }) },
+            handler: () => null,
+          },
+        ],
+      },
+    ],
+    { apiPrefix: '/api/v1', version: '9.9.9' },
   );
-  assert.equal(error.code, 'VALIDATION_ERROR');
-  const places = error.details.map((d) => `${d.in}:${d.field}`);
-  assert.ok(places.includes('params:id'));
-  assert.ok(places.includes('query:page'));
-  assert.ok(places.includes('body:name'));
-  assert.ok(
-    error.details.some((d) => d.in === 'body' && /role/.test(d.message + d.field)),
-    'field lạ phải bị chặn',
-  );
-});
 
-test('validate: bỏ qua phần không khai báo schema và chịu được req.body undefined', () => {
-  const middleware = validate({ body: z.strictObject({}) });
-  const req = { params: {}, query: {} };
-  let error;
-  middleware(req, {}, (e) => {
-    error = e;
+  it('chuyển :id thành {id}, ghi role vào mô tả, route public có security []', () => {
+    const get = spec.paths['/api/v1/items/{id}'].get;
+    expect(get.description).toContain('ADMIN, BGH');
+    expect(get.description).toContain('Mô tả');
+    expect(get.parameters).toEqual([
+      expect.objectContaining({ name: 'id', in: 'path', required: true }),
+      expect.objectContaining({ name: 'q', in: 'query', required: false }),
+      expect.objectContaining({ name: 'page', in: 'query', required: true }),
+    ]);
+    const post = spec.paths['/api/v1/items'].post;
+    expect(post.security).toEqual([]);
+    expect(post.responses[201]).toBeTruthy();
+    expect(post.requestBody.content['application/json'].schema.required).toEqual(['name']);
+    expect(spec.info.version).toBe('9.9.9');
+    expect(spec.components.securitySchemes.bearerAuth.scheme).toBe('bearer');
   });
-  assert.equal(error, undefined);
-  assert.deepEqual(req.valid, { body: {} });
 });
 
-// ---------- pagination ----------
-test('phân trang: mặc định, giới hạn tối đa, offset, meta', () => {
-  const schema = z.strictObject(paginationShape);
-  assert.deepEqual(schema.parse({}), { page: 1, limit: 20 });
-  assert.deepEqual(schema.parse({ page: '3', limit: '50' }), { page: 3, limit: 50 });
-  for (const bad of [
-    { page: '0' },
-    { limit: '0' },
-    { limit: String(MAX_LIMIT + 1) },
-    { page: '1.5' },
-    { page: 'x' },
-  ]) {
-    assert.equal(schema.safeParse(bad).success, false, JSON.stringify(bad));
+describe('withTransaction', () => {
+  function fakePool({ failOn } = {}) {
+    const calls = [];
+    const client = {
+      query: vi.fn(async (sql, params) => {
+        calls.push([sql.trim().split(/\s+/)[0], params]);
+        if (failOn && sql.startsWith(failOn)) {
+          throw new Error(`fail ${failOn}`);
+        }
+        return { rows: [] };
+      }),
+      release: vi.fn(),
+    };
+    return { pool: { connect: async () => client }, client, calls };
   }
-  assert.equal(toOffset({ page: 3, limit: 20 }), 40);
-  assert.deepEqual(buildMeta({ page: 2, limit: 20 }, 41), {
-    page: 2,
-    limit: 20,
-    total: 41,
-    totalPages: 3,
+
+  it('COMMIT + đặt ngữ cảnh actor cho trigger', async () => {
+    const { pool, client, calls } = fakePool();
+    const actor = { id: USER_ID, impersonatedBy: null, requestId: 'r1' };
+    const result = await withTransaction(pool, async () => 42, actorContext(actor, 'lý do'));
+    expect(result).toBe(42);
+    expect(calls.map(([verb]) => verb)).toEqual(['BEGIN', 'SELECT', 'COMMIT']);
+    expect(calls[1][1]).toEqual([USER_ID, '', 'lý do', 'r1']);
+    expect(client.release).toHaveBeenCalledOnce();
   });
-  assert.equal(buildMeta({ page: 1, limit: 20 }, 0).totalPages, 1);
-});
 
-test('sort: chỉ nhận field trong whitelist và map sang cột an toàn (chống SQL injection)', () => {
-  const schema = sortSchema(['name', 'createdAt'], 'name');
-  assert.equal(schema.parse(undefined), 'name');
-  assert.equal(schema.parse('-createdAt'), '-createdAt');
-  assert.equal(schema.safeParse('password').success, false);
-  assert.equal(schema.safeParse('name; DROP TABLE users').success, false);
-  assert.equal(schema.safeParse('--name').success, false);
-  const columns = { name: 'full_name', createdAt: 'created_at' };
-  assert.deepEqual(parseSort('-createdAt', columns), { column: 'created_at', direction: 'DESC' });
-  assert.deepEqual(parseSort('name', columns), { column: 'full_name', direction: 'ASC' });
-});
-
-// ---------- schemas ----------
-test('schemas dùng chung: schoolYear, ngày, điểm, mật khẩu', () => {
-  assert.equal(schoolYearSchema.safeParse('2025-2026').success, true);
-  for (const bad of ['2025-2027', '2025', '25-26', '2026-2025', '2025/2026']) {
-    assert.equal(schoolYearSchema.safeParse(bad).success, false, bad);
-  }
-  assert.equal(dateStringSchema.safeParse('2026-02-28').success, true);
-  for (const bad of ['2026-13-01', '2026-2-3', '28/02/2026', '2026-02-30x', '']) {
-    assert.equal(dateStringSchema.safeParse(bad).success, false, bad);
-  }
-  for (const good of [0, 10, 7.5, 0.1]) {
-    assert.equal(scoreSchema.safeParse(good).success, true, String(good));
-  }
-  for (const bad of [-0.1, 10.1, 7.25, '8', null, NaN]) {
-    assert.equal(scoreSchema.safeParse(bad).success, false, String(bad));
-  }
-  assert.equal(passwordSchema.safeParse('Abcdef12').success, true);
-  for (const bad of ['Ab1', 'abcdefgh', '12345678', 'a1'.repeat(40)]) {
-    assert.equal(passwordSchema.safeParse(bad).success, false, bad);
-  }
-  assert.equal(idParamSchema.safeParse({ id: '0' }).success, false);
-  assert.equal(idParamSchema.safeParse({ id: '12', extra: 1 }).success, false);
-});
-
-// ---------- audit ----------
-test('audit logger ghi đủ actor / hành động / chi tiết, mặc định impersonatedBy = null', () => {
-  const calls = [];
-  const audit = createAuditLogger({ info: (...args) => calls.push(args) });
-  audit.record({ id: 5 }, 'GRADE_UPDATE', {
-    entity: 'grade_books',
-    entityId: 9,
-    before: 1,
-    after: 2,
+  it('lỗi => ROLLBACK, release, ném lại lỗi gốc (kể cả khi ROLLBACK cũng lỗi)', async () => {
+    const { pool, client, calls } = fakePool({ failOn: 'ROLLBACK' });
+    await expect(
+      withTransaction(pool, async () => {
+        throw new Error('nghiệp vụ lỗi');
+      }),
+    ).rejects.toThrow('nghiệp vụ lỗi');
+    expect(calls.map(([verb]) => verb)).toEqual(['BEGIN', 'ROLLBACK']);
+    expect(client.release).toHaveBeenCalledOnce();
   });
-  audit.record({ id: 5, impersonatedBy: 1 }, 'SWITCH_ROLE', { entity: 'users' });
-  assert.deepEqual(calls[0][0].audit, {
-    actorId: 5,
-    impersonatedBy: null,
-    action: 'GRADE_UPDATE',
-    entity: 'grade_books',
-    entityId: 9,
-    before: 1,
-    after: 2,
+
+  it('actorContext mặc định', () => {
+    expect(actorContext({ id: USER_ID })).toEqual({
+      actorId: USER_ID,
+      impersonatedBy: null,
+      reason: null,
+      requestId: null,
+    });
   });
-  assert.equal(calls[1][0].audit.impersonatedBy, 1);
-  assert.match(calls[0][1], /GRADE_UPDATE/);
+});
+
+describe('audit logger', () => {
+  it('trong transaction ghi qua client (lỗi phải nổi lên để rollback)', async () => {
+    const client = { query: vi.fn().mockRejectedValue(new Error('db down')) };
+    const audit = createAuditLogger({ pool: {}, logger: silent });
+    await expect(audit.record({ id: USER_ID }, 'X', {}, client)).rejects.toThrow('db down');
+  });
+
+  it('ngoài transaction: best-effort, lỗi chỉ ghi log; không gán impersonator khi không có actor', async () => {
+    const logger = { error: vi.fn() };
+    const pool = { query: vi.fn().mockRejectedValueOnce(new Error('db down')) };
+    const audit = createAuditLogger({ pool, logger });
+    await audit.record({ id: USER_ID }, 'LOGIN', {});
+    expect(logger.error).toHaveBeenCalledOnce();
+    pool.query.mockResolvedValueOnce({});
+    await audit.record(null, 'LOGIN_FAILED', { entity: 'users', ip: '1.2.3.4' });
+    const params = pool.query.mock.calls.at(-1)[1];
+    expect(params.slice(0, 4)).toEqual([null, null, 'LOGIN_FAILED', 'users']);
+    expect(params[9]).toBe('1.2.3.4');
+    await audit.record({ id: USER_ID, impersonatedBy: 'adm', requestId: 'r9' }, 'X');
+    expect(pool.query.mock.calls.at(-1)[1]).toEqual(
+      expect.arrayContaining([USER_ID, 'adm', 'X', 'r9']),
+    );
+  });
+});
+
+describe('createApp (không cần DB thật)', () => {
+  const config = loadConfig({
+    DATABASE_URL: 'postgres://x/y',
+    JWT_ACCESS_SECRET: 'a'.repeat(32),
+    JWT_REFRESH_SECRET: 'b'.repeat(32),
+    CORS_ORIGINS: 'http://allowed.test',
+    RATE_LIMIT_ENABLED: 'false',
+  });
+
+  it('CORS chỉ cho origin trong whitelist', async () => {
+    const app = createApp({ config, pool: { query: vi.fn() }, logger: silent });
+    const ok = await request(app).get('/api/v1/openapi.json').set('origin', 'http://allowed.test');
+    expect(ok.headers['access-control-allow-origin']).toBe('http://allowed.test');
+    const evil = await request(app).get('/api/v1/openapi.json').set('origin', 'http://evil.test');
+    expect(evil.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('health 503 khi DB lỗi, kèm requestId', async () => {
+    const pool = { query: vi.fn().mockRejectedValue(new Error('down')) };
+    const res = await request(createApp({ config, pool, logger: silent })).get('/health');
+    expect(res.status).toBe(503);
+    expect(res.body).toMatchObject({ success: false, error: { code: 'INTERNAL_ERROR' } });
+    expect(res.body.requestId).toBeTruthy();
+  });
 });

@@ -1,0 +1,33 @@
+<mxfile host="app.diagrams.net" modified="2026-12-11T07:25:00.000Z" agent="Antigravity" version="24.7.17">
+  <diagram id="seq-lock" name="Optimistic Locking HTTP 409 Conflict">
+    <mxGraphModel dx="1100" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="960" pageHeight="540" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="SƠ ĐỒ TUẦN TỰ: CƠ CHẾ OPTIMISTIC LOCKING HTTP 409 CONFLICT (PBI-36)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=16;fontStyle=1;fontColor=#1B365D;" vertex="1" parent="1">
+          <mxGeometry x="80" y="15" width="800" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="u1" value="Giáo viên A" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#EFF6FF;strokeColor=#1D4ED8;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="65" width="120" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="u2" value="Giáo viên B" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#FEF2F2;strokeColor=#B91C1C;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="260" y="65" width="120" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="api" value="StudentController /&#xa;StudentRepository" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#F0FDF4;strokeColor=#15803D;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="480" y="65" width="150" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="db" value="Neon PostgreSQL&#xa;(students.version)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#FEFCE8;strokeColor=#CA8A04;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="730" y="65" width="150" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="m1" value="1. Đọc hồ sơ HS004 (version = 1)" style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="120" y="135" as="sourcePoint" /><mxPoint x="805" y="135" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m2" value="2. Đọc hồ sơ HS004 (version = 1)" style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="320" y="175" as="sourcePoint" /><mxPoint x="805" y="175" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m3" value="3. PUT /api/students/HS004 (version = 1)" style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;strokeColor=#1D4ED8;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="120" y="225" as="sourcePoint" /><mxPoint x="555" y="225" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m4" value="4. UPDATE SET version = 2 WHERE version = 1" style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="555" y="260" as="sourcePoint" /><mxPoint x="805" y="260" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m5" value="5. 200 OK (version mới = 2)" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;strokeColor=#15803D;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="555" y="300" as="sourcePoint" /><mxPoint x="120" y="300" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m6" value="6. PUT /api/students/HS004 (version = 1 - cũ)" style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;strokeColor=#B91C1C;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="320" y="355" as="sourcePoint" /><mxPoint x="555" y="355" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m7" value="7. UPDATE ... WHERE version = 1 (0 rows)" style="endArrow=block;endFill=1;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="555" y="395" as="sourcePoint" /><mxPoint x="805" y="395" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m8" value="8. 409 Conflict (OPTIMISTIC_LOCK_CONFLICT)" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;strokeColor=#B91C1C;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="555" y="440" as="sourcePoint" /><mxPoint x="320" y="440" as="targetPoint" /></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

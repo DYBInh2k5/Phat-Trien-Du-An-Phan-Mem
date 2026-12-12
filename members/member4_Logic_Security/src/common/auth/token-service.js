@@ -4,11 +4,12 @@ import { Errors } from '../errors/app-error.js';
 
 const ALGORITHM = 'HS256';
 const TYPE = Object.freeze({ ACCESS: 'access', REFRESH: 'refresh' });
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Claims access : sub (userId), sid (sessionId), typ, imp? (id admin đang impersonate), ims (issuedAtMs)
- * Claims refresh: sub, sid, typ, jti
- * KHÔNG nhét role vào token: role luôn đọc từ DB mỗi request để đổi role có hiệu lực ngay.
+ * Claims access : sub (userId uuid), sid, typ, ims (issuedAtMs), stc? (studentCode — PBI-45), imp? (admin đang impersonate)
+ * Claims refresh: sub, sid, typ, ims, jti
+ * Role KHÔNG nằm trong token: luôn đọc từ DB mỗi request để đổi/thu hồi role có hiệu lực ngay.
  */
 export function createTokenService({
   accessSecret,
@@ -17,6 +18,8 @@ export function createTokenService({
   refreshTtlSeconds,
 }) {
   function verify(token, secret, expectedType, onExpired) {
+    const invalid = () =>
+      expectedType === TYPE.ACCESS ? Errors.unauthenticated() : Errors.refreshTokenInvalid();
     let payload;
     try {
       payload = jwt.verify(token, secret, { algorithms: [ALGORITHM] });
@@ -24,16 +27,16 @@ export function createTokenService({
       if (error instanceof jwt.TokenExpiredError) {
         throw onExpired();
       }
-      throw expectedType === TYPE.ACCESS ? Errors.unauthenticated() : Errors.refreshTokenInvalid();
+      throw invalid();
     }
-    if (payload.typ !== expectedType || typeof payload.sid !== 'string') {
-      throw expectedType === TYPE.ACCESS ? Errors.unauthenticated() : Errors.refreshTokenInvalid();
+    if (
+      payload.typ !== expectedType ||
+      typeof payload.sid !== 'string' ||
+      !UUID.test(String(payload.sub))
+    ) {
+      throw invalid();
     }
-    const userId = Number(payload.sub);
-    if (!Number.isInteger(userId)) {
-      throw expectedType === TYPE.ACCESS ? Errors.unauthenticated() : Errors.refreshTokenInvalid();
-    }
-    return { ...payload, userId };
+    return { ...payload, userId: payload.sub };
   }
 
   return {
@@ -41,14 +44,17 @@ export function createTokenService({
     refreshTtlSeconds,
     newSessionId: () => randomUUID(),
 
-    signAccess({ userId, sid, impersonatedBy }) {
+    signAccess({ userId, sid, studentCode, impersonatedBy }) {
       const claims = { typ: TYPE.ACCESS, sid, ims: Date.now() };
+      if (studentCode) {
+        claims.stc = studentCode;
+      }
       if (impersonatedBy) {
         claims.imp = impersonatedBy;
       }
       return jwt.sign(claims, accessSecret, {
         algorithm: ALGORITHM,
-        subject: String(userId),
+        subject: userId,
         expiresIn: accessTtlSeconds,
       });
     },
@@ -56,7 +62,7 @@ export function createTokenService({
     signRefresh({ userId, sid }) {
       return jwt.sign({ typ: TYPE.REFRESH, sid, ims: Date.now() }, refreshSecret, {
         algorithm: ALGORITHM,
-        subject: String(userId),
+        subject: userId,
         expiresIn: refreshTtlSeconds,
         jwtid: randomUUID(),
       });
