@@ -20,6 +20,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import KpiCard from '../../components/shared/KpiCard.jsx';
+import KpiCardSparkline, { makeSparkData } from '../../components/shared/KpiCardSparkline.jsx';
 import DataTable from '../../components/shared/DataTable.jsx';
 import {
   fetchGradebookPageData,
@@ -27,9 +28,8 @@ import {
   fetchAttendanceSummary,
   fetchClasses,
 } from '../../api/stubs.js';
-// Hằng số đường dẫn thật của dự án (src/constants/routes.js) — Quick Actions
-// bắt buộc dùng ROUTES.* để khớp <Route path={ROUTES.*}> trong src/routes/AppRouter.jsx.
 import { ROUTES } from '../../constants/routes.js';
+import { useSemester } from '../../context/SemesterContext.jsx';
 
 /**
  * Trả về class Tailwind định dạng màu sắc theo mức điểm chuẩn
@@ -494,8 +494,8 @@ export default function GVDashboardPage() {
   const [attendanceRate, setAttendanceRate] = useState(94);
   const [totalStudentsCount, setTotalStudentsCount] = useState(16);
 
-  // Điều hướng cho Quick Actions (KAN-171)
   const navigate = useNavigate();
+  const { label: semesterLabel, semester, schoolYear } = useSemester();
 
   useEffect(() => {
     let isMounted = true;
@@ -616,37 +616,63 @@ export default function GVDashboardPage() {
           <span className="material-symbols-outlined text-[16px] text-blue-600" aria-hidden="true">
             calendar_today
           </span>
-          Học kỳ 1 • 2025–2026
+          {semesterLabel || 'Học kỳ 1 • 2025–2026'}
         </span>
       </div>
 
       {/* ── KPI Cards ────────────────────────────────────────────────────── */}
       <section aria-label="Thống kê tổng quan">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <KpiCard
-            label="Lớp đang dạy"
-            value={classList.length > 0 ? String(classList.length) : '3'}
-            icon="class"
-            trend="+1"
-            trendPositive={true}
-          />
-          <KpiCard
-            label="Tổng học sinh"
-            value={String(totalStudentsCount)}
-            icon="groups"
-          />
-          <KpiCard
-            label="Buổi học tuần này"
-            value={scheduleSlots.length > 0 ? String(scheduleSlots.length) : '15'}
-            icon="calendar_month"
-          />
-          <KpiCard
-            label="Tỉ lệ chuyên cần TB"
-            value={`${attendanceRate}%`}
-            icon="how_to_reg"
-            trend="+2%"
-            trendPositive={true}
-          />
+          {loading ? (
+            [...Array(4)].map((_, i) => (
+              <div key={i} className="bg-white rounded-xl border border-[#e2e8f0] h-40 animate-pulse" />
+            ))
+          ) : (
+            <>
+              <KpiCardSparkline
+                label="Lớp đang dạy"
+                value={classList.length > 0 ? String(classList.length) : '3'}
+                icon="class"
+                iconBg="bg-[#eff4ff]"
+                iconColor="text-[#2563eb]"
+                delta="+1 lớp"
+                deltaPositive={true}
+                sparkData={makeSparkData(classList.length || 3, 1)}
+                sparkColor="#2563eb"
+              />
+              <KpiCardSparkline
+                label="Tổng học sinh"
+                value={String(totalStudentsCount)}
+                icon="groups"
+                iconBg="bg-[#f5f3ff]"
+                iconColor="text-[#7c3aed]"
+                sparkData={makeSparkData(totalStudentsCount, 2)}
+                sparkColor="#7c3aed"
+              />
+              <KpiCardSparkline
+                label="Buổi học tuần này"
+                value={scheduleSlots.length > 0 ? String(scheduleSlots.length) : '15'}
+                icon="calendar_month"
+                iconBg="bg-[#fff7ed]"
+                iconColor="text-[#c2410c]"
+                delta="+2 tiết"
+                deltaPositive={true}
+                sparkData={makeSparkData(scheduleSlots.length || 15, 2)}
+                sparkColor="#f97316"
+              />
+              <KpiCardSparkline
+                label="Tỉ lệ chuyên cần TB"
+                value={`${attendanceRate}%`}
+                icon="how_to_reg"
+                iconBg={attendanceRate >= 80 ? 'bg-[#f0fdf4]' : 'bg-[#fff7ed]'}
+                iconColor={attendanceRate >= 80 ? 'text-[#15803d]' : 'text-[#c2410c]'}
+                delta={attendanceRate >= 80 ? '+0.5%' : '-1%'}
+                deltaPositive={attendanceRate >= 80}
+                sparkData={makeSparkData(attendanceRate, 2)}
+                sparkColor={attendanceRate >= 80 ? '#16a34a' : '#f97316'}
+              />
+            </>
+          )}
         </div>
       </section>
 

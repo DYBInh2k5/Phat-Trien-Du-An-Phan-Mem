@@ -47,6 +47,8 @@ import {
   fetchClosureStatus,
   submitClosure,
   requestUnlock,
+  sendGradebookReportEmail,
+  recalculateStudentGPA,
 } from '../../api/stubs.js';
 import { exportToExcel, exportToPDF } from '../../utils/exportEngine.js';
 import { ROLES } from '../../constants/roles.js';
@@ -905,6 +907,14 @@ export default function GradebookPage() {
   const [isClosureSubmitting, setIsClosureSubmitting] = useState(false);
   const [isClosureModalOpen,  setIsClosureModalOpen]  = useState(false);
 
+  // ── G16: Gửi phiếu điểm qua email (PBI-52 / KAN-169) ─────────────────────
+  const [isSendingEmail,  setIsSendingEmail]  = useState(false);
+  const [emailResult,     setEmailResult]     = useState(null); // { type:'success'|'error', text }
+
+  // ── G17: Tính lại GPA học sinh (PBI-48 / KAN-165) ─────────────────────────
+  // Map { studentId → 'loading'|'done'|'error' } để hiển thị spinner per-row
+  const [gpaCalcState, setGpaCalcState] = useState({});
+
   // ── Modal unlock ─────────────────────────────────────────────────────────
   const [isUnlockModalOpen,  setIsUnlockModalOpen]  = useState(false);
   const [unlockReason,       setUnlockReason]       = useState('');
@@ -1131,13 +1141,76 @@ export default function GradebookPage() {
     try {
       await saveGradebookSpreadsheet({ className: selectedClass, semester: selectedSemester, schoolYear: '2024-2025', items });
       setSaveMessage({ type: 'success', text: 'Điểm đã được lưu thành công!' });
-      // Lưu xong → bỏ dấu "ô vừa import" và banner nhắc lưu
       setImportedCellKeys([]);
       setImportBanner(null);
     } catch (err) {
       setSaveMessage({ type: 'error', text: err.message || 'Lỗi khi lưu điểm. Vui lòng thử lại.' });
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  // ── G16: Gửi phiếu điểm qua Gmail SMTP (PBI-52 / KAN-169) ────────────────
+  /**
+   * Gọi POST /api/gradebook/send-report-email để gửi phiếu điểm cả lớp
+   * tới email phụ huynh đăng ký trong hệ thống.
+   * Chỉ BGH và GVCN được phép (server kiểm tra authorizeRoles).
+   */
+  async function handleSendReportEmail() {
+    if (!selectedClass) return;
+    setIsSendingEmail(true);
+    setEmailResult(null);
+    try {
+      const res = await sendGradebookReportEmail({
+        className:  selectedClass,
+        semester:   selectedSemester,
+        schoolYear: '2024-2025',
+      });
+      const count = res?.sentCount ?? res?.data?.sentCount ?? '—';
+      setEmailResult({
+        type: 'success',
+        text: `Đã gửi phiếu điểm thành công tới ${count} phụ huynh!`,
+      });
+    } catch (err) {
+      setEmailResult({
+        type: 'error',
+        text: err.message || 'Gửi phiếu điểm thất bại. Vui lòng thử lại.',
+      });
+    } finally {
+      setIsSendingEmail(false);
+      // Tự ẩn thông báo sau 5 giây
+      setTimeout(() => setEmailResult(null), 5000);
+    }
+  }
+
+  // ── G17: Tính lại GPA học sinh (PBI-48 / KAN-165) ────────────────────────
+  /**
+   * Gọi POST /api/students/:id/calculate-gpa cho một học sinh.
+   * Cập nhật GPA mới vào gradeMap ngay sau khi nhận phản hồi (optimistic display).
+   *
+   * @param {string} studentId - student_code của học sinh
+   */
+  async function handleRecalcGPA(studentId) {
+    setGpaCalcState(prev => ({ ...prev, [studentId]: 'loading' }));
+    try {
+      const res = await recalculateStudentGPA(studentId);
+      const newGpa = res?.gpa ?? res?.data?.gpa;
+      if (newGpa != null) {
+        // Cập nhật hiển thị GPA trực tiếp trong classStudents
+        setStudents(prev => prev.map(s =>
+          s.id === studentId ? { ...s, gpa: newGpa } : s
+        ));
+      }
+      setGpaCalcState(prev => ({ ...prev, [studentId]: 'done' }));
+      // Reset icon done sau 2 giây
+      setTimeout(() => setGpaCalcState(prev => {
+        const n = { ...prev }; delete n[studentId]; return n;
+      }), 2000);
+    } catch (err) {
+      setGpaCalcState(prev => ({ ...prev, [studentId]: 'error' }));
+      setTimeout(() => setGpaCalcState(prev => {
+        const n = { ...prev }; delete n[studentId]; return n;
+      }), 3000);
     }
   }
 
@@ -1623,6 +1696,15 @@ export default function GradebookPage() {
                       </th>
                     </React.Fragment>
                   ))}
+                  {/* G17 header — cột nút Tính GPA */}
+                  {(role === ROLES.BGH || role === ROLES.GVCN) && (
+                    <th rowSpan={2} scope="col"
+                      className="sticky right-0 z-20 bg-[#f8fafc] border-l border-[#e2e8f0] px-2 py-2 text-center text-[11px] font-semibold text-[#2563eb] uppercase tracking-wide align-middle"
+                      title="Tính lại GPA theo Thông tư 22 (PBI-48)"
+                      style={{ minWidth: '3rem' }}>
+                      GPA
+                    </th>
+                  )}
                 </tr>
                 {/* Row 2: Sub-column headers */}
                 <tr className="bg-[#f8fafc] border-b border-[#e2e8f0]">
@@ -1777,6 +1859,28 @@ export default function GradebookPage() {
                           </>
                         );
                       })}
+                      {/* G17 — Nút Tính lại GPA (PBI-48 / KAN-165) — hiện ở cuối mỗi dòng */}
+                      {(role === ROLES.BGH || role === ROLES.GVCN) && (
+                        <td className="px-2 py-1.5 text-center border-l border-[#f1f5f9] sticky right-0 bg-white z-10" style={{ minWidth: '3rem' }}>
+                          {gpaCalcState[student.id] === 'loading' ? (
+                            <span className="material-symbols-outlined text-[18px] text-[#2563eb] animate-spin" aria-label="Đang tính GPA">progress_activity</span>
+                          ) : gpaCalcState[student.id] === 'done' ? (
+                            <span className="material-symbols-outlined text-[18px] text-[#15803d]" aria-label="Tính GPA thành công">check_circle</span>
+                          ) : gpaCalcState[student.id] === 'error' ? (
+                            <span className="material-symbols-outlined text-[18px] text-[#dc2626]" aria-label="Lỗi tính GPA">error</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleRecalcGPA(student.id)}
+                              title={`Tính lại GPA cho ${student.name} (PBI-48)`}
+                              className="p-1 rounded hover:bg-[#eff4ff] text-[#64748b] hover:text-[#2563eb] transition-colors"
+                              aria-label={`Tính lại GPA cho ${student.name}`}
+                            >
+                              <span className="material-symbols-outlined text-[18px]">calculate</span>
+                            </button>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))
                 )}
@@ -1786,29 +1890,68 @@ export default function GradebookPage() {
         </div>
       </div>
 
-      {/* ── Footer: save button ── */}
+      {/* ── Footer: save button + G16 Gửi phiếu điểm + G17 banner ── */}
       {!isReadOnly && (
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4">
-          <div className="min-h-[28px]">
-            {saveMessage && (
-              <p role="status"
-                className={`flex items-center gap-1.5 text-body-sm font-medium ${saveMessage.type === 'success' ? 'text-[#15803d]' : 'text-[#b91c1c]'}`}>
-                <span className="material-symbols-outlined text-[18px]">
-                  {saveMessage.type === 'success' ? 'check_circle' : 'error'}
-                </span>
-                {saveMessage.text}
-              </p>
-            )}
+        <div className="flex flex-col gap-3 pb-4">
+          {/* Toast kết quả gửi email (G16) */}
+          {emailResult && (
+            <div className={`flex items-center gap-2 px-4 py-2.5 rounded-lg border text-[13px] font-medium ${
+              emailResult.type === 'success'
+                ? 'bg-[#f0fdf4] border-[#bbf7d0] text-[#15803d]'
+                : 'bg-[#fef2f2] border-[#fecaca] text-[#b91c1c]'
+            }`} role="status">
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                {emailResult.type === 'success' ? 'mark_email_read' : 'error'}
+              </span>
+              {emailResult.text}
+            </div>
+          )}
+
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            {/* Toast lưu điểm */}
+            <div className="min-h-[28px]">
+              {saveMessage && (
+                <p role="status"
+                  className={`flex items-center gap-1.5 text-body-sm font-medium ${saveMessage.type === 'success' ? 'text-[#15803d]' : 'text-[#b91c1c]'}`}>
+                  <span className="material-symbols-outlined text-[18px]">
+                    {saveMessage.type === 'success' ? 'check_circle' : 'error'}
+                  </span>
+                  {saveMessage.text}
+                </p>
+              )}
+            </div>
+
+            {/* Nhóm nút hành động */}
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* G16 — Gửi phiếu điểm qua email (chỉ BGH và GVCN) */}
+              {(role === ROLES.BGH || role === ROLES.GVCN) && selectedClass && (
+                <button
+                  type="button"
+                  onClick={handleSendReportEmail}
+                  disabled={isSendingEmail || loading || classStudents.length === 0}
+                  title="Gửi phiếu điểm cho toàn bộ phụ huynh trong lớp qua Gmail (PBI-52)"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#f0fdf4] border border-[#bbf7d0] hover:bg-[#dcfce7] disabled:opacity-60 disabled:cursor-not-allowed text-[#15803d] font-semibold text-body-md transition-all"
+                >
+                  {isSendingEmail ? (
+                    <><span className="material-symbols-outlined text-[20px] animate-spin">progress_activity</span>Đang gửi...</>
+                  ) : (
+                    <><span className="material-symbols-outlined text-[20px]">forward_to_inbox</span>Gửi phiếu điểm</>
+                  )}
+                </button>
+              )}
+
+              {/* Nút Lưu điểm */}
+              <button type="button" onClick={handleSave}
+                disabled={isSaving || loading || classStudents.length === 0}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#004ac6] hover:bg-[#003ea8] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-body-md shadow-elevation-2 transition-all">
+                {isSaving ? (
+                  <><span className="material-symbols-outlined text-[20px] animate-spin">progress_activity</span>Đang lưu...</>
+                ) : (
+                  <><span className="material-symbols-outlined text-[20px]">save</span>Lưu điểm</>
+                )}
+              </button>
+            </div>
           </div>
-          <button type="button" onClick={handleSave}
-            disabled={isSaving || loading || classStudents.length === 0}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#004ac6] hover:bg-[#003ea8] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-body-md shadow-elevation-2 transition-all">
-            {isSaving ? (
-              <><span className="material-symbols-outlined text-[20px] animate-spin">progress_activity</span>Đang lưu...</>
-            ) : (
-              <><span className="material-symbols-outlined text-[20px]">save</span>Lưu điểm</>
-            )}
-          </button>
         </div>
       )}
 

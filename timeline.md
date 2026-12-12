@@ -46,6 +46,8 @@ Ngày 03/12/2026, backend hoàn tất phần triển khai PBI-75 (KAN-192). Hai 
 
 Ngày 07/12/2026, hoàn tất triển khai **KAN-160 (PBI-43)** (CRUD khoản thu học phí & Xuất/Import Excel BGH) và **KAN-150 (PBI-33)** (Môn học đánh giá bằng nhận xét `Đ`/`CĐ` theo Thông tư 22, bổ sung `evaluation_mode` vào `public.subjects` và `average_score DEFAULT NULL` vào `public.grade_books` trong `database/schema.sql`, lọc trùng môn học tại `SubjectRepository.js`), đạt **106/106** Backend Unit Tests PASS & **13/13** Frontend Vitest PASS.
 
+Ngày 12/12/2026, đồng bộ và gộp xung đột nhánh đóng góp Frontend (`pr/my-contributions`) vào `upstream/main` (`BGHTuitionPage.jsx`, `StudentGradebookPage.jsx`, `exportEngine.js`, `package-lock.json`, `stubs.js`, `ClassesSubjectsTab.jsx`); chuẩn hóa thống nhất logic trạng thái thanh toán học phí qua `getTuitionAmounts()` và `isTuitionPaid()` cho KPI, bộ lọc, bảng, `exportTuitionExcel`, `Demo VietQR` và `handleApprove` (G13), hiển thị lỗi thực tế ở `DeleteConfirmModal` và khóa xóa khoản đã thanh toán. Kiểm tra `vite build` (696 modules) và **13/13** Frontend Vitest PASS.
+
 1. **Tuần 1 (Phân tích Yêu cầu SRS)**: 43 Use Cases, RBAC 5 Roles, RTM Matrix & Legal Rules.
 2. **Tuần 2 (Thiết kế UX/UI & Frontend SPA)**: Web Portal SPA trên React.js 18 + Vite (Chuyên đề 1).
 3. **Tuần 3 (Cơ sở Dữ liệu PostgreSQL & REST API)**: PostgreSQL 8 Tables DDL & Schema (Chuyên đề 2).

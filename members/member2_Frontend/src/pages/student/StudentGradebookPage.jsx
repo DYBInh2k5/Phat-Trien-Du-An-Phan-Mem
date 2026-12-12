@@ -1,30 +1,48 @@
-import { useState, useEffect } from 'react';
+/**
+ * ==============================================================================
+ * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
+ * ==============================================================================
+ * Tệp: members/member2_Frontend/src/pages/student/StudentGradebookPage.jsx
+ * Vai trò: Bảng Điểm & GPA Học Sinh (Student Gradebook Page)
+ * Nâng cấp:
+ *   - Dùng useAuth() thay localStorage trực tiếp
+ *   - Dùng useSemester() đồng bộ học kỳ toàn app
+ *   - Biểu đồ Recharts: RadarChart phân bố điểm theo môn + BarChart so sánh đầu điểm
+ * Tác giả: member2_Frontend
+ * Ngày cập nhật: 29/11/2026
+ * ==============================================================================
+ */
+
+import { useState, useEffect, useMemo } from 'react';
+import {
+  RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
+  ResponsiveContainer,
+} from 'recharts';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { useSemester } from '../../context/SemesterContext.jsx';
 import { fetchGradeBook, submitGradeReviewRequest } from '../../api/stubs.js';
 
-/** Map API semester string → number */
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
 function parseSemester(sem) {
   if (sem === 'HK1' || sem === 1 || sem === '1') return 1;
   if (sem === 'HK2' || sem === 2 || sem === '2') return 2;
   return 1;
 }
 
-/** Map one API grade row → shape expected by the UI.
- *  Handles both snake_case (DB rows) and camelCase (DTO rows).
- */
 function mapApiRow(row) {
-  // Normalize: support both snake_case and camelCase field names
-  const subjectName   = row.subjectName   ?? row.subject_name_full ?? row.subject_name   ?? '';
-  const scoreOral     = row.scoreOral     ?? row.score_oral     ?? null;
-  const score15m      = row.score15m      ?? row.score_15m      ?? null;
-  const score1hour    = row.score1Hour    ?? row.score1hour     ?? row.score_1hour    ?? null;
-  const scoreMidTerm  = row.scoreMidTerm  ?? row.score_mid_term ?? null;
-  const scoreFinalTerm= row.scoreFinalTerm?? row.score_final_term?? null;
-  const averageScore  = row.averageScore  ?? row.average_score  ?? null;
-  const gradeLetter   = row.gradeLetter   ?? row.grade_letter   ?? '';
-
+  const subjectName    = row.subjectName ?? row.subject_name_full ?? row.subject_name ?? '';
+  const scoreOral      = row.scoreOral      ?? row.score_oral      ?? null;
+  const score15m       = row.score15m       ?? row.score_15m       ?? null;
+  const score1hour     = row.score1Hour     ?? row.score1hour      ?? row.score_1hour ?? null;
+  const scoreMidTerm   = row.scoreMidTerm   ?? row.score_mid_term  ?? null;
+  const scoreFinalTerm = row.scoreFinalTerm ?? row.score_final_term ?? null;
+  const averageScore   = row.averageScore   ?? row.average_score   ?? null;
+  const gradeLetter    = row.gradeLetter    ?? row.grade_letter     ?? '';
   return {
     subjectId:   subjectName,
-    subjectName: subjectName,
+    subjectName,
     semester:    parseSemester(row.semester),
     scores: {
       oral:      scoreOral      != null ? [parseFloat(scoreOral)]      : [],
@@ -34,45 +52,97 @@ function mapApiRow(row) {
       final:     scoreFinalTerm != null ? parseFloat(scoreFinalTerm)   : null,
       average:   averageScore   != null ? parseFloat(averageScore)     : null,
     },
-    gradeLetter: gradeLetter,
+    gradeLetter,
   };
 }
 
-export default function StudentGradebookPage() {
-  const [selectedSemester, setSelectedSemester] = useState(1);
-  const [allGrades, setAllGrades] = useState([]);
-  const [loading, setLoading] = useState(true);
+const gradeColor = (v) => {
+  if (v == null) return 'text-[#64748b]';
+  if (v < 5)    return 'text-[#dc2626] font-bold';
+  if (v >= 8)   return 'text-[#16a34a] font-semibold';
+  return 'text-[#0f172a]';
+};
+const gradeBg = (v) => {
+  if (v == null) return '';
+  if (v < 5)    return 'bg-[#fef2f2]';
+  if (v >= 8)   return 'bg-[#f0fdf4]';
+  return '';
+};
+const xepLoai = (gpa) => {
+  if (gpa >= 9)   return { label: 'Xuất sắc',   cls: 'bg-[#f0fdf4] text-[#15803d]' };
+  if (gpa >= 8)   return { label: 'Giỏi',        cls: 'bg-[#eff4ff] text-[#2563eb]' };
+  if (gpa >= 6.5) return { label: 'Khá',         cls: 'bg-[#fff7ed] text-[#c2410c]' };
+  if (gpa >= 5)   return { label: 'Trung bình',  cls: 'bg-[#f1f5f9] text-[#475569]' };
+  return { label: 'Yếu', cls: 'bg-[#fef2f2] text-[#b91c1c]' };
+};
 
-  // Grade review modal state
-  const [reviewModal, setReviewModal] = useState(null); // null | { subjectName, currentScore, semester }
-  const [reviewReason, setReviewReason] = useState('');
+/** Tooltip tuỳ chỉnh cho BarChart */
+function BarTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="bg-white border border-[#e2e8f0] rounded-lg shadow-lg px-3 py-2 text-[12px]">
+      <p className="font-semibold text-[#334155] mb-1 truncate max-w-[140px]">{label}</p>
+      {payload.map(p => (
+        <div key={p.name} className="flex items-center justify-between gap-3">
+          <span style={{ color: p.color }}>{p.name}</span>
+          <span className="font-bold text-[#0f172a]">{p.value?.toFixed(1) ?? '—'}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Tooltip tuỳ chỉnh cho RadarChart */
+function RadarTooltip({ active, payload }) {
+  if (!active || !payload?.length) return null;
+  const val = payload[0]?.value;
+  const sub = payload[0]?.payload?.subject;
+  return (
+    <div className="bg-white border border-[#e2e8f0] rounded-lg shadow-lg px-3 py-2 text-[12px]">
+      <p className="font-semibold text-[#334155] mb-0.5 max-w-[130px] truncate">{sub}</p>
+      <p className="text-[#2563eb] font-bold">{val?.toFixed(1) ?? '—'} / 10</p>
+    </div>
+  );
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
+
+export default function StudentGradebookPage() {
+  // ── Auth + Semester context ───────────────────────────────────────────────
+  const { user }                          = useAuth();
+  const { semester, schoolYear, label: semesterLabel, selectSemester, options } = useSemester();
+
+  const studentCode = user?.studentCode ?? user?.username ?? 'HS001';
+  const studentName = user?.fullName ?? user?.name ?? 'Nguyễn Thị Ánh';
+  const className   = user?.className ?? '10A1';
+
+  // selectedSemester đồng bộ từ SemesterContext (1 hoặc 2)
+  const selectedSemester = semester === 'HK2' ? 2 : 1;
+
+  // ── Grade data ────────────────────────────────────────────────────────────
+  const [allGrades,  setAllGrades]  = useState([]);
+  const [loading,    setLoading]    = useState(true);
+
+  // ── Review modal ──────────────────────────────────────────────────────────
+  const [reviewModal,      setReviewModal]      = useState(null);
+  const [reviewReason,     setReviewReason]     = useState('');
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
 
-  // Student info from localStorage or fallback
-  const userJson = (() => {
-    try { return JSON.parse(localStorage.getItem('user') || localStorage.getItem('htqllh_auth')); } catch { return null; }
-  })();
-  const storedUser = userJson?.user ?? userJson;
-  const studentCode = storedUser?.studentCode ?? storedUser?.username ?? 'HS001';
-  const studentName = storedUser?.fullName ?? storedUser?.name ?? 'Nguyễn Thị Ánh';
-  const className   = storedUser?.className ?? '10A1';
+  // ── Chart tab ─────────────────────────────────────────────────────────────
+  const [chartTab, setChartTab] = useState('radar'); // 'radar' | 'bar'
 
   useEffect(() => {
     setLoading(true);
     fetchGradeBook(studentCode)
-      .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          setAllGrades(data.map(mapApiRow));
-        } else {
-          setAllGrades([]);
-        }
-      })
+      .then(data => setAllGrades(Array.isArray(data) && data.length > 0 ? data.map(mapApiRow) : []))
       .catch(() => setAllGrades([]))
       .finally(() => setLoading(false));
   }, [studentCode]);
 
-  // Filter by selected semester
-  const studentGrades = allGrades.filter(g => g.semester === selectedSemester);
+  const studentGrades = useMemo(
+    () => allGrades.filter(g => g.semester === selectedSemester),
+    [allGrades, selectedSemester]
+  );
 
   // Nhận diện môn đánh giá bằng nhận xét (Đ/CĐ) — không tính vào ĐTB học kỳ (KAN-150)
   const isCommentGrade = (g) => {
@@ -81,133 +151,41 @@ export default function StudentGradebookPage() {
   };
 
   // GPA chỉ tính trên các môn đánh giá bằng điểm số (loại trừ môn Đ/CĐ)
-  const scoredGrades = studentGrades.filter(g => !isCommentGrade(g) && g.scores.average != null);
-  const avgGPA = scoredGrades.length > 0
-    ? (scoredGrades.reduce((sum, g) => sum + g.scores.average, 0) / scoredGrades.length).toFixed(2)
-    : '—';
+  const avgGPA = useMemo(() => {
+    const valid = studentGrades.filter(g => !isCommentGrade(g) && g.scores.average != null);
+    if (!valid.length) return '—';
+    return (valid.reduce((s, g) => s + g.scores.average, 0) / valid.length).toFixed(2);
+  }, [studentGrades]);
 
-  // Grade color helpers
-  const gradeColor = (v) => {
-    if (!v && v !== 0) return 'text-[#64748b]';
-    if (v < 5) return 'text-[#dc2626] font-bold';
-    if (v >= 8) return 'text-[#16a34a] font-semibold';
-    return 'text-[#0f172a]';
-  };
-  const gradeBg = (v) => {
-    if (!v && v !== 0) return '';
-    if (v < 5) return 'bg-[#fef2f2]';
-    if (v >= 8) return 'bg-[#f0fdf4]';
-    return '';
-  };
-  const xepLoai = (gpa) => {
-    if (gpa >= 9) return { label: 'Xuất sắc', cls: 'bg-[#f0fdf4] text-[#15803d]' };
-    if (gpa >= 8) return { label: 'Giỏi', cls: 'bg-[#eff4ff] text-[#2563eb]' };
-    if (gpa >= 6.5) return { label: 'Khá', cls: 'bg-[#fff7ed] text-[#c2410c]' };
-    if (gpa >= 5) return { label: 'Trung bình', cls: 'bg-[#f1f5f9] text-[#475569]' };
-    return { label: 'Yếu', cls: 'bg-[#fef2f2] text-[#b91c1c]' };
-  };
   const xl = xepLoai(parseFloat(avgGPA));
 
-  // Print handler (unchanged logic, adapted for API data)
-  const handlePrintGradebook = () => {
-    const label = selectedSemester === 1 ? 'Hoc ky 1' : 'Hoc ky 2';
-    const ts  = 'border-collapse:collapse;width:100%;font-family:Arial,sans-serif;font-size:11pt;margin-bottom:20pt';
-    const th  = 'background:#e8edf8;border:1px solid #b0b8d0;padding:6px 10px;text-align:left;font-size:10pt;font-weight:bold';
-    const thn = th + ';text-align:center';
-    const tc  = 'border:1px solid #c8d0e0;padding:5px 10px;font-size:10pt';
-    const tcn = tc + ';text-align:center';
+  // ── Chart data ────────────────────────────────────────────────────────────
+  const radarData = useMemo(() =>
+    studentGrades.map(g => ({
+      subject: g.subjectName.length > 8 ? g.subjectName.slice(0, 8) + '…' : g.subjectName,
+      fullSubject: g.subjectName,
+      ĐiểmTB: g.scores.average ?? 0,
+    })), [studentGrades]);
 
-    const rows = studentGrades.map(g => {
-      const avg = g.scores.average;
-      let xl2 = 'Trung binh';
-      if (avg >= 9) xl2 = 'Xuat sac';
-      else if (avg >= 8) xl2 = 'Gioi';
-      else if (avg >= 6.5) xl2 = 'Kha';
-      else if (avg < 5) xl2 = 'Yeu';
-      const avgStyle = avg >= 8
-        ? tcn + ';color:#15803d;font-weight:bold'
-        : avg < 5
-          ? tcn + ';color:#dc2626;font-weight:bold;background:#fef2f2'
-          : tcn + ';font-weight:bold';
-      return '<tr>' +
-        '<td style="' + tc + '">' + g.subjectName + '</td>' +
-        '<td style="' + tcn + '">' + (g.scores.oral.join(', ') || '—') + '</td>' +
-        '<td style="' + tcn + '">' + (g.scores.test15min.join(', ') || '—') + '</td>' +
-        '<td style="' + tcn + '">' + (g.scores.test45min.join(', ') || '—') + '</td>' +
-        '<td style="' + tcn + '">' + (g.scores.final ?? '—') + '</td>' +
-        '<td style="' + avgStyle + '">' + (avg?.toFixed(1) ?? '---') + '</td>' +
-        '<td style="' + tcn + '">' + xl2 + '</td>' +
-        '</tr>';
-    }).join('');
+  const barData = useMemo(() =>
+    studentGrades.map(g => ({
+      name: g.subjectName.length > 7 ? g.subjectName.slice(0, 7) + '.' : g.subjectName,
+      Miệng:   g.scores.oral[0]      ?? 0,
+      '15 phút': g.scores.test15min[0] ?? 0,
+      '1 tiết':  g.scores.test45min[0] ?? 0,
+      'Cuối HK': g.scores.final        ?? 0,
+      'ĐTB':     g.scores.average      ?? 0,
+    })), [studentGrades]);
 
-    const avgGPANum = studentGrades.length > 0
-      ? (studentGrades.reduce((s, g) => s + (g.scores.average ?? 0), 0) / studentGrades.length).toFixed(2)
-      : '---';
+  // ── Handlers ──────────────────────────────────────────────────────────────
+  /**
+   * Đổi học kỳ → cập nhật SemesterContext (đồng bộ toàn app).
+   */
+  function handleSemesterChange(e) {
+    const hk = e.target.value === '2' ? 'HK2' : 'HK1';
+    selectSemester({ semester: hk, schoolYear });
+  }
 
-    const html = '<!DOCTYPE html><html lang="vi"><head>' +
-      '<meta charset="UTF-8">' +
-      '<title>Hoc ba - ' + studentName + '</title>' +
-      '<style>' +
-        '@page { margin: 1.5cm; }' +
-        'body { font-family: Arial, sans-serif; color: #0b1c30; }' +
-        '.header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16pt; padding-bottom: 10pt; border-bottom: 2px solid #004ac6; }' +
-        '.school { font-size: 11pt; color: #64748b; }' +
-        'h1 { font-size: 14pt; margin: 0 0 3pt; color: #0b1c30; }' +
-        '.meta { font-size: 10pt; color: #475569; line-height: 1.7; }' +
-        '.meta strong { color: #0b1c30; }' +
-        '.footer { margin-top: 14pt; font-size: 9pt; color: #94a3b8; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 8pt; }' +
-        '@media print { body { margin: 0; } }' +
-      '</style>' +
-      '</head><body>' +
-      '<div class="header">' +
-        '<div>' +
-          '<div class="school">TRƯỜNG THPT HSU --- HTQLLH</div>' +
-          '<h1>HOC BA SO HOC SINH</h1>' +
-          '<div class="meta">' +
-            '<strong>' + studentName + '</strong> &nbsp;|&nbsp; ' +
-            'Ma HS: ' + studentCode + ' &nbsp;|&nbsp; ' +
-            'Lop: ' + className + ' &nbsp;|&nbsp; ' +
-            'GVCN: Le Minh Chau' +
-          '</div>' +
-        '</div>' +
-        '<div style="text-align:right;font-size:10pt;color:#64748b;">' +
-          label + ' &nbsp;&bull;&nbsp; 2024-2025<br>' +
-          'Ngay in: ' + new Date().toLocaleDateString("vi-VN") +
-        '</div>' +
-      '</div>' +
-      '<table style="' + ts + '">' +
-        '<thead><tr>' +
-          '<th style="' + th + '">Mon hoc</th>' +
-          '<th style="' + thn + '">Mieng</th>' +
-          '<th style="' + thn + '">15 phut</th>' +
-          '<th style="' + thn + '">1 tiet</th>' +
-          '<th style="' + thn + '">Cuoi HK</th>' +
-          '<th style="' + thn + '">Diem TB</th>' +
-          '<th style="' + thn + '">Xep loai</th>' +
-        '</tr></thead>' +
-        '<tbody>' + rows + '</tbody>' +
-        '<tfoot><tr>' +
-          '<td colspan="5" style="' + tc + ';font-weight:bold;text-align:right">Diem trung binh tat ca mon:</td>' +
-          '<td style="' + tcn + ';font-weight:bold;color:#004ac6;font-size:12pt">' + avgGPANum + '</td>' +
-          '<td style="' + tcn + '"></td>' +
-        '</tr></tfoot>' +
-      '</table>' +
-      '<div class="footer">Ban sao hoc ba dien tu co gia tri tuong duong ban goc --- He thong HTQLLH</div>' +
-      '</body></html>';
-
-    const popup = window.open('', '_blank', 'width=900,height=680,scrollbars=yes');
-    if (!popup) {
-      alert('Trinh duyet dang chan popup. Vui long cho phep popup cho trang nay roi thu lai.');
-      return;
-    }
-    popup.document.open();
-    popup.document.write(html);
-    popup.document.close();
-    popup.focus();
-    setTimeout(() => { try { popup.print(); } catch(e) {} }, 400);
-  };
-
-  // Grade review request submit handler
   const handleReviewSubmit = async (e) => {
     e.preventDefault();
     if (!reviewReason.trim() || !reviewModal) return;
@@ -215,15 +193,15 @@ export default function StudentGradebookPage() {
     try {
       await submitGradeReviewRequest({
         studentCode,
-        subjectName: reviewModal.subjectName,
-        semester: reviewModal.semesterLabel,
-        schoolYear: '2024-2025',
-        reason: reviewReason,
+        subjectName:  reviewModal.subjectName,
+        semester:     reviewModal.semesterLabel,
+        schoolYear:   schoolYear || '2024-2025',
+        reason:       reviewReason,
         currentScore: reviewModal.currentScore,
       });
       setReviewModal(null);
       setReviewReason('');
-      alert('Đã gửi yêu cầu phúc khảo thành công. Giáo viên sẽ xem xét và phản hồi trong thời gian sớm nhất.');
+      alert('Đã gửi yêu cầu phúc khảo. Giáo viên sẽ phản hồi sớm nhất.');
     } catch (err) {
       alert(err.message || 'Gửi yêu cầu phúc khảo thất bại. Vui lòng thử lại.');
     } finally {
@@ -231,9 +209,11 @@ export default function StudentGradebookPage() {
     }
   };
 
+  // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
-      {/* Profile Banner */}
+
+      {/* ── Profile Banner ── */}
       <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-elevation-1 p-6 relative overflow-hidden">
         <div className="absolute -right-16 -top-16 w-72 h-72 bg-[#004ac6]/5 rounded-full blur-3xl pointer-events-none" />
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 relative z-10">
@@ -246,6 +226,7 @@ export default function StudentGradebookPage() {
               <span className="material-symbols-outlined text-[14px] block">verified</span>
             </div>
           </div>
+
           {/* Info */}
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-1">
@@ -255,25 +236,18 @@ export default function StudentGradebookPage() {
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-body-sm text-[#64748b]">
               <span className="flex items-center gap-1"><span className="material-symbols-outlined text-[15px] text-[#004ac6]">badge</span> Mã HS: <strong className="text-[#0f172a]">{studentCode}</strong></span>
               <span className="flex items-center gap-1"><span className="material-symbols-outlined text-[15px] text-[#004ac6]">school</span> Lớp: <strong className="text-[#0f172a]">{className}</strong></span>
-              <span className="flex items-center gap-1"><span className="material-symbols-outlined text-[15px] text-[#004ac6]">supervisor_account</span> GVCN: <strong className="text-[#0f172a]">Lê Minh Châu</strong></span>
+              <span className="flex items-center gap-1"><span className="material-symbols-outlined text-[15px] text-[#004ac6]">date_range</span> <strong className="text-[#0f172a]">{semesterLabel}</strong></span>
             </div>
-          </div>
-          {/* Quick actions */}
-          <div className="flex gap-2 flex-shrink-0">
-            <button type="button" onClick={handlePrintGradebook} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#004ac6] text-white text-label-md font-medium hover:bg-[#003ea8] transition-colors shadow-elevation-1">
-              <span className="material-symbols-outlined text-[18px]">print</span>
-              In học bạ (PDF)
-            </button>
           </div>
         </div>
 
         {/* KPI row */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-5 border-t border-[#f1f5f9]">
           {[
-            { label: 'ĐTB Học kỳ', value: loading ? '…' : avgGPA, sub: '/ 10.0', icon: 'grade', color: 'text-[#004ac6]' },
-            { label: 'Xếp loại', value: loading ? '…' : xl.label, sub: 'Học lực', icon: 'stars', color: 'text-[#15803d]' },
-            { label: 'Thứ hạng lớp', value: '03', sub: '/ 42 HS', icon: 'leaderboard', color: 'text-[#0f172a]' },
-            { label: 'Hạnh kiểm', value: 'Tốt', sub: '100% nề nếp', icon: 'sentiment_very_satisfied', color: 'text-[#15803d]' },
+            { label: 'ĐTB Học kỳ',    value: loading ? '…' : avgGPA,    sub: '/ 10.0',    icon: 'grade',                     color: 'text-[#004ac6]' },
+            { label: 'Xếp loại',      value: loading ? '…' : xl.label,  sub: 'Học lực',   icon: 'stars',                     color: 'text-[#15803d]' },
+            { label: 'Thứ hạng lớp',  value: '03',                       sub: '/ 42 HS',   icon: 'leaderboard',               color: 'text-[#0f172a]' },
+            { label: 'Hạnh kiểm',     value: 'Tốt',                      sub: '100% nề nếp', icon: 'sentiment_very_satisfied', color: 'text-[#15803d]' },
           ].map(kpi => (
             <div key={kpi.label} className="bg-[#f8fafc] rounded-lg p-4">
               <div className="flex items-center justify-between mb-2">
@@ -287,41 +261,95 @@ export default function StudentGradebookPage() {
         </div>
       </div>
 
-      {/* Grade Table */}
+      {/* ── Biểu đồ Recharts ── */}
+      {!loading && studentGrades.length > 0 && (
+        <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-elevation-1 overflow-hidden">
+          {/* Header + tab */}
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[#f1f5f9] flex-wrap gap-3">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-[20px] text-[#2563eb]" aria-hidden="true">bar_chart</span>
+              <h2 className="text-headline-sm font-semibold text-[#0f172a]">Biểu đồ điểm học kỳ</h2>
+            </div>
+            <div className="flex items-center gap-1 bg-[#f1f5f9] rounded-lg p-0.5">
+              {[
+                { key: 'radar', icon: 'radar',     label: 'Phân bố' },
+                { key: 'bar',   icon: 'bar_chart', label: 'So sánh' },
+              ].map(t => (
+                <button key={t.key} type="button" onClick={() => setChartTab(t.key)}
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-[12px] font-medium transition-colors ${chartTab === t.key ? 'bg-white text-[#0f172a] shadow-sm' : 'text-[#64748b] hover:text-[#334155]'}`}
+                  aria-pressed={chartTab === t.key}>
+                  <span className="material-symbols-outlined text-[15px]">{t.icon}</span>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="p-5">
+            {chartTab === 'radar' ? (
+              <>
+                <p className="text-[12px] text-[#64748b] mb-3">Điểm trung bình từng môn — học kỳ hiện tại</p>
+                <ResponsiveContainer width="100%" height={260}>
+                  <RadarChart data={radarData} margin={{ top: 10, right: 20, bottom: 10, left: 20 }}>
+                    <PolarGrid stroke="#e2e8f0" />
+                    <PolarAngleAxis dataKey="subject" tick={{ fontSize: 11, fill: '#475569' }} />
+                    <PolarRadiusAxis angle={90} domain={[0, 10]} tick={{ fontSize: 10, fill: '#94a3b8' }} tickCount={6} />
+                    <Radar name="ĐTB" dataKey="ĐiểmTB" stroke="#2563eb" fill="#2563eb" fillOpacity={0.18}
+                      dot={{ r: 3, fill: '#2563eb' }} />
+                    <Tooltip content={<RadarTooltip />} />
+                  </RadarChart>
+                </ResponsiveContainer>
+              </>
+            ) : (
+              <>
+                <p className="text-[12px] text-[#64748b] mb-3">So sánh các đầu điểm theo môn học</p>
+                <ResponsiveContainer width="100%" height={260}>
+                  <BarChart data={barData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }} barSize={8}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                    <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                    <YAxis domain={[0, 10]} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                    <Tooltip content={<BarTooltip />} />
+                    <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
+                    <Bar dataKey="Miệng"    fill="#7c3aed" radius={[3,3,0,0]} />
+                    <Bar dataKey="15 phút"  fill="#2563eb" radius={[3,3,0,0]} />
+                    <Bar dataKey="1 tiết"   fill="#0891b2" radius={[3,3,0,0]} />
+                    <Bar dataKey="Cuối HK"  fill="#d97706" radius={[3,3,0,0]} />
+                    <Bar dataKey="ĐTB"      fill="#16a34a" radius={[3,3,0,0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Bảng điểm chi tiết ── */}
       <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-elevation-1 overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#f1f5f9]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#f1f5f9] flex-wrap gap-3">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-[20px] text-[#004ac6]">table_chart</span>
             <h2 className="text-headline-sm font-semibold text-[#0f172a]">Bảng điểm chi tiết</h2>
           </div>
-          <div className="flex items-center gap-2">
-            <select value={selectedSemester} onChange={e => setSelectedSemester(Number(e.target.value))}
-              className="border border-[#e2e8f0] rounded-lg px-3 py-1.5 text-body-sm text-[#0f172a] bg-white focus:outline-none focus:border-[#004ac6]">
-              <option value={1}>Học kỳ 1</option>
-              <option value={2}>Học kỳ 2</option>
-            </select>
-          </div>
+          {/* Dropdown học kỳ → đồng bộ SemesterContext */}
+          <select value={selectedSemester} onChange={handleSemesterChange}
+            className="border border-[#e2e8f0] rounded-lg px-3 py-1.5 text-body-sm text-[#0f172a] bg-white focus:outline-none focus:border-[#004ac6] transition">
+            <option value={1}>Học kỳ 1</option>
+            <option value={2}>Học kỳ 2</option>
+          </select>
         </div>
 
         {loading ? (
           <div className="p-6 space-y-3">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="h-10 bg-[#f1f5f9] rounded animate-pulse" />
-            ))}
+            {[...Array(6)].map((_, i) => <div key={i} className="h-10 bg-[#f1f5f9] rounded animate-pulse" />)}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-data-table" style={{ fontVariantNumeric: 'tabular-nums' }}>
               <thead>
                 <tr className="bg-[#f8fafc] border-b border-[#cbd5e1]" style={{ height: '40px' }}>
-                  <th className="px-4 py-2.5 text-left text-label-sm text-[#475569] font-medium uppercase tracking-wider">Môn học</th>
-                  <th className="px-4 py-2.5 text-center text-label-sm text-[#475569] font-medium uppercase tracking-wider">Miệng</th>
-                  <th className="px-4 py-2.5 text-center text-label-sm text-[#475569] font-medium uppercase tracking-wider">15 phút</th>
-                  <th className="px-4 py-2.5 text-center text-label-sm text-[#475569] font-medium uppercase tracking-wider">1 tiết</th>
-                  <th className="px-4 py-2.5 text-center text-label-sm text-[#475569] font-medium uppercase tracking-wider">Cuối HK</th>
-                  <th className="px-4 py-2.5 text-center text-label-sm text-[#475569] font-medium uppercase tracking-wider font-bold">Điểm TB</th>
-                  <th className="px-4 py-2.5 text-center text-label-sm text-[#475569] font-medium uppercase tracking-wider">Xếp loại</th>
-                  <th className="px-4 py-2.5 text-center text-label-sm text-[#475569] font-medium uppercase tracking-wider">Phúc khảo</th>
+                  {['Môn học','Miệng','15 phút','1 tiết','Cuối HK','Điểm TB','Xếp loại','Phúc khảo'].map(h => (
+                    <th key={h} className="px-4 py-2.5 text-left text-label-sm text-[#475569] font-medium uppercase tracking-wider whitespace-nowrap">{h}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -350,15 +378,9 @@ export default function StudentGradebookPage() {
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-label-sm font-medium ${xl2.cls}`}>{xl2.label}</span>
                       </td>
                       <td className="px-4 py-2 text-center whitespace-nowrap">
-                        <button
-                          type="button"
-                          title="Yêu cầu phúc khảo điểm môn này"
-                          onClick={() => {
-                            setReviewModal({ subjectName: g.subjectName, currentScore: avg, semesterLabel: semLabel });
-                            setReviewReason('');
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#fff7ed] hover:bg-[#ffedd5] text-[#c2410c] border border-[#fdba74] text-label-sm font-medium transition-colors"
-                        >
+                        <button type="button"
+                          onClick={() => { setReviewModal({ subjectName: g.subjectName, currentScore: avg, semesterLabel: semLabel }); setReviewReason(''); }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#fff7ed] hover:bg-[#ffedd5] text-[#c2410c] border border-[#fdba74] text-label-sm font-medium transition-colors">
                           <span className="material-symbols-outlined text-[14px]">rate_review</span>
                           Phúc khảo
                         </button>
@@ -379,84 +401,57 @@ export default function StudentGradebookPage() {
         )}
       </div>
 
-      {/* Grade Review Request Modal (UC-GVBM-09) */}
+      {/* ── Modal phúc khảo ── */}
       {reviewModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
           style={{ background: 'rgba(15,23,42,0.45)' }}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="review-modal-title"
-        >
+          role="dialog" aria-modal="true" aria-labelledby="review-modal-title">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-5">
-            {/* Modal Header */}
             <div className="flex items-center justify-between">
               <div>
                 <h3 id="review-modal-title" className="text-headline-sm font-bold text-[#0f172a]">Yêu Cầu Phúc Khảo Điểm</h3>
                 <p className="text-label-sm text-[#64748b] mt-0.5">Gửi đơn đến Giáo Viên Bộ Môn</p>
               </div>
-              <button
-                type="button"
-                onClick={() => { setReviewModal(null); setReviewReason(''); }}
-                className="p-1.5 rounded-lg hover:bg-[#f1f5f9] text-[#64748b] transition-colors"
-                aria-label="Đóng"
-              >
+              <button type="button" onClick={() => { setReviewModal(null); setReviewReason(''); }}
+                className="p-1.5 rounded-lg hover:bg-[#f1f5f9] text-[#64748b] transition-colors" aria-label="Đóng">
                 <span className="material-symbols-outlined text-[22px]">close</span>
               </button>
             </div>
 
-            {/* Info fields (readonly) */}
             <div className="space-y-3 p-4 bg-[#f8fafc] rounded-xl border border-[#e2e8f0]">
-              <div className="flex justify-between text-body-sm">
-                <span className="text-[#64748b]">Môn học</span>
-                <span className="font-semibold text-[#0f172a]">{reviewModal.subjectName}</span>
-              </div>
-              <div className="flex justify-between text-body-sm">
-                <span className="text-[#64748b]">Điểm hiện tại (TB)</span>
-                <span className={`font-bold ${reviewModal.currentScore != null && reviewModal.currentScore < 5 ? 'text-[#dc2626]' : 'text-[#004ac6]'}`}>
-                  {reviewModal.currentScore != null ? reviewModal.currentScore.toFixed(1) : '—'}
-                </span>
-              </div>
-              <div className="flex justify-between text-body-sm">
-                <span className="text-[#64748b]">Học kỳ</span>
-                <span className="font-semibold text-[#0f172a]">{reviewModal.semesterLabel}</span>
-              </div>
+              {[
+                ['Môn học',         reviewModal.subjectName],
+                ['Điểm hiện tại',   reviewModal.currentScore != null ? reviewModal.currentScore.toFixed(1) : '—'],
+                ['Học kỳ',          reviewModal.semesterLabel],
+              ].map(([label, value]) => (
+                <div key={label} className="flex justify-between text-body-sm">
+                  <span className="text-[#64748b]">{label}</span>
+                  <span className="font-semibold text-[#0f172a]">{value}</span>
+                </div>
+              ))}
             </div>
 
-            {/* Review reason form */}
             <form onSubmit={handleReviewSubmit} className="space-y-4">
               <div className="space-y-1.5">
                 <label htmlFor="review-reason" className="block text-label-sm font-semibold text-[#334155]">
-                  Lý do yêu cầu phúc khảo <span className="text-[#dc2626]">*</span>
+                  Lý do phúc khảo <span className="text-[#dc2626]">*</span>
                 </label>
-                <textarea
-                  id="review-reason"
-                  required
-                  rows={4}
-                  value={reviewReason}
-                  onChange={(e) => setReviewReason(e.target.value)}
-                  placeholder="Mô tả lý do bạn cho rằng điểm cần được xem xét lại (Ví dụ: Tôi nghĩ bài thi cuối kỳ bị chấm sai câu 3, 5...)..."
-                  className="w-full border border-[#cbd5e1] rounded-lg p-3 text-body-sm text-[#0f172a] focus:border-[#004ac6] focus:outline-none focus:ring-2 focus:ring-[#004ac6]/20 resize-none"
-                />
+                <textarea id="review-reason" required rows={4}
+                  value={reviewReason} onChange={e => setReviewReason(e.target.value)}
+                  placeholder="Mô tả lý do bạn cho rằng điểm cần xem xét lại..."
+                  className="w-full border border-[#cbd5e1] rounded-lg p-3 text-body-sm text-[#0f172a] focus:border-[#004ac6] focus:outline-none focus:ring-2 focus:ring-[#004ac6]/20 resize-none" />
               </div>
               <div className="flex gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => { setReviewModal(null); setReviewReason(''); }}
-                  className="flex-1 px-4 py-2.5 rounded-lg border border-[#e2e8f0] text-[#475569] text-body-sm font-medium hover:bg-[#f8fafc] transition-colors"
-                >
+                <button type="button" onClick={() => { setReviewModal(null); setReviewReason(''); }}
+                  className="flex-1 px-4 py-2.5 rounded-lg border border-[#e2e8f0] text-[#475569] text-body-sm font-medium hover:bg-[#f8fafc] transition-colors">
                   Hủy
                 </button>
-                <button
-                  type="submit"
-                  disabled={reviewSubmitting || !reviewReason.trim()}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#004ac6] hover:bg-[#003ea8] text-white text-body-sm font-semibold shadow-xs transition-colors disabled:opacity-60"
-                >
-                  {reviewSubmitting ? (
-                    <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
-                  ) : (
-                    <span className="material-symbols-outlined text-[16px]">send</span>
-                  )}
+                <button type="submit" disabled={reviewSubmitting || !reviewReason.trim()}
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#004ac6] hover:bg-[#003ea8] text-white text-body-sm font-semibold shadow-xs transition-colors disabled:opacity-60">
+                  {reviewSubmitting
+                    ? <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+                    : <span className="material-symbols-outlined text-[16px]">send</span>
+                  }
                   {reviewSubmitting ? 'Đang gửi...' : 'Gửi Yêu Cầu'}
                 </button>
               </div>

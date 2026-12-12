@@ -107,3 +107,12 @@ NGÀY CẬP NHẬT: 17/11/2026 (TUẦN 10 / 15 TUẦN HỌC KỲ 2631 - VIETQR M
 - **`ProfilePage.jsx` (`/profile`) & `ErrorBoundary.jsx`**: Xem/chỉnh sửa hồ sơ cá nhân qua `PUT /api/auth/profile` + `AuthContext.updateUser()`, bọc `ErrorBoundary` toàn app trong `App.jsx`.
 - **`NotificationsPage.jsx`**: Nút *Đánh dấu tất cả đã đọc* (optimistic update) & `BroadcastModal` cho BGH (4 chế độ: Toàn trường / Vai trò / Khối / Lớp).
 - **`AttendancePage.jsx` (UAT-06)**: Dropdown chọn **Tiết học** (`0 = Đầu giờ GVCN`, `1..10 = Tiết GVBM`), tự điền môn từ TKB và ô `LateMinutesInput` khi chọn *Đi trễ*.
+
+---
+
+## Cập Nhật Tính Năng & Đồng Bộ Frontend (12/12/2026)
+
+- **`BGHTuitionPage.jsx` (PBI-68 & G13)**: Tích hợp 2 tab (`Học phí` + `Chờ duyệt` đối soát VietQR), bộ lọc nâng cao (tìm mã/tên HS, lớp, trạng thái, khoản thu), modal CRUD & Import Excel (`{ tuitions: rows }`). Chuẩn hóa thống nhất logic thanh toán qua `getTuitionAmounts()` và `isTuitionPaid()` cho KPI (`khoản thu đã thanh toán` / `khoản thu chưa thanh toán`), bộ lọc, bảng, `exportTuitionExcel()`, `Demo VietQR` và `handleApprove()`; hiển thị lỗi thực tế khi xóa thất bại ở `DeleteConfirmModal` và khóa nút xóa khoản đã thu tiền.
+- **`StudentGradebookPage.jsx` & `exportEngine.js`**: Kết hợp biểu đồ Recharts giao diện HSU với xử lý môn nhận xét `Đ`/`CĐ` (`KAN-150`); giữ đồng thời bộ hàm Excel học phí và `exportMembersToCSV()` (UTF-8 BOM).
+- **`SystemSettingsPage.jsx`, `KpiCardSparkline.jsx` & `stubs.js`**: Đồng bộ 3 tab mở rộng (`PBI-69`), sparkline KPI cho dashboard GV/GVCN/PH, sửa import `ClassesSubjectsTab.jsx` (`../api/stubs.js`) và khôi phục `createStub`.
+- **Kiểm thử**: `vite build` (696 modules) PASS & `vitest run` **13/13 PASS**.

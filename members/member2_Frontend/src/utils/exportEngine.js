@@ -1,3 +1,12 @@
+/**
+ * ==============================================================================
+ * Tệp  : members/member2_Frontend/src/utils/exportEngine.js
+ * Mục đích : Tập hợp các hàm xuất dữ liệu (Excel .xlsx, PDF/Print, CSV).
+ * Kiến trúc: Tầng tiện ích Frontend (Utility Layer) — không gọi API, không
+ *            phụ thuộc React; chỉ dùng SheetJS và Web API (Blob, URL, window).
+ * Cập nhật : Bổ sung exportMembersToCSV (UTF-8 BOM) — demo xuất CSV nhóm.
+ * ==============================================================================
+ */
 import * as XLSX from 'xlsx';
 
 /**
@@ -784,4 +793,103 @@ export function parseTuitionImportFile(file) {
 
     reader.readAsArrayBuffer(file);
   });
+}
+
+// ─── Xuất CSV Danh Sách Thành Viên Nhóm (UTF-8 BOM) ─────────────────────────
+
+/**
+ * Định nghĩa cột CSV: thứ tự, key lấy giá trị từ object, và nhãn tiếng Việt.
+ * @type {Array<{key: string, label: string}>}
+ */
+const MEMBER_CSV_COLUMNS = [
+  { key: 'stt',        label: 'STT'              },
+  { key: 'ho_ten',     label: 'Họ và Tên'        },
+  { key: 'vai_tro',    label: 'Vai Trò'           },
+  { key: 'phan_cong',  label: 'Phân Công Module'  },
+  { key: 'trang_thai', label: 'Trạng Thái'        },
+  { key: 'ghi_chu',    label: 'Ghi Chú'           },
+];
+
+/**
+ * Escape giá trị một ô CSV theo chuẩn RFC 4180.
+ *
+ * Quy tắc:
+ *   - Nếu giá trị chứa dấu phẩy, dấu nháy kép hoặc ký tự xuống dòng
+ *     → bọc toàn bộ trong dấu nháy kép "..."
+ *   - Dấu nháy kép bên trong nội dung → nhân đôi thành ""
+ *
+ * @param {string|number|null|undefined} value - Giá trị ô cần escape.
+ * @returns {string} Giá trị đã escape, an toàn để ghép vào dòng CSV.
+ *
+ * @example
+ *   escapeCell('BA / Full-stack') // → 'BA / Full-stack'   (không cần bọc)
+ *   escapeCell('Module 1, 2')     // → '"Module 1, 2"'     (có dấu phẩy → bọc)
+ *   escapeCell('Anh "Ba"')        // → '"Anh ""Ba"""'      (nháy kép → nhân đôi)
+ */
+function escapeCell(value) {
+  const str = value === null || value === undefined ? '' : String(value);
+  const needsQuoting =
+    str.includes(',') || str.includes('"') ||
+    str.includes('\n') || str.includes('\r');
+  if (!needsQuoting) return str;
+  return '"' + str.replace(/"/g, '""') + '"';
+}
+
+/**
+ * Xuất danh sách thành viên nhóm ra file .csv có UTF-8 BOM,
+ * kích hoạt tải xuống trực tiếp trên trình duyệt.
+ *
+ * Cơ chế UTF-8 BOM:
+ *   - BOM = ký tự '\uFEFF' (U+FEFF) ghép vào đầu nội dung.
+ *   - Khi Blob encode sang UTF-8, '\uFEFF' → 3 bytes: EF BB BF.
+ *   - Microsoft Excel đọc 3 bytes này → nhận ra UTF-8
+ *     → hiển thị đúng tiếng Việt thay vì bị Mojibake.
+ *
+ * @param {Array<{
+ *   stt:        number,
+ *   ho_ten:     string,
+ *   vai_tro:    string,
+ *   phan_cong:  string,
+ *   trang_thai: string,
+ *   ghi_chu?:   string,
+ * }>} members - Danh sách thành viên cần xuất.
+ *
+ * @param {string} [filename='DanhSach_NhomHTQLLH.csv'] - Tên file tải về.
+ *
+ * @returns {boolean} `true` nếu tạo file thành công, `false` nếu có lỗi.
+ */
+export function exportMembersToCSV(members = [], filename = 'DanhSach_NhomHTQLLH.csv') {
+  try {
+    // Bước 1: Dòng header — dùng label tiếng Việt
+    const headerRow = MEMBER_CSV_COLUMNS.map((col) => escapeCell(col.label)).join(',');
+
+    // Bước 2: Các dòng dữ liệu — key khớp với MEMBER_CSV_COLUMNS
+    const dataRows = members.map((member) =>
+      MEMBER_CSV_COLUMNS.map((col) => escapeCell(member[col.key] ?? '')).join(',')
+    );
+
+    // Bước 3: Ghép thành chuỗi CSV dùng CRLF (\r\n) theo RFC 4180
+    const csvContent = [headerRow, ...dataRows].join('\r\n');
+
+    // Bước 4: Thêm UTF-8 BOM vào đầu
+    // '\uFEFF' trong JS string → Blob encode UTF-8 → byte EF BB BF
+    // Excel đọc 3 byte đầu này → nhận diện UTF-8 → hiển thị đúng tiếng Việt
+    const BOM = '\uFEFF';
+    const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
+
+    // Bước 5: Tạo URL object tạm → trigger download → dọn dẹp
+    const url  = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href     = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    return true;
+  } catch (err) {
+    console.error('[exportEngine] exportMembersToCSV lỗi:', err);
+    return false;
+  }
 }

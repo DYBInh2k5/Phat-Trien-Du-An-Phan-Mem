@@ -29,6 +29,8 @@ import {
 import { apiClient } from '../../api/client.js';
 import { exportTuitionReceiptPDF } from '../../utils/exportEngine.js';
 import VietQrPaymentModal from '../../components/VietQrPaymentModal.jsx';
+import KpiCardSparkline, { makeSparkData } from '../../components/shared/KpiCardSparkline.jsx';
+import { useSemester } from '../../context/SemesterContext.jsx';
 
 const DEFAULT_TUITION = [
   { id: 'T1', name: 'Học phí chính khóa (HK1)', amount: 1500000, status: 'paid' },
@@ -98,6 +100,7 @@ function conductTypeText(recordType) {
 export default function ParentPortalPage() {
   // Student info
   const studentCode = getStudentCode();
+  const { label: semesterLabel } = useSemester();
   const userRaw = (() => {
     try {
       const raw = localStorage.getItem('user') || localStorage.getItem('htqllh_auth');
@@ -339,7 +342,7 @@ export default function ParentPortalPage() {
             Cổng Sổ Liên Lạc Điện Tử &amp; Quản Lý Học Phí
           </h1>
           <p className="text-body-sm text-[#64748b] mt-0.5">
-            Học sinh: <strong className="text-[#0f172a]">{studentName}</strong> ({studentCode}) · Lớp {studentClass} · GVCN: Lê Minh Châu
+            Học sinh: <strong className="text-[#0f172a]">{studentName}</strong> ({studentCode}) · Lớp {studentClass} · {semesterLabel}
           </p>
         </div>
         <button
@@ -351,6 +354,63 @@ export default function ParentPortalPage() {
           In Biên Lai Học Phí (PDF)
         </button>
       </div>
+
+      {/* ── 4 KPI Sparkline ── */}
+      {(() => {
+        const paidCount   = tuitionItems.filter(t => (t.status||'').toLowerCase() === 'paid').length;
+        const unpaidCount = tuitionItems.filter(t => (t.status||'').toLowerCase() !== 'paid').length;
+        const avgGrade    = (() => {
+          const nums = studentGrades.map(g => Number(g.average_score || g.averageScore)).filter(n => !isNaN(n) && n > 0);
+          return nums.length ? (nums.reduce((a,b) => a+b, 0) / nums.length).toFixed(1) : '—';
+        })();
+        const attRateNum  = 94;
+        return (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <KpiCardSparkline
+              label="Điểm TB các môn"
+              value={avgGrade}
+              icon="grade"
+              iconBg="bg-[#eff4ff]"
+              iconColor="text-[#2563eb]"
+              delta={avgGrade !== '—' && Number(avgGrade) >= 7 ? 'Đạt yêu cầu' : undefined}
+              deltaPositive={Number(avgGrade) >= 7}
+              sparkData={makeSparkData(Number(avgGrade) || 7.5, 1)}
+              sparkColor="#2563eb"
+            />
+            <KpiCardSparkline
+              label="Tỉ lệ chuyên cần"
+              value={`${attRateNum}%`}
+              icon="how_to_reg"
+              iconBg="bg-[#f0fdf4]"
+              iconColor="text-[#15803d]"
+              delta="+0.5%"
+              deltaPositive={true}
+              sparkData={makeSparkData(attRateNum, 2)}
+              sparkColor="#16a34a"
+            />
+            <KpiCardSparkline
+              label="Học phí đã đóng"
+              value={`${paidCount}/${tuitionItems.length} khoản`}
+              icon="payments"
+              iconBg={unpaidCount > 0 ? 'bg-[#fff7ed]' : 'bg-[#f0fdf4]'}
+              iconColor={unpaidCount > 0 ? 'text-[#c2410c]' : 'text-[#15803d]'}
+              delta={unpaidCount > 0 ? `Còn ${unpaidCount} khoản` : 'Đã đóng đủ'}
+              deltaPositive={unpaidCount === 0}
+              sparkData={makeSparkData(paidCount * 25, 5)}
+              sparkColor={unpaidCount > 0 ? '#f97316' : '#16a34a'}
+            />
+            <KpiCardSparkline
+              label="Môn học HK này"
+              value={`${studentGrades.length} môn`}
+              icon="menu_book"
+              iconBg="bg-[#f5f3ff]"
+              iconColor="text-[#7c3aed]"
+              sparkData={makeSparkData(studentGrades.length * 10, 3)}
+              sparkColor="#7c3aed"
+            />
+          </div>
+        );
+      })()}
 
       {/* Tabs */}
       <div className="flex border-b border-[#cbd5e1] bg-white rounded-t-xl px-4 pt-2 gap-2">
