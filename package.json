@@ -27,7 +27,7 @@
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "concurrently": "^10.0.7",
-    "cypress": "^16.4.0"
+    "cypress": "^16.5.0"
   },
   "dependencies": {
     "@neon/config": "^1.14.11",
