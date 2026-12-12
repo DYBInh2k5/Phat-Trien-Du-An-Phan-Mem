@@ -260,9 +260,9 @@ export class GradeBookService {
    * @param {{ studentCode?: string, className?: string, subjectName?: string }} filter
    * @returns {Promise<Array<Object>>}
    */
-  async getGrades({ studentCode, className, subjectName }) {
+  async getGrades({ studentCode, className, subjectName, semester, schoolYear }) {
     if (studentCode) {
-      return (await this.gradeBookRepo.findByStudentCode(studentCode)).map((row) => GradeBookService.recalculateStoredGrade(row));
+      return (await this.gradeBookRepo.findByStudentCode(studentCode, { semester, schoolYear })).map((row) => GradeBookService.recalculateStoredGrade(row));
     }
     if (className && subjectName) {
       return await this.gradeBookRepo.findByClassNameAndSubjectName(className, subjectName);

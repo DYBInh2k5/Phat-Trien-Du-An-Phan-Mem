@@ -176,6 +176,21 @@ export async function initDatabaseSchema() {
         status VARCHAR(20) DEFAULT 'UNPAID',  -- PAID / PARTIAL / UNPAID
         receipt_no VARCHAR(50)            -- Số biên lai hóa đơn điện tử
       );
+
+      -- Hạn đóng theo ngày Việt Nam; bản ghi cũ chưa đặt hạn giữ NULL.
+      ALTER TABLE tuitions ADD COLUMN IF NOT EXISTS due_date DATE;
+      CREATE INDEX IF NOT EXISTS idx_tuitions_due_date ON tuitions(due_date)
+        WHERE due_date IS NOT NULL;
+
+      -- Mỗi tài khoản phụ huynh chỉ được nhận một bản tổng hợp mỗi ngày.
+      CREATE TABLE IF NOT EXISTS tuition_reminder_deliveries (
+        parent_user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        reminder_date DATE NOT NULL,
+        status VARCHAR(12) NOT NULL DEFAULT 'PROCESSING'
+          CHECK (status IN ('PROCESSING', 'SENT', 'FAILED', 'SKIPPED')),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (parent_user_id, reminder_date)
+      );
       -- Bổ sung cột item_name cho bảng tuitions nếu bảng đã được khởi tạo trước đó (PBI-43)
       ALTER TABLE tuitions ADD COLUMN IF NOT EXISTS item_name VARCHAR(150);
 
@@ -213,6 +228,41 @@ export async function initDatabaseSchema() {
         reviewed_at TIMESTAMPTZ,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+      -- Đợt phúc khảo và dữ liệu xử lý bổ sung; các đơn cũ vẫn giữ lịch sử.
+      CREATE TABLE IF NOT EXISTS grade_review_campaigns (
+        id SERIAL PRIMARY KEY,
+        title VARCHAR(120) NOT NULL,
+        semester VARCHAR(10) NOT NULL,
+        school_year VARCHAR(20) NOT NULL,
+        opens_at TIMESTAMPTZ NOT NULL,
+        closes_at TIMESTAMPTZ NOT NULL CHECK (closes_at > opens_at),
+        subject_names TEXT[] NOT NULL CHECK (cardinality(subject_names) > 0),
+        closed_at TIMESTAMPTZ
+      );
+
+      ALTER TABLE grade_review_requests
+        ADD COLUMN IF NOT EXISTS campaign_id INTEGER REFERENCES grade_review_campaigns(id),
+        ADD COLUMN IF NOT EXISTS grade_id INTEGER REFERENCES grade_books(id),
+        ADD COLUMN IF NOT EXISTS score_field VARCHAR(30),
+        ADD COLUMN IF NOT EXISTS student_user_id INTEGER,
+        ADD COLUMN IF NOT EXISTS expected_score NUMERIC(4,1),
+        ADD COLUMN IF NOT EXISTS proposed_score NUMERIC(4,1),
+        ADD COLUMN IF NOT EXISTS final_score NUMERIC(4,1),
+        ADD COLUMN IF NOT EXISTS workflow_state VARCHAR(24),
+        ADD COLUMN IF NOT EXISTS grader_id INTEGER,
+        ADD COLUMN IF NOT EXISTS original_grader_id INTEGER,
+        ADD COLUMN IF NOT EXISTS anonymized_work TEXT,
+        ADD COLUMN IF NOT EXISTS grading_note TEXT;
+
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_grade_review_target
+        ON grade_review_requests (grade_id, score_field) WHERE campaign_id IS NOT NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_grade_review_student_subject_score
+        ON grade_review_requests (student_code, subject_name, semester, school_year, score_field)
+        WHERE campaign_id IS NOT NULL;
+      -- Chuyển các đơn cũ đang chờ thu phí sang nhận đơn miễn phí, giữ nguyên lịch sử giao dịch đã có.
+      UPDATE grade_review_requests SET workflow_state = 'PENDING'
+      WHERE campaign_id IS NOT NULL AND workflow_state = 'AWAITING_PAYMENT';
+
       CREATE TABLE IF NOT EXISTS schedules (
         id SERIAL PRIMARY KEY,
         class_id   VARCHAR(30) NOT NULL,

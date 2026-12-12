@@ -277,6 +277,8 @@ export async function seedDemoData() {
       { code: 'HS014', name: 'Lê Thùy Quyên', subject: 'Toán', class: '12A1', oral: 8, m15: 8.0, h1: 8.5, mid: 8.0, final: 8.0, avg: 8.1, rank: 'Tốt' }
     ];
 
+    // Cập nhật 12/12/2026 (Codex): chỉ thêm điểm mẫu còn thiếu khi khởi động lại.
+    // Giữ nguyên điểm chính thức đã nhập hoặc đã được công bố sau phúc khảo.
     for (const g of gradeRecords) {
       await query(`
         INSERT INTO grade_books (
@@ -285,16 +287,7 @@ export async function seedDemoData() {
           average_score, grade_letter, status
         )
         VALUES ($1, $2, $3, $4, '1', '2025-2026', $5, $6, $7, $8, $9, $10, $11, 'APPROVED')
-        ON CONFLICT (student_code, subject_name, class_name, semester, school_year)
-        DO UPDATE SET
-          score_oral = EXCLUDED.score_oral,
-          score_15m = EXCLUDED.score_15m,
-          score_1hour = EXCLUDED.score_1hour,
-          score_mid_term = EXCLUDED.score_mid_term,
-          score_final_term = EXCLUDED.score_final_term,
-          average_score = EXCLUDED.average_score,
-          grade_letter = EXCLUDED.grade_letter,
-          status = EXCLUDED.status
+        ON CONFLICT (student_code, subject_name, class_name, semester, school_year) DO NOTHING
       `, [g.code, g.name, g.subject, g.class, g.oral, g.m15, g.h1, g.mid, g.final, g.avg, g.rank]);
     }
 

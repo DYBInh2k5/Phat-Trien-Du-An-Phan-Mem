@@ -115,9 +115,10 @@ export class GradeBookController {
 
       if (['HS', 'PH'].includes(req.user?.role)) {
         const resolvedCode = await this.gradeBookService.resolveStudentCodeForUser(req.user);
-        if (resolvedCode) {
-          query.studentCode = resolvedCode;
+        if (!resolvedCode) {
+          return res.status(403).json({ success: false, message: 'Tài khoản chưa được liên kết với hồ sơ học sinh.' });
         }
+        query.studentCode = resolvedCode;
       }
 
       const grades = await this.gradeBookService.getGrades(query);

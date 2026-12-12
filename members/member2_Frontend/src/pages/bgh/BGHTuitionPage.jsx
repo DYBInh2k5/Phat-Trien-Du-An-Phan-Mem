@@ -16,6 +16,8 @@
  * ==============================================================================
  */
 
+// Cập nhật 12/12/2026 (Codex): nhập hạn đóng và hiển thị trạng thái trễ.
+import { formatTuitionDueDate, tuitionStatusKey, tuitionStatuses } from '../../utils/tuitionDisplay.js';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   fetchTuitionsPaginated,
@@ -204,6 +206,7 @@ export default function BGHTuitionPage() {
     semester: 'HK1',
     schoolYear: '2024-2025',
     amountDue: '',
+    dueDate: '',
     amountPaid: '0',
   });
 
@@ -323,6 +326,7 @@ export default function BGHTuitionPage() {
       semester: 'HK1',
       schoolYear: '2024-2025',
       amountDue: '',
+      dueDate: '',
       amountPaid: '0',
     });
     setIsCrudModalOpen(true);
@@ -343,6 +347,7 @@ export default function BGHTuitionPage() {
       semester:    record.semester     || 'HK1',
       schoolYear:  record.school_year  || record.schoolYear  || '2024-2025',
       amountDue:   String(record.amount_due  ?? record.amountDue  ?? ''),
+      dueDate: String(record.due_date ?? record.dueDate ?? '').slice(0, 10),
       amountPaid:  String(record.amount_paid ?? record.amountPaid ?? '0'),
     });
     setIsCrudModalOpen(true);
@@ -377,6 +382,7 @@ export default function BGHTuitionPage() {
         semester:    formData.semester,
         schoolYear:  formData.schoolYear.trim() || '2024-2025',
         amountDue,
+        dueDate: formData.dueDate || null,
         amountPaid:  Number.isFinite(amountPaid) && amountPaid >= 0 ? amountPaid : 0,
       };
 
@@ -487,7 +493,7 @@ export default function BGHTuitionPage() {
     setRecords((prev) =>
       prev.map((r) =>
         r.id === checkoutData?.tuitionId
-          ? { ...r, status: 'PAID', amount_paid: r.amount_due, receipt_no: res.receiptNo }
+          ? { ...r, receipt_no: res.receiptNo ?? r.receipt_no }
           : r
       )
     );
@@ -733,8 +739,9 @@ export default function BGHTuitionPage() {
           </div>
 
           <div className="flex flex-col gap-1.5 min-w-[175px]">
-            <label className="text-label-sm font-medium text-[#434655]">Trạng thái</label>
+            <label htmlFor="tuition-status-filter" className="text-label-sm font-medium text-[#434655]">Trạng thái</label>
             <select
+              id="tuition-status-filter"
               value={filterStatus}
               onChange={(e) => {
                 setFilterStatus(e.target.value);
@@ -745,6 +752,8 @@ export default function BGHTuitionPage() {
               <option value="all">Tất cả trạng thái</option>
               <option value="paid">Đã thanh toán</option>
               <option value="unpaid">Chưa thanh toán</option>
+              <option value="partial">Đóng một phần</option>
+              <option value="overdue">Trễ thanh toán</option>
             </select>
           </div>
 
@@ -762,6 +771,7 @@ export default function BGHTuitionPage() {
                 <th className="px-4 py-2.5 text-left text-label-sm text-[#475569] font-medium uppercase tracking-wider">Họ và tên</th>
                 <th className="px-4 py-2.5 text-left text-label-sm text-[#475569] font-medium uppercase tracking-wider">Lớp</th>
                 <th className="px-4 py-2.5 text-left text-label-sm text-[#475569] font-medium uppercase tracking-wider">Khoản thu</th>
+                <th className="px-4 py-2.5 text-left text-label-sm text-[#475569] font-medium uppercase tracking-wider">Hạn đóng</th>
                 <th className="px-4 py-2.5 text-right text-label-sm text-[#475569] font-medium uppercase tracking-wider">Phải nộp</th>
                 <th className="px-4 py-2.5 text-right text-label-sm text-[#475569] font-medium uppercase tracking-wider">Đã nộp</th>
                 <th className="px-4 py-2.5 text-center text-label-sm text-[#475569] font-medium uppercase tracking-wider">Trạng thái</th>
@@ -775,10 +785,10 @@ export default function BGHTuitionPage() {
               }`}
             >
               {initialLoading ? (
-                <>{[1,2,3,4,5,6].map((i) => <SkeletonRow key={i} cols={9} />)}</>
+                <>{[1,2,3,4,5,6].map((i) => <SkeletonRow key={i} cols={10} />)}</>
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-[#94a3b8] text-body-sm">
+                  <td colSpan={10} className="px-4 py-10 text-center text-[#94a3b8] text-body-sm">
                     <span className="material-symbols-outlined text-[32px] block mb-2">receipt_long</span>
                     {searchQuery ? `Không tìm thấy khoản thu nào khớp với "${searchQuery}"` : 'Không có dữ liệu học phí'}
                   </td>
@@ -792,7 +802,9 @@ export default function BGHTuitionPage() {
                   const amountDue   = parseFloat(r.amount_due  || r.amountDue  || 0);
                   const amountPaid  = parseFloat(r.amount_paid || r.amountPaid || 0);
                   const receiptNo   = r.receipt_no    || r.receiptNo   || r.receiptNumber || '—';
-                  const isPaid      = String(r.status || '').toLowerCase() === 'paid' || (amountDue > 0 && amountPaid >= amountDue);
+                  const key = tuitionStatusKey(r);
+                  const isPaid = key === 'paid';
+                  const status = tuitionStatuses[key];
 
                   return (
                     <tr key={r.id ?? idx} className="border-b border-[#f1f5f9] hover:bg-[#f8fafc] transition-colors" style={{ height: '44px' }}>
@@ -800,14 +812,15 @@ export default function BGHTuitionPage() {
                       <td className="px-4 py-2 font-medium text-[#0f172a] whitespace-nowrap">{fullName}</td>
                       <td className="px-4 py-2 text-[#334155] whitespace-nowrap">{className}</td>
                       <td className="px-4 py-2 text-[#1e293b] whitespace-nowrap">{itemName}</td>
+                      <td className="px-4 py-2 whitespace-nowrap text-[#475569]">{formatTuitionDueDate(r.due_date ?? r.dueDate)}</td>
                       <td className="px-4 py-2 text-right text-[#334155] whitespace-nowrap">{fmtCurrency(amountDue)}</td>
                       <td className="px-4 py-2 text-right whitespace-nowrap font-semibold" style={{ color: isPaid ? '#15803d' : '#c2410c' }}>
                         {fmtCurrency(amountPaid)}
                       </td>
                       <td className="px-4 py-2 text-center whitespace-nowrap">
-                        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-label-sm font-medium ${isPaid ? 'bg-[#f0fdf4] border-[#86efac] text-[#15803d]' : 'bg-[#fef2f2] border-[#fecaca] text-[#b91c1c]'}`}>
-                          <span className="material-symbols-outlined text-[13px]" aria-hidden="true">{isPaid ? 'check_circle' : 'pending'}</span>
-                          {isPaid ? 'Đã thanh toán' : 'Chưa thanh toán'}
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-label-sm font-medium ${status.style}`}>
+                          <span className="material-symbols-outlined text-[13px]" aria-hidden="true">{status.icon}</span>
+                          {status.label}
                         </span>
                       </td>
                       <td className="px-4 py-2 text-[#64748b] text-label-sm whitespace-nowrap">{receiptNo}</td>
@@ -985,6 +998,18 @@ export default function BGHTuitionPage() {
                   />
                 </div>
               </div>
+
+              <label className="block text-xs font-semibold text-[#475569]">
+                Hạn đóng học phí {!editingRecord && '*'}
+                <input
+                  type="date"
+                  value={formData.dueDate}
+                  required={!editingRecord}
+                  onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
+                  className="mt-1 w-full border border-[#cbd5e1] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#004ac6]"
+                />
+                <span className="mt-1 block font-normal text-[#64748b]">Khoản còn nợ chuyển sang trễ thanh toán từ ngày đã chọn.</span>
+              </label>
 
               <div className="pt-2 flex justify-end gap-2">
                 <button

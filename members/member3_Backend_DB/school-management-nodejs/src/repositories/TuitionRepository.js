@@ -14,7 +14,8 @@
  * ==============================================================================
  */
 
-import { querySafe as query } from '../config/db.js';
+// Cập nhật 12/12/2026 (Codex): lọc theo hạn và lưu lượt gửi nhắc phí.
+import { querySafe as query, query as queryStrict } from '../config/db.js';
 import { Tuition } from '../entities/Tuition.js';
 
 // Dữ liệu học phí mẫu dự phòng (In-Memory Fallback khi CSDL chưa khởi tạo học phí)
@@ -139,16 +140,19 @@ export class TuitionRepository {
       conditions.push(`LOWER(COALESCE(NULLIF(TRIM(t.class_name), ''), s.class_name, '')) = LOWER($${params.length})`);
     }
 
-    // Lọc theo trạng thái thanh toán (paid / unpaid / partial)
+    // Dùng ngày Việt Nam để lọc trước phân trang và tổng hợp KPI đúng kết quả.
     const normalizedStatus = String(status || '').trim().toLowerCase();
-    const isPaidSql = `(UPPER(COALESCE(t.status, '')) = 'PAID' OR (COALESCE(t.amount_due, 0) > 0 AND COALESCE(t.amount_paid, 0) >= t.amount_due))`;
-    if (normalizedStatus === 'paid') {
-      conditions.push(isPaidSql);
-    } else if (normalizedStatus === 'unpaid') {
-      conditions.push(`NOT ${isPaidSql}`);
-    } else if (normalizedStatus === 'partial') {
-      conditions.push(`(UPPER(COALESCE(t.status, '')) = 'PARTIAL' OR (COALESCE(t.amount_paid, 0) > 0 AND COALESCE(t.amount_paid, 0) < COALESCE(t.amount_due, 0)))`);
-    }
+    const isPaidSql = `((t.due_date IS NULL AND UPPER(COALESCE(t.status, '')) = 'PAID')
+      OR (COALESCE(t.amount_due, 0) > 0 AND COALESCE(t.amount_paid, 0) >= t.amount_due))`;
+    const isOverdueSql = `(NOT ${isPaidSql} AND t.due_date IS NOT NULL
+      AND t.due_date <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)`;
+    const filters = {
+      paid: isPaidSql,
+      unpaid: `(NOT ${isPaidSql} AND NOT ${isOverdueSql} AND COALESCE(t.amount_paid, 0) <= 0)`,
+      partial: `(NOT ${isPaidSql} AND NOT ${isOverdueSql} AND COALESCE(t.amount_paid, 0) > 0)`,
+      overdue: isOverdueSql,
+    };
+    if (Object.hasOwn(filters, normalizedStatus)) conditions.push(filters[normalizedStatus]);
 
     // Tìm kiếm toàn cục trong DB theo Họ tên học sinh (full_name trong students hoặc student_name trong tuitions) hoặc Mã HS
     if (search && String(search).trim()) {
@@ -249,32 +253,8 @@ export class TuitionRepository {
       const clsLower = String(className).trim().toLowerCase();
       filtered = filtered.filter((t) => String(t.class_name || t.className || '').toLowerCase() === clsLower);
     }
-    if (normalizedStatus === 'paid') {
-      filtered = filtered.filter((t) => {
-        const due = parseFloat(t.amount_due ?? t.amountDue ?? 0);
-        const paid = parseFloat(t.amount_paid ?? t.amountPaid ?? 0);
-        return String(t.status || '').toUpperCase() === 'PAID' || (due > 0 && paid >= due);
-      });
-    } else if (normalizedStatus === 'unpaid') {
-      filtered = filtered.filter((t) => {
-        const due = parseFloat(t.amount_due ?? t.amountDue ?? 0);
-        const paid = parseFloat(t.amount_paid ?? t.amountPaid ?? 0);
-        return !(String(t.status || '').toUpperCase() === 'PAID' || (due > 0 && paid >= due));
-      });
-    } else if (normalizedStatus === 'partial') {
-      filtered = filtered.filter((t) => {
-        const due = parseFloat(t.amount_due ?? t.amountDue ?? 0);
-        const paid = parseFloat(t.amount_paid ?? t.amountPaid ?? 0);
-        return String(t.status || '').toUpperCase() === 'PARTIAL' || (paid > 0 && paid < due);
-      });
-    }
-    if (search && String(search).trim()) {
-      const q = String(search).trim().toLowerCase();
-      filtered = filtered.filter((t) => {
-        const name = String(t.full_name || t.fullName || t.student_name || t.studentName || '').toLowerCase();
-        const code = String(t.student_code || t.studentCode || '').toLowerCase();
-        return name.includes(q) || code.includes(q);
-      });
+    if (Object.hasOwn(filters, normalizedStatus)) {
+      filtered = filtered.filter((row) => new Tuition(row).status.toLowerCase() === normalizedStatus);
     }
 
     filtered.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
@@ -403,8 +383,8 @@ export class TuitionRepository {
       }
       return t instanceof Tuition ? t : new Tuition(t);
     } else {
-      const sql = `INSERT INTO tuitions (student_code, student_name, class_name, semester, school_year, item_name, amount_due, amount_paid, status, receipt_no)
-                   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`;
+      const sql = `INSERT INTO tuitions (student_code, student_name, class_name, semester, school_year, item_name, amount_due, amount_paid, status, receipt_no, due_date)
+                   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`;
       const params = [
         t.studentCode,
         t.studentName,
@@ -415,13 +395,14 @@ export class TuitionRepository {
         t.amountDue,
         t.amountPaid || 0,
         t.status || 'UNPAID',
-        t.receiptNo
+        t.receiptNo,
+        t.dueDate ?? null,
       ];
       if (client) {
         const res = await client.query(sql, params);
         if (res && res.rows && res.rows[0]) return new Tuition(res.rows[0]);
       } else {
-        const res = await query(sql, params);
+        const res = await (t.dueDate ? queryStrict : query)(sql, params);
         if (res && res.rows && res.rows[0]) return new Tuition(res.rows[0]);
       }
 
@@ -447,6 +428,7 @@ export class TuitionRepository {
         amount_paid: Number(t.amountPaid) || 0,
         amountPaid: Number(t.amountPaid) || 0,
         status: t.status || 'UNPAID',
+        due_date: t.dueDate ?? null,
         receipt_no: t.receiptNo || null,
         receiptNo: t.receiptNo || null,
       };
@@ -463,7 +445,7 @@ export class TuitionRepository {
    * @returns {Promise<Tuition|null>} Thực thể Tuition sau khi cập nhật hoặc null nếu không tìm thấy
    */
   async updateDetails(id, fields) {
-    // Câu truy vấn SQL tham số hóa ($1..$11) cập nhật thông tin khoản thu
+    // Câu truy vấn SQL tham số hóa ($1..$12) cập nhật thông tin khoản thu
     const sql = `UPDATE tuitions
                  SET student_code = $1,
                      student_name = $2,
@@ -474,8 +456,9 @@ export class TuitionRepository {
                      amount_due   = $7,
                      amount_paid  = $8,
                      status       = $9,
-                     receipt_no   = $10
-                 WHERE id = $11
+                     receipt_no   = $10,
+                     due_date     = $11
+                 WHERE id = $12
                  RETURNING *`;
     const params = [
       fields.studentCode,
@@ -488,13 +471,12 @@ export class TuitionRepository {
       fields.amountPaid,
       fields.status,
       fields.receiptNo,
+      fields.dueDate ?? null,
       id,
     ];
 
-    const res = await query(sql, params);
-    if (res && res.rows && res.rows[0]) {
-      return new Tuition(res.rows[0]);
-    }
+    const res = await (fields.dueDate ? queryStrict : query)(sql, params);
+    if (res && res.rows) return res.rows[0] ? new Tuition(res.rows[0]) : null;
 
     // Cập nhật trên In-Memory Fallback khi DB không khả dụng
     const found = inMemoryTuitions.find((item) => String(item.id) === String(id));
@@ -517,6 +499,7 @@ export class TuitionRepository {
       amount_paid: fields.amountPaid,
       amountPaid: fields.amountPaid,
       status: fields.status,
+      due_date: fields.dueDate ?? null,
       receipt_no: fields.receiptNo,
       receiptNo: fields.receiptNo,
     });
@@ -544,4 +527,56 @@ export class TuitionRepository {
     }
     return false;
   }
+  /**
+   * Lấy các khoản còn nợ đến hạn trong đúng ba ngày sau ngày gửi.
+   * @param {string} day - Ngày quy chiếu theo giờ Việt Nam.
+   * @param {number|null} [parentId=null] - Giới hạn vào một phụ huynh khi kiểm tra lại trước gửi.
+   * @returns {Promise<Array<Object>>} Khoản thu và tài khoản phụ huynh đang hoạt động.
+   * @throws {Error} Nếu không thể đọc dữ liệu PostgreSQL.
+   */
+  async findDueReminders(day, parentId = null) {
+    const { rows } = await queryStrict(
+      `SELECT u.id AS parent_id, trim(u.email) AS email, u.full_name AS parent_name,
+              t.id, t.item_name, s.full_name AS student_name, t.student_code,
+              t.due_date::text AS due_date, t.amount_due - COALESCE(t.amount_paid, 0) AS outstanding
+       FROM tuitions t JOIN students s ON s.student_code = t.student_code AND s.deleted_at IS NULL
+       JOIN parent_students ps ON ps.student_code = t.student_code
+       JOIN users u ON u.id = ps.parent_user_id
+       WHERE ($2::int IS NULL OR u.id = $2) AND u.role = 'PH' AND u.is_active = TRUE
+         AND trim(u.email) ~ '^[^[:space:]@,;]+@[^[:space:]@,;]+$'
+         AND t.due_date > $1::date AND t.due_date <= $1::date + 3
+         AND COALESCE(t.amount_paid, 0) < t.amount_due
+       ORDER BY u.id, t.due_date, t.id`, [day, parentId],
+    );
+    return rows;
+  }
+
+  /**
+   * Giữ một lượt gửi cho mỗi tài khoản/ngày trước khi gọi SMTP.
+   * @param {number} parentId - Tài khoản phụ huynh.
+   * @param {string} day - Ngày gửi tại Việt Nam.
+   * @returns {Promise<boolean>} Tiến trình này giữ được lượt gửi.
+   */
+  async claimReminder(parentId, day) {
+    const result = await queryStrict(
+      `INSERT INTO tuition_reminder_deliveries (parent_user_id, reminder_date)
+       VALUES ($1,$2::date) ON CONFLICT DO NOTHING RETURNING parent_user_id`, [parentId, day],
+    );
+    return result.rowCount === 1;
+  }
+
+  /**
+   * Ghi kết quả của lượt gửi đã giữ để theo dõi khi SMTP có lỗi.
+   * @param {number} parentId - Tài khoản phụ huynh.
+   * @param {string} day - Ngày gửi tại Việt Nam.
+   * @param {string} status - SENT, FAILED hoặc SKIPPED.
+   * @returns {Promise<void>}
+   */
+  async finishReminder(parentId, day, status) {
+    await queryStrict(
+      `UPDATE tuition_reminder_deliveries SET status = $3, updated_at = NOW()
+       WHERE parent_user_id = $1 AND reminder_date = $2::date`, [parentId, day, status],
+    );
+  }
+
 }

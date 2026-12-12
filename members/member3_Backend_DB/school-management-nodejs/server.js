@@ -71,6 +71,8 @@ import { ScheduleService } from './src/services/ScheduleService.js';
 import { SettingsService } from './src/services/SettingsService.js';
 import { StudentService } from './src/services/StudentService.js';
 import { SubjectService } from './src/services/SubjectService.js';
+// Cập nhật 12/12/2026 (Codex): nối nhắc hạn học phí với cron hằng ngày.
+import { TuitionReminderService } from './src/services/TuitionReminderService.js';
 import { TuitionService } from './src/services/TuitionService.js';
 import { UserService } from './src/services/UserService.js';
 
@@ -82,6 +84,9 @@ import { ClassController } from './src/controllers/ClassController.js';
 import { ClosureController } from './src/controllers/ClosureController.js';
 import { CommunicationController } from './src/controllers/CommunicationController.js';
 import { DashboardController } from './src/controllers/DashboardController.js';
+// Cập nhật 12/12/2026 (Codex): kết nối API phúc khảo theo đợt và phân công.
+import { createGradeReviewRouter } from './src/controllers/GradeReviewWorkflowController.js';
+import { GradeReviewWorkflowRepository } from './src/repositories/GradeReviewWorkflowRepository.js';
 import { GradeBookController } from './src/controllers/GradeBookController.js';
 import { LeaveRequestController } from './src/controllers/LeaveRequestController.js';
 import { NotificationController } from './src/controllers/NotificationController.js';
@@ -183,6 +188,7 @@ const tuitionService = new TuitionService({
   emailGateway,
   qrBuilder: buildVietQrData,
 });
+const tuitionReminderService = new TuitionReminderService({ tuitionRepo, emailGateway });
 const dashboardService = new DashboardService({ dashboardRepo });
 const scheduleService = new ScheduleService({ scheduleRepo, classRepo, subjectRepo });
 const reportService = new ReportService({ reportRepo, closureRepo, notificationService });
@@ -414,9 +420,9 @@ app.get('/api/gradebook/closure', authenticateToken, (req, res) => closureContro
 app.post('/api/gradebook/closure/submit', authenticateToken, (req, res) => closureController.submitClosure(req, res));
 app.post('/api/gradebook/closure/request-unlock', authenticateToken, (req, res) => closureController.requestUnlock(req, res));
 
-app.post('/api/gradebook/review-request', authenticateToken, (req, res) => gradeBookController.submitReviewRequest(req, res));
-app.get('/api/gradebook/review-requests', authenticateToken, (req, res) => gradeBookController.getReviewRequests(req, res));
-app.patch('/api/gradebook/review-requests/:id', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => gradeBookController.reviewGradeRequest(req, res));
+app.use('/api/gradebook/reviews', createGradeReviewRouter({
+  authenticateToken, gradeBookService, repository: new GradeReviewWorkflowRepository(),
+}));
 
 // 4. GradeBook Routes
 app.get('/api/gradebook',                    authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.getGradeBookPaginated(req, res));
@@ -525,10 +531,11 @@ const verifyCronOrBGH = (req, res, next) => {
 
 app.get('/api/cron/daily-alerts', verifyCronOrBGH, async (req, res) => {
   try {
-    const [attendanceRes, tuitionRes] = await Promise.all([
+    const [attendanceRes, tuitionRes, tuitionReminders] = await Promise.all([
       attendanceService.getAttendanceSummaryForBGH({}),
       // Truy vấn toàn bộ khoản thu học phí từ TuitionService để tổng hợp số khoản chưa thanh toán
       tuitionService.getTuitions({}),
+      tuitionReminderService.run(),
     ]);
     const lowAttendance = (attendanceRes?.summaries || []).filter((s) => s.tileChuyenCan < 80);
     const unpaidTuitions = (Array.isArray(tuitionRes) ? tuitionRes : []).filter((t) => t.status !== 'PAID');
@@ -537,6 +544,7 @@ app.get('/api/cron/daily-alerts', verifyCronOrBGH, async (req, res) => {
       executedAt: new Date().toISOString(),
       lowAttendanceCount: lowAttendance.length,
       unpaidTuitionCount: unpaidTuitions.length,
+      tuitionReminders,
     });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -600,7 +608,8 @@ if (!process.env.VERCEL && !process.env.NODE_TEST_CONTEXT) {
 
     try {
       await initDatabaseSchema();
-      await seedDemoData();
+      // Cho phép khởi động lại trên CSDL đang sử dụng mà chỉ chạy nâng cấp lược đồ.
+      if (process.env.SEED_DEMO_DATA !== 'false') await seedDemoData();
       console.log('[SERVER] PostgreSQL connected and schema initialized successfully.');
     } catch (err) {
       console.error('[SERVER ERROR] Không thể kết nối PostgreSQL:', err.message);

@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { SemesterProvider } from '../context/SemesterContext.jsx';
 import GradebookPage from '../pages/gv/GradebookPage.jsx';
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
@@ -43,7 +44,7 @@ const successData = {
 function renderPage() {
   return render(
     <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <GradebookPage />
+      <SemesterProvider><GradebookPage /></SemesterProvider>
     </MemoryRouter>
   );
 }

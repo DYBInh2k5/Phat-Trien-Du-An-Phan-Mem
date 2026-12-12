@@ -19,6 +19,8 @@
  * ==============================================================================
  */
 
+// Cập nhật 12/12/2026 (Codex): đọc bảng điểm cá nhân theo năm và kỳ.
+import { normalizeGradeSemester, normalizeSubjectKey } from '../domain/gradeIdentity.js';
 import { querySafe as query, query as queryStrict } from '../config/db.js';
 
 /**
@@ -188,24 +190,37 @@ export class GradeBookRepository {
   }
 
   /**
-   * Lấy toàn bộ điểm các môn học của một học sinh theo Mã số (phục vụ tính GPA hoặc Cổng Phụ Huynh)
-   * @async
-   * @param {string} studentCode - Mã học sinh (ví dụ: 'HS001')
-   * @returns {Promise<Array<Object>>}
+   * Lấy một bản ghi mỗi môn trong một học kỳ và năm học của học sinh.
+   * @param {string} studentCode - Mã học sinh.
+   * @param {Object} [term] - Năm học và học kỳ cần lọc.
+   * @returns {Promise<Array<Object>>} Các dòng điểm còn hiệu lực.
    */
-  async findByStudentCode(studentCode) {
+  async findByStudentCode(studentCode, { semester, schoolYear } = {}) {
+    const termKey = normalizeGradeSemester(semester);
+    const normalizedTerm = `CASE UPPER(TRIM(semester))
+      WHEN '1' THEN 'HK1' WHEN '2' THEN 'HK2' ELSE UPPER(TRIM(semester)) END`;
+    // CTE lọc năm/kỳ trước, rồi chọn dòng có điểm khi học sinh có lịch sử chuyển lớp.
     const res = await query(
-      `${grades('student_code = $1')} SELECT * FROM grades ORDER BY semester, subject_name_full`,
-      [studentCode]
+      `${grades(`student_code = $1 AND ($2::text IS NULL OR school_year = $2)
+        AND ($3::text IS NULL OR ${normalizedTerm} = $3)`)}
+       SELECT * FROM grades ORDER BY school_year, ${normalizedTerm}, ${populated} DESC, id DESC`,
+      [studentCode, schoolYear || null, termKey],
     );
     if (res && res.rows) {
-      // Ghi đè subject_name bằng tên đầy đủ nếu có
-      return res.rows.map(r => ({
-        ...r,
-        subject_name: r.subject_name_full || r.subject_name,
-      }));
+      // Các danh mục cũ có thể thiếu bí danh. Chuẩn hóa thêm ở tầng ứng dụng để
+      // kết quả độc lập với quy tắc viết hoa và dấu của collation PostgreSQL.
+      const unique = new Map();
+      for (const row of res.rows) {
+        const term = normalizeGradeSemester(row.semester) || row.semester;
+        const subject = row.subject_name_full || row.subject_name;
+        const identity = JSON.stringify([row.school_year, term, normalizeSubjectKey(subject)]);
+        if (!unique.has(identity)) unique.set(identity, { ...row, semester: term, subject_name: subject });
+      }
+      return [...unique.values()];
     }
-    return memGrades.filter(g => g.student_code === studentCode || g.studentCode === studentCode);
+    return memGrades.filter((row) => row.student_code === studentCode &&
+      (!schoolYear || row.school_year === schoolYear) &&
+      (!termKey || normalizeGradeSemester(row.semester) === termKey));
   }
 
   /**

@@ -15,7 +15,8 @@
  */
 
 import crypto from 'crypto';
-import { Tuition } from '../entities/Tuition.js';
+// Cập nhật 12/12/2026 (Codex): xác thực hạn đóng và tính trạng thái từ công nợ.
+import { Tuition, validateTuitionDueDate } from '../entities/Tuition.js';
 import { buildVietQrData } from '../utils/vietQrHelper.js';
 
 /**
@@ -215,13 +216,7 @@ export class TuitionService {
       }
     }
 
-    // Tự động suy luận trạng thái khoản thu dựa trên số tiền đã nộp so với phải nộp
-    let status = 'UNPAID';
-    if (amountPaid >= amountDue) {
-      status = 'PAID';
-    } else if (amountPaid > 0) {
-      status = 'PARTIAL';
-    }
+    const dueDate = validateTuitionDueDate(payload.dueDate ?? payload.due_date);
 
     const entity = new Tuition({
       studentCode,
@@ -232,7 +227,7 @@ export class TuitionService {
       schoolYear: String(payload.schoolYear ?? payload.school_year ?? '2024-2025').trim(),
       amountDue,
       amountPaid,
-      status,
+      dueDate,
       receiptNo: payload.receiptNo ?? payload.receipt_no ?? null,
     });
 
@@ -243,6 +238,7 @@ export class TuitionService {
         studentCode,
         itemName: entity.itemName,
         amountDue,
+        dueDate,
       });
     }
 
@@ -285,13 +281,10 @@ export class TuitionService {
       throw new Error('Số tiền đã nộp (amountPaid) không hợp lệ.');
     }
 
-    // Tự động tính lại trạng thái dựa trên tỷ lệ đã nộp / phải nộp
-    let status = 'UNPAID';
-    if (amountPaid >= amountDue) {
-      status = 'PAID';
-    } else if (amountPaid > 0) {
-      status = 'PARTIAL';
-    }
+    const rawDeadline = Object.hasOwn(payload, 'dueDate') ? payload.dueDate
+      : Object.hasOwn(payload, 'due_date') ? payload.due_date : existing.dueDate ?? existing.due_date;
+    const dueDate = validateTuitionDueDate(rawDeadline);
+    const { status } = new Tuition({ amountDue, amountPaid, dueDate });
 
     const updated = await this.tuitionRepo.updateDetails(id, {
       studentCode,
@@ -303,6 +296,7 @@ export class TuitionService {
       amountDue,
       amountPaid,
       status,
+      dueDate,
       receiptNo: payload.receiptNo ?? payload.receipt_no ?? existing.receiptNo ?? null,
     });
 
@@ -312,6 +306,7 @@ export class TuitionService {
         amountDue,
         amountPaid,
         status,
+        dueDate,
       });
     }
 
