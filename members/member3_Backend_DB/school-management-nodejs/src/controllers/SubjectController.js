@@ -52,4 +52,34 @@ export class SubjectController {
       return res.status(400).json({ success: false, message: err.message });
     }
   }
+
+  /**
+   * PUT /api/subjects/:id - Cập nhật môn học (PBI-44)
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async updateSubject(req, res) {
+    try {
+      const updated = await this.subjectService.updateSubject(req.params.id, req.body);
+      return res.json({ success: true, data: updated });
+    } catch (err) {
+      return res.status(err.status || 400).json({ success: false, message: err.message });
+    }
+  }
+
+  /**
+   * DELETE /api/subjects/:id - Xóa môn học (PBI-44)
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async deleteSubject(req, res) {
+    try {
+      const deleted = await this.subjectService.deleteSubject(req.params.id);
+      return res.json({ success: true, data: deleted });
+    } catch (err) {
+      return res.status(err.status || 400).json({ success: false, message: err.message });
+    }
+  }
 }

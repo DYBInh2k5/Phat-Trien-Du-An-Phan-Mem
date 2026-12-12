@@ -13,6 +13,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Modal from '../../components/shared/Modal.jsx';
 import DataTable from '../../components/shared/DataTable.jsx';
 import StatusBadge from '../../components/shared/StatusBadge.jsx';
+import ClassesSubjectsTab from '../../components/ClassesSubjectsTab.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import {
   fetchUsers,
@@ -1247,7 +1248,7 @@ export default function SystemSettingsPage() {
       <div className="flex border-b border-[#e2e8f0] gap-0 flex-wrap">
         {[
           { id: 'users',          label: 'Quản lý người dùng',    icon: 'manage_accounts'       },
-          { id: 'permissions',    label: 'Phân quyền',            icon: 'admin_panel_settings'  },
+          { id: 'permissions',    label: 'Phân quyền chi tiết',   icon: 'admin_panel_settings'  },
           { id: 'class-subject',  label: 'Lớp & Môn học',         icon: 'class'                 },
           { id: 'teaching',       label: 'Phân công Giảng dạy',   icon: 'assignment'            },
           { id: 'parent-student', label: 'Liên kết PH — HS',      icon: 'family_restroom'       },
@@ -1281,9 +1282,10 @@ export default function SystemSettingsPage() {
           onPermissionsSaved={handlePermissionsSaved}
         />
       )}
-      {activeTab === 'class-subject'  && <ClassSubjectTab />}
-      {activeTab === 'teaching'       && <TeachingAssignTab />}
-      {activeTab === 'parent-student' && <ParentStudentTab />}
+      {activeTab === 'class-subject'    && <ClassSubjectTab />}
+      {activeTab === 'classes_subjects' && <ClassSubjectTab />}
+      {activeTab === 'teaching'         && <TeachingAssignTab />}
+      {activeTab === 'parent-student'   && <ParentStudentTab />}
 
       {/* ── Add/Edit User Modal ── */}
       <Modal

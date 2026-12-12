@@ -49,7 +49,37 @@ export class ClassController {
       const created = await this.classService.createClass(req.body);
       return res.status(201).json(created);
     } catch (err) {
-      return res.status(400).json({ success: false, message: err.message });
+      return res.status(err.status || 400).json({ success: false, message: err.message });
+    }
+  }
+
+  /**
+   * PUT /api/classes/:id - Cập nhật thông tin lớp học (PBI-44)
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async updateClass(req, res) {
+    try {
+      const updated = await this.classService.updateClass(req.params.id, req.body);
+      return res.json({ success: true, data: updated });
+    } catch (err) {
+      return res.status(err.status || 400).json({ success: false, message: err.message });
+    }
+  }
+
+  /**
+   * DELETE /api/classes/:id - Xóa lớp học (PBI-44)
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async deleteClass(req, res) {
+    try {
+      const deleted = await this.classService.deleteClass(req.params.id);
+      return res.json({ success: true, data: deleted });
+    } catch (err) {
+      return res.status(err.status || 400).json({ success: false, message: err.message });
     }
   }
 

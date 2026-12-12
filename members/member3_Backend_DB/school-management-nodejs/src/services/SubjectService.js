@@ -46,4 +46,39 @@ export class SubjectService {
     }
     return this.subjectRepo.create(data);
   }
+
+  /**
+   * Cập nhật thông tin môn học theo ID hoặc mã môn (PBI-44)
+   * @async
+   * @param {number|string} id - ID hoặc mã môn học
+   * @param {{ code?: string, name?: string, credits?: number }} data
+   * @returns {Promise<Object>}
+   * @throws {Error} 404 nếu không tìm thấy môn học
+   */
+  async updateSubject(id, data) {
+    const updated = await this.subjectRepo.update(id, data ?? {});
+    if (!updated) {
+      const err = new Error(`Không tìm thấy môn học: ${id}`);
+      err.status = 404;
+      throw err;
+    }
+    return updated;
+  }
+
+  /**
+   * Xóa môn học theo ID hoặc mã môn (PBI-44)
+   * @async
+   * @param {number|string} id - ID hoặc mã môn học
+   * @returns {Promise<Object>}
+   * @throws {Error} 404 nếu không tìm thấy môn học
+   */
+  async deleteSubject(id) {
+    const deleted = await this.subjectRepo.deleteById(id);
+    if (!deleted) {
+      const err = new Error(`Không tìm thấy môn học: ${id}`);
+      err.status = 404;
+      throw err;
+    }
+    return deleted;
+  }
 }

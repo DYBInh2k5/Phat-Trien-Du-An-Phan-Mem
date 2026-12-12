@@ -182,14 +182,14 @@ Kết quả đạt được: **13/13 tests PASS (100%)**.
 ## 6. ĐỒNG BỘ DUAL-REMOTE (GITHUB & BITBUCKET)
 
 Hệ thống được cấu hình hỗ trợ đồng bộ song song 2 kho lưu trữ mã nguồn lớn nhất:
-- **GitHub**: `https://github.com/DYBInh2k5/Phat-Trien-Du-An-Phan-Mem.git`
+- **GitHub**: `https://github.com/DYBInh2k5/Phat-Trien-Du-An-Phan-Mem.git` *(Nhánh `main` đã bật Branch Protection: bắt buộc Pull Request + `CI Summary Gate` 6/6 checks xanh)*
 - **Bitbucket**: `https://bitbucket.org/codyisme27205/pt_da_pm.git`
 
-Lệnh đồng bộ 1 chạm:
+Lệnh đồng bộ sau khi merge PR trên GitHub:
 ```bash
-git push origin main
+git pull origin main
+git push bitbucket main
 ```
-Lệnh trên sẽ tự động đẩy toàn bộ commit và nhánh `main` mới nhất lên đồng thời cả 2 máy chủ GitHub và Bitbucket.
 
 ---
 
@@ -206,10 +206,12 @@ Hệ thống đã được đóng gói và triển khai vận hành trực tuy�
 ### 7.2. Cơ sở dữ liệu đám mây Neon PostgreSQL Serverless
 - **Host**: `ep-wispy-rain-be6an41h-pooler.c-9.us-east-2.aws.neon.tech`
 - **Database**: `neondb` (PostgreSQL 18.7, AWS US East 2)
-- **Hiện trạng dữ liệu**: Đã nạp đầy đủ 100% dữ liệu mẫu 18/18 bảng CSDL 3NF (48 tài khoản người dùng 5 vai trò RBAC, 16 hồ sơ học sinh, 192 bản ghi sổ điểm 2 năm học 2024-2025 và 2025-2026, 125 slot thời khóa biểu, 80 bản ghi điểm danh, 16 hóa đơn học phí, 4 giao dịch VietQR).
+- **Hiện trạng dữ liệu (cập nhật 05/12/2026)**: Đã triển khai `public` (20 bảng + cột `deleted_at` & `version` của `PBI-36` trên `students` và `grade_books`) và `v2_enterprise` (26 bảng + 10 Views) từ tệp duy nhất `database/schema.sql`. Dữ liệu thực tế gồm `18` học sinh hoạt động, `264` bản ghi sổ điểm, `5` lớp học, `18` môn học.
+- **Cấu hình SePay QR & Email (.env Backend)**: Hỗ trợ `SEPAY_BANK_CODE`, `SEPAY_ACCOUNT_NO`, `SEPAY_ACCOUNT_NAME`, `PAYMENT_WEBHOOK_SECRET`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`.
 
-### 7.3. Bộ 3 Công cụ Quản lý Dự án Agile Chuẩn Quốc Tế
-- **Trello Kanban Board**: **[https://trello.com/b/gkdRNT57/htqllh-hệ-thống-quản-lý-lớp-học-học-vụ-edumanage-pro](https://trello.com/b/gkdRNT57/htqllh-h%E1%BB%87-th%E1%BB%91ng-qu%E1%BA%A3n-l%C3%BD-l%E1%BB%9Bp-h%E1%BB%8Dc-h%E1%BB%8Dc-v%E1%BB%A5-edumanage-pro)** (30/30 PBIs đã hoàn thành 100% trong cột `✅ Done / Released`).
-- **Jira Cloud Project & Kanban**: [https://reputyze-team-vx3aseym.atlassian.net/jira/software/projects/KAN](https://reputyze-team-vx3aseym.atlassian.net/jira/software/projects/KAN)
+### 7.3. Bộ 3 Công cụ Quản lý Dự án Agile & GitHub
+- **Trello Kanban Board**: **[https://trello.com/b/gkdRNT57/htqllh-hệ-thống-quản-lý-lớp-học-học-vụ-edumanage-pro](https://trello.com/b/gkdRNT57/htqllh-h%E1%BB%87-th%E1%BB%91ng-qu%E1%BA%A3n-l%C3%BD-l%E1%BB%9Bp-h%E1%BB%8Dc-h%E1%BB%8Dc-v%E1%BB%A5-edumanage-pro)**
+- **Jira Cloud Project & Kanban**: [https://reputyze-team-vx3aseym.atlassian.net/jira/software/projects/KAN](https://reputyze-team-vx3aseym.atlassian.net/jira/software/projects/KAN) *(77 PBIs đã đồng bộ)*
 - **ClickUp Workspace**: [https://app.clickup.com/1100320000025585/v/s/1100320000109903](https://app.clickup.com/1100320000025585/v/s/1100320000109903)
+- **GitHub Project Board**: [HTQLLH - Sprint 5 & 6 Board](https://github.com/users/DYBInh2k5/projects/7)
 

@@ -169,6 +169,56 @@ export const fetchSubjects = async () => {
 };
 
 /**
+ * Tạo mới lớp học (PBI-44 - BGH)
+ * @param {{ className: string, gradeLevel: number, gvcnName?: string }} payload
+ */
+export const createClass = async (payload) => {
+  return apiClient('/classes', { method: 'POST', body: payload });
+};
+
+/**
+ * Cập nhật thông tin lớp học theo ID hoặc tên lớp (PBI-44 - BGH)
+ * @param {number|string} id
+ * @param {{ className?: string, gradeLevel?: number, gvcnName?: string }} payload
+ */
+export const updateClass = async (id, payload) => {
+  return apiClient(`/classes/${encodeURIComponent(id)}`, { method: 'PUT', body: payload });
+};
+
+/**
+ * Xóa lớp học theo ID hoặc tên lớp (PBI-44 - BGH)
+ * @param {number|string} id
+ */
+export const deleteClass = async (id) => {
+  return apiClient(`/classes/${encodeURIComponent(id)}`, { method: 'DELETE' });
+};
+
+/**
+ * Tạo mới môn học (PBI-44 - BGH)
+ * @param {{ code: string, name: string, credits?: number }} payload
+ */
+export const createSubject = async (payload) => {
+  return apiClient('/subjects', { method: 'POST', body: payload });
+};
+
+/**
+ * Cập nhật môn học theo ID hoặc mã môn (PBI-44 - BGH)
+ * @param {number|string} id
+ * @param {{ code?: string, name?: string, credits?: number }} payload
+ */
+export const updateSubject = async (id, payload) => {
+  return apiClient(`/subjects/${encodeURIComponent(id)}`, { method: 'PUT', body: payload });
+};
+
+/**
+ * Xóa môn học theo ID hoặc mã môn (PBI-44 - BGH)
+ * @param {number|string} id
+ */
+export const deleteSubject = async (id) => {
+  return apiClient(`/subjects/${encodeURIComponent(id)}`, { method: 'DELETE' });
+};
+
+/**
  * Lấy đồng thời danh sách học sinh và danh sách lớp cho StudentListPage.
  * Nếu user là GVCN, backend tự lọc chỉ trả học sinh lớp chủ nhiệm.
  * @param {string|null} className - lọc thêm từ frontend (optional)
@@ -281,8 +331,22 @@ export const handleLoginSubmit = async ({ username, password, role }) => {
   return data;
 };
 
-export const handleSaveGrades       = createStub('handleSaveGrades', '/gradebook/save');
-export const handleSaveAttendance   = createStub('handleSaveAttendance', '/attendance/save');
+export const handleSaveGrades       = null; // deprecated — dùng saveGradebookSpreadsheet() thay thế
+/**
+ * Lưu điểm danh lên backend thật.
+ * Ném lỗi nếu API thất bại — KHÔNG fallback giả thành công để bảo toàn tính toàn vẹn dữ liệu.
+ *
+ * @param {{ className, attDate, period, subjectName?, entries: Array }} payload
+ * @returns {Promise<{ success, count }>}
+ * @throws {Error} khi server phản hồi lỗi hoặc mất kết nối
+ */
+export const handleSaveAttendance = async (payload) => {
+  const data = await apiClient('/attendance/save', { method: 'POST', body: payload });
+  if (!data?.success) {
+    throw new Error(data?.message || 'Lưu điểm danh thất bại. Vui lòng thử lại.');
+  }
+  return data;
+};
 export const handleSendNotification = createStub('handleSendNotification', '/notifications/send');
 export const handleExportReport     = createStub('handleExportReport', '/reports/export');
 
@@ -1034,20 +1098,6 @@ export const rejectTuitionPayment = async (paymentId, reason = '') => {
 };
 
 // ── PBI-69: SystemSettingsPage mở rộng ─────────────────────────────────────
-
-/** Tạo lớp học mới. POST /api/classes */
-export const createClass = async ({ className, gradeLevel }) => {
-  const data = await apiClient('/classes', { method: 'POST', body: { className, gradeLevel } });
-  if (!data?.success) throw new Error(data?.message || 'Tạo lớp thất bại');
-  return data.data ?? data;
-};
-
-/** Tạo môn học mới. POST /api/subjects */
-export const createSubject = async ({ name, code }) => {
-  const data = await apiClient('/subjects', { method: 'POST', body: { name, code } });
-  if (!data?.success) throw new Error(data?.message || 'Tạo môn thất bại');
-  return data.data ?? data;
-};
 
 /** Lấy danh sách liên kết phụ huynh-HS. GET /api/parent-students */
 export const fetchParentStudents = async () => {

@@ -20,11 +20,11 @@ import { querySafe as query } from '../config/db.js';
  * Đảm bảo hệ thống vẫn chạy thử nghiệm bình thường ngay cả khi chưa khởi động Docker PostgreSQL.
  */
 let memStudents = [
-  { id: 1, student_code: 'HS001', studentCode: 'HS001', full_name: 'Nguyễn Thị Ánh', fullName: 'Nguyễn Thị Ánh', gender: 'Nữ', dob: '2008-05-12', class_name: '10A1', className: '10A1', parent_name: 'Nguyễn Thị Hương', parentName: 'Nguyễn Thị Hương', parent_phone: '0901234567', parentPhone: '0901234567', gpa: 8.7, academic_rank: 'Giỏi', academicRank: 'Giỏi', conduct_rank: 'Tốt', conductRank: 'Tốt', status: 'ACTIVE', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80' },
-  { id: 2, student_code: 'HS002', studentCode: 'HS002', full_name: 'Trần Văn Bảo', fullName: 'Trần Văn Bảo', gender: 'Nam', dob: '2008-03-22', class_name: '10A1', className: '10A1', parent_name: 'Trần Văn Hùng', parentName: 'Trần Văn Hùng', parent_phone: '0907654321', parentPhone: '0907654321', gpa: 6.8, academic_rank: 'Khá', academicRank: 'Khá', conduct_rank: 'Tốt', conductRank: 'Tốt', status: 'ACTIVE', avatar: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=256&q=80' },
-  { id: 3, student_code: 'HS003', studentCode: 'HS003', full_name: 'Lê Thị Cẩm', fullName: 'Lê Thị Cẩm', gender: 'Nữ', dob: '2008-11-10', class_name: '10A1', className: '10A1', parent_name: 'Lê Văn Tâm', parentName: 'Lê Văn Tâm', parent_phone: '0912345678', parentPhone: '0912345678', gpa: 4.5, academic_rank: 'Yếu', academicRank: 'Yếu', conduct_rank: 'Khá', conductRank: 'Khá', status: 'ACTIVE', avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=256&q=80' },
-  { id: 4, student_code: 'HS004', studentCode: 'HS004', full_name: 'Phạm Hữu Dũng', fullName: 'Phạm Hữu Dũng', gender: 'Nam', dob: '2008-01-15', class_name: '10A1', className: '10A1', parent_name: 'Phạm Thị Lan', parentName: 'Phạm Thị Lan', parent_phone: '0922334455', parentPhone: '0922334455', gpa: 8.5, academic_rank: 'Giỏi', academicRank: 'Giỏi', conduct_rank: 'Tốt', conductRank: 'Tốt', status: 'ACTIVE', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=256&q=80' },
-  { id: 5, student_code: 'HS005', studentCode: 'HS005', full_name: 'Đặng Thị Giang', fullName: 'Đặng Thị Giang', gender: 'Nữ', dob: '2008-07-08', class_name: '10A2', className: '10A2', parent_name: 'Đặng Văn Nam', parentName: 'Đặng Văn Nam', parent_phone: '0933445566', parentPhone: '0933445566', gpa: 7.2, academic_rank: 'Khá', academicRank: 'Khá', conduct_rank: 'Tốt', conductRank: 'Tốt', status: 'ACTIVE', avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=256&q=80' }
+  { id: 1, student_code: 'HS001', studentCode: 'HS001', full_name: 'Nguyễn Thị Ánh', fullName: 'Nguyễn Thị Ánh', gender: 'Nữ', dob: '2008-05-12', class_name: '10A1', className: '10A1', parent_name: 'Nguyễn Thị Hương', parentName: 'Nguyễn Thị Hương', parent_phone: '0901234567', parentPhone: '0901234567', gpa: 8.7, academic_rank: 'Giỏi', academicRank: 'Giỏi', conduct_rank: 'Tốt', conductRank: 'Tốt', status: 'ACTIVE', deleted_at: null, version: 1, avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80' },
+  { id: 2, student_code: 'HS002', studentCode: 'HS002', full_name: 'Trần Văn Bảo', fullName: 'Trần Văn Bảo', gender: 'Nam', dob: '2008-03-22', class_name: '10A1', className: '10A1', parent_name: 'Trần Văn Hùng', parentName: 'Trần Văn Hùng', parent_phone: '0907654321', parentPhone: '0907654321', gpa: 6.8, academic_rank: 'Khá', academicRank: 'Khá', conduct_rank: 'Tốt', conductRank: 'Tốt', status: 'ACTIVE', deleted_at: null, version: 1, avatar: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=256&q=80' },
+  { id: 3, student_code: 'HS003', studentCode: 'HS003', full_name: 'Lê Thị Cẩm', fullName: 'Lê Thị Cẩm', gender: 'Nữ', dob: '2008-11-10', class_name: '10A1', className: '10A1', parent_name: 'Lê Văn Tâm', parentName: 'Lê Văn Tâm', parent_phone: '0912345678', parentPhone: '0912345678', gpa: 4.5, academic_rank: 'Yếu', academicRank: 'Yếu', conduct_rank: 'Khá', conductRank: 'Khá', status: 'ACTIVE', deleted_at: null, version: 1, avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=256&q=80' },
+  { id: 4, student_code: 'HS004', studentCode: 'HS004', full_name: 'Phạm Hữu Dũng', fullName: 'Phạm Hữu Dũng', gender: 'Nam', dob: '2008-01-15', class_name: '10A1', className: '10A1', parent_name: 'Phạm Thị Lan', parentName: 'Phạm Thị Lan', parent_phone: '0922334455', parentPhone: '0922334455', gpa: 8.5, academic_rank: 'Giỏi', academicRank: 'Giỏi', conduct_rank: 'Tốt', conductRank: 'Tốt', status: 'ACTIVE', deleted_at: null, version: 1, avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=256&q=80' },
+  { id: 5, student_code: 'HS005', studentCode: 'HS005', full_name: 'Đặng Thị Giang', fullName: 'Đặng Thị Giang', gender: 'Nữ', dob: '2008-07-08', class_name: '10A2', className: '10A2', parent_name: 'Đặng Văn Nam', parentName: 'Đặng Văn Nam', parent_phone: '0933445566', parentPhone: '0933445566', gpa: 7.2, academic_rank: 'Khá', academicRank: 'Khá', conduct_rank: 'Tốt', conductRank: 'Tốt', status: 'ACTIVE', deleted_at: null, version: 1, avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=256&q=80' }
 ];
 
 /**
@@ -37,9 +37,10 @@ export class StudentRepository {
    * @returns {Promise<Array<Object>>} Mảng các bản ghi học sinh
    */
   async findAll() {
-    const res = await query('SELECT * FROM students ORDER BY id ASC');
+    // PBI-36: Chỉ lấy các học sinh chưa bị xóa mềm (deleted_at IS NULL)
+    const res = await query('SELECT * FROM students WHERE deleted_at IS NULL ORDER BY id ASC');
     if (res && res.rows) return res.rows;
-    return memStudents;
+    return memStudents.filter(s => !s.deleted_at);
   }
 
   /**
@@ -58,7 +59,8 @@ export class StudentRepository {
   async findPaginated({ page = 1, limit = 0, search = '', className = '', status = '' } = {}) {
     // ── Thử truy vấn PostgreSQL ──────────────────────────────────────────────
     const params = [];
-    const conditions = [];
+    // PBI-36: Luôn loại trừ các bản ghi đã xóa mềm
+    const conditions = ['deleted_at IS NULL'];
 
     // Điều kiện lọc theo lớp
     if (className) {
@@ -106,7 +108,7 @@ export class StudentRepository {
     }
 
     // ── Fallback in-memory khi DB chưa sẵn sàng ─────────────────────────────
-    let filtered = [...memStudents];
+    let filtered = memStudents.filter(s => !s.deleted_at);
     if (className) filtered = filtered.filter(s => s.class_name === className || s.className === className);
     if (status)    filtered = filtered.filter(s => (s.status || '').toUpperCase() === status.toUpperCase());
     if (search) {
@@ -140,13 +142,13 @@ export class StudentRepository {
   async findById(id) {
     const isNumeric = /^\d+$/.test(String(id));
     if (isNumeric) {
-      const res = await query('SELECT * FROM students WHERE id = $1', [id]);
+      const res = await query('SELECT * FROM students WHERE id = $1 AND deleted_at IS NULL', [id]);
       if (res && res.rows) return res.rows[0] || null;
-      return memStudents.find(s => s.id === parseInt(id, 10)) || null;
+      return memStudents.find(s => s.id === parseInt(id, 10) && !s.deleted_at) || null;
     } else {
-      const res = await query('SELECT * FROM students WHERE student_code = $1', [id]);
+      const res = await query('SELECT * FROM students WHERE student_code = $1 AND deleted_at IS NULL', [id]);
       if (res && res.rows) return res.rows[0] || null;
-      return memStudents.find(s => s.student_code === id || s.studentCode === id) || null;
+      return memStudents.find(s => (s.student_code === id || s.studentCode === id) && !s.deleted_at) || null;
     }
   }
 
@@ -157,9 +159,9 @@ export class StudentRepository {
    * @returns {Promise<Object|null>} Bản ghi học sinh hoặc null
    */
   async findByStudentCode(studentCode) {
-    const res = await query('SELECT * FROM students WHERE student_code = $1', [studentCode]);
+    const res = await query('SELECT * FROM students WHERE student_code = $1 AND deleted_at IS NULL', [studentCode]);
     if (res && res.rows) return res.rows[0] || null;
-    return memStudents.find(s => s.student_code === studentCode || s.studentCode === studentCode) || null;
+    return memStudents.find(s => (s.student_code === studentCode || s.studentCode === studentCode) && !s.deleted_at) || null;
   }
 
   /**
@@ -172,7 +174,7 @@ export class StudentRepository {
     const result = await query(
       `SELECT students.* FROM students
        JOIN users ON LOWER(students.full_name) = LOWER(users.full_name)
-       WHERE users.id = $1 AND users.full_name <> ''
+       WHERE users.id = $1 AND users.full_name <> '' AND students.deleted_at IS NULL
        LIMIT 1`,
       [userId]
     );
@@ -187,10 +189,10 @@ export class StudentRepository {
    */
   async findByFullNameInsensitive(fullName) {
     if (!fullName) return null;
-    const res = await query('SELECT * FROM students WHERE LOWER(full_name) = LOWER($1) LIMIT 1', [fullName]);
+    const res = await query('SELECT * FROM students WHERE LOWER(full_name) = LOWER($1) AND deleted_at IS NULL LIMIT 1', [fullName]);
     if (res && res.rows) return res.rows[0] || null;
     const target = String(fullName).toLowerCase();
-    return memStudents.find(s => String(s.full_name || s.fullName || '').toLowerCase() === target) || null;
+    return memStudents.find(s => String(s.full_name || s.fullName || '').toLowerCase() === target && !s.deleted_at) || null;
   }
 
   /**
@@ -200,9 +202,9 @@ export class StudentRepository {
    * @returns {Promise<Array<Object>>} Danh sách học sinh của lớp
    */
   async findByClassName(className) {
-    const res = await query('SELECT * FROM students WHERE class_name = $1 ORDER BY full_name ASC', [className]);
+    const res = await query('SELECT * FROM students WHERE class_name = $1 AND deleted_at IS NULL ORDER BY full_name ASC', [className]);
     if (res && res.rows) return res.rows;
-    return memStudents.filter(s => s.class_name === className || s.className === className);
+    return memStudents.filter(s => (s.class_name === className || s.className === className) && !s.deleted_at);
   }
 
   /**
@@ -339,59 +341,124 @@ export class StudentRepository {
    * @returns {Promise<Object|null>} Bản ghi học sinh vừa bị xóa (RETURNING *), hoặc null nếu không tìm thấy
    * @throws {Error} PostgreSQL FK violation khi còn dữ liệu liên quan (điểm danh, điểm số, học phí...)
    */
+  /**
+   * Xóa mềm (Soft Delete) một học sinh theo ID hoặc student_code (PBI-36).
+   * Bảo tồn toàn bộ lịch sử học bạ, điểm danh, học phí và đơn xin nghỉ thay vì DELETE vật lý.
+   *
+   * @async
+   * @param {number|string} id - Khóa chính (id) hoặc mã học sinh (student_code)
+   * @returns {Promise<Object|null>} Bản ghi học sinh vừa được đánh dấu xóa mềm, hoặc null nếu không tìm thấy
+   */
   async deleteById(id) {
     const isNumeric = /^\d+$/.test(String(id));
-    const sql = isNumeric
-      ? 'DELETE FROM students WHERE id = $1 RETURNING *'
-      : 'DELETE FROM students WHERE student_code = $1 RETURNING *';
+    const whereCol = isNumeric ? 'id' : 'student_code';
+    const sql = `UPDATE students SET deleted_at = NOW(), status = 'INACTIVE', version = version + 1 WHERE ${whereCol} = $1 AND deleted_at IS NULL RETURNING *`;
 
     const res = await query(sql, [id]);
     if (res && res.rows) return res.rows[0] || null;
 
+    // Fallback In-Memory: đánh dấu deleted_at thay vì splice xóa vĩnh viễn
     const idx = isNumeric
-      ? memStudents.findIndex(s => s.id === parseInt(id, 10))
-      : memStudents.findIndex(s => s.student_code === id || s.studentCode === id);
+      ? memStudents.findIndex(s => s.id === parseInt(id, 10) && !s.deleted_at)
+      : memStudents.findIndex(s => (s.student_code === id || s.studentCode === id) && !s.deleted_at);
     if (idx === -1) return null;
-    const [removed] = memStudents.splice(idx, 1);
-    return removed;
+    memStudents[idx] = {
+      ...memStudents[idx],
+      deleted_at: new Date().toISOString(),
+      status: 'INACTIVE',
+      version: (memStudents[idx].version || 1) + 1,
+    };
+    return memStudents[idx];
   }
 
   /**
-   * Cập nhật thông tin hồ sơ học sinh theo ID
+   * Khôi phục học sinh đã bị xóa mềm (PBI-36)
+   * @async
+   * @param {number|string} id - ID hoặc student_code
+   * @returns {Promise<Object|null>} Bản ghi sau khi khôi phục
+   */
+  async restoreById(id) {
+    const isNumeric = /^\d+$/.test(String(id));
+    const whereCol = isNumeric ? 'id' : 'student_code';
+    const res = await query(
+      `UPDATE students SET deleted_at = NULL, status = 'ACTIVE', version = version + 1 WHERE ${whereCol} = $1 AND deleted_at IS NOT NULL RETURNING *`,
+      [id]
+    );
+    if (res && res.rows) return res.rows[0] || null;
+
+    const idx = isNumeric
+      ? memStudents.findIndex(s => s.id === parseInt(id, 10) && s.deleted_at)
+      : memStudents.findIndex(s => (s.student_code === id || s.studentCode === id) && s.deleted_at);
+    if (idx === -1) return null;
+    memStudents[idx] = {
+      ...memStudents[idx],
+      deleted_at: null,
+      status: 'ACTIVE',
+      version: (memStudents[idx].version || 1) + 1,
+    };
+    return memStudents[idx];
+  }
+
+  /**
+   * Cập nhật thông tin hồ sơ học sinh theo ID kèm kiểm tra Optimistic Locking (PBI-36).
+   * Nếu client truyền `s.version`, chỉ cập nhật khi version khớp và tăng `version = version + 1`.
+   *
    * @async
    * @param {number|string} id - Khóa chính học sinh cần sửa
-   * @param {Object} s - Dữ liệu cần cập nhật
+   * @param {Object} s - Dữ liệu cần cập nhật (có thể kèm `version`)
    * @returns {Promise<Object>} Bản ghi học sinh sau khi cập nhật
+   * @throws {Error} Lỗi `OPTIMISTIC_LOCK_CONFLICT` (HTTP 409) khi phiên bản không khớp
    */
   async update(id, s) {
     const isNumeric = /^\d+$/.test(String(id));
     const whereCol = isNumeric ? 'id' : 'student_code';
+    const hasExpectedVersion = s.version !== undefined && s.version !== null;
 
-    const res = await query(
-      `UPDATE students SET full_name = $1, gender = $2, dob = $3, class_name = $4, parent_name = $5, parent_phone = $6, gpa = $7, academic_rank = $8, conduct_rank = $9, status = $10, avatar = $11
-       WHERE ${whereCol} = $12 RETURNING *`,
-      [
-        s.fullName || s.full_name,
-        s.gender,
-        s.dob || s.dateOfBirth,
-        s.className || s.class_name,
-        s.parentName || s.parent_name,
-        s.parentPhone || s.parent_phone,
-        s.gpa,
-        s.academicRank || s.academic_rank,
-        s.conductRank || s.conduct_rank || 'Tốt',
-        s.status,
-        s.avatar || null,
-        id
-      ]
-    );
-    if (res && res.rows && res.rows.length > 0) return res.rows[0];
+    const params = [
+      s.fullName || s.full_name,
+      s.gender,
+      s.dob || s.dateOfBirth,
+      s.className || s.class_name,
+      s.parentName || s.parent_name,
+      s.parentPhone || s.parent_phone,
+      s.gpa,
+      s.academicRank || s.academic_rank,
+      s.conductRank || s.conduct_rank || 'Tốt',
+      s.status,
+      s.avatar || null,
+      id,
+    ];
+    let sql = `UPDATE students SET full_name = $1, gender = $2, dob = $3, class_name = $4, parent_name = $5, parent_phone = $6, gpa = $7, academic_rank = $8, conduct_rank = $9, status = $10, avatar = $11, version = version + 1
+       WHERE ${whereCol} = $12 AND deleted_at IS NULL`;
+    if (hasExpectedVersion) {
+      params.push(parseInt(s.version, 10));
+      sql += ` AND version = $${params.length}`;
+    }
+    sql += ' RETURNING *';
+
+    const res = await query(sql, params);
+    if (res && res.rows) {
+      if (res.rows.length > 0) return res.rows[0];
+      if (hasExpectedVersion) {
+        const conflictErr = new Error('Dữ liệu học sinh đã được người khác cập nhật trước đó (xung đột phiên bản). Vui lòng tải lại trang.');
+        conflictErr.code = 'OPTIMISTIC_LOCK_CONFLICT';
+        conflictErr.statusCode = 409;
+        throw conflictErr;
+      }
+    }
 
     const idx = isNumeric
-      ? memStudents.findIndex(item => item.id === parseInt(id, 10))
-      : memStudents.findIndex(item => item.student_code === id || item.studentCode === id);
+      ? memStudents.findIndex(item => item.id === parseInt(id, 10) && !item.deleted_at)
+      : memStudents.findIndex(item => (item.student_code === id || item.studentCode === id) && !item.deleted_at);
     if (idx !== -1) {
-      memStudents[idx] = { ...memStudents[idx], ...s };
+      const currentVersion = memStudents[idx].version || 1;
+      if (hasExpectedVersion && currentVersion !== parseInt(s.version, 10)) {
+        const conflictErr = new Error('Dữ liệu học sinh đã được người khác cập nhật trước đó (xung đột phiên bản). Vui lòng tải lại trang.');
+        conflictErr.code = 'OPTIMISTIC_LOCK_CONFLICT';
+        conflictErr.statusCode = 409;
+        throw conflictErr;
+      }
+      memStudents[idx] = { ...memStudents[idx], ...s, version: currentVersion + 1 };
       return memStudents[idx];
     }
     return s;

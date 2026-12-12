@@ -133,5 +133,62 @@ export class ClassRepository {
     );
     return (res?.rowCount ?? 0) > 0;
   }
+
+  /**
+   * Cập nhật thông tin lớp học (tên lớp, khối, GVCN) theo ID hoặc className cũ (PBI-44).
+   * @async
+   * @param {number|string} id - ID số nguyên hoặc tên lớp hiện tại
+   * @param {{ className?: string, gradeLevel?: number, gvcnName?: string|null }} sc - Dữ liệu cập nhật
+   * @returns {Promise<Object|null>}
+   */
+  async update(id, sc) {
+    const isNumeric = /^\d+$/.test(String(id));
+    const whereCol = isNumeric ? 'id' : 'class_name';
+    const res = await querySafe(
+      `UPDATE school_classes
+       SET class_name = COALESCE($1, class_name),
+           grade_level = COALESCE($2, grade_level),
+           gvcn_name = COALESCE($3, gvcn_name)
+       WHERE ${whereCol} = $4 RETURNING *`,
+      [sc.className || sc.class_name || null, sc.gradeLevel || sc.grade_level || null, sc.gvcnName ?? sc.gvcn_name ?? null, id]
+    );
+    if (res && res.rows) return res.rows[0] ?? null;
+
+    const idx = isNumeric
+      ? memClasses.findIndex(c => c.id === parseInt(id, 10))
+      : memClasses.findIndex(c => c.class_name === id || c.className === id);
+    if (idx === -1) return null;
+    memClasses[idx] = {
+      ...memClasses[idx],
+      class_name: sc.className || sc.class_name || memClasses[idx].class_name,
+      className: sc.className || sc.class_name || memClasses[idx].className,
+      grade_level: sc.gradeLevel || sc.grade_level || memClasses[idx].grade_level,
+      gvcn_name: sc.gvcnName ?? sc.gvcn_name ?? memClasses[idx].gvcn_name,
+    };
+    return memClasses[idx];
+  }
+
+  /**
+   * Xóa lớp học theo ID hoặc tên lớp (PBI-44).
+   * @async
+   * @param {number|string} id - ID số nguyên hoặc tên lớp
+   * @returns {Promise<Object|null>}
+   */
+  async deleteById(id) {
+    const isNumeric = /^\d+$/.test(String(id));
+    const whereCol = isNumeric ? 'id' : 'class_name';
+    const res = await querySafe(
+      `DELETE FROM school_classes WHERE ${whereCol} = $1 RETURNING *`,
+      [id]
+    );
+    if (res && res.rows) return res.rows[0] ?? null;
+
+    const idx = isNumeric
+      ? memClasses.findIndex(c => c.id === parseInt(id, 10))
+      : memClasses.findIndex(c => c.class_name === id || c.className === id);
+    if (idx === -1) return null;
+    const [removed] = memClasses.splice(idx, 1);
+    return removed;
+  }
 }
 
