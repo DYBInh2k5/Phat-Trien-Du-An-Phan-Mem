@@ -404,6 +404,109 @@ WHERE sc.class_name = '10A1'
   AND u.username = 'gvcn01'
   AND sc.homeroom_teacher_id IS NULL;
 
+-- -----------------------------------------------------------------------------
+-- MỞ RỘNG CÁC TRƯỜNG HỒ SƠ, NGHIỆP VỤ & BẢNG CÒN THIẾU (PBI-46, PBI-62, PROFILE AVATAR)
+-- Đảm bảo chạy idempotent trên cả DB mới lẫn DB Neon Production hiện có.
+-- -----------------------------------------------------------------------------
+
+-- 1. Mở rộng bảng users: hỗ trợ cập nhật ảnh đại diện (avatar_url), SĐT, địa chỉ, tiểu sử & thời điểm đăng nhập
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS avatar_url TEXT,
+  ADD COLUMN IF NOT EXISTS phone VARCHAR(20),
+  ADD COLUMN IF NOT EXISTS address TEXT,
+  ADD COLUMN IF NOT EXISTS bio TEXT,
+  ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+-- 2. Mở rộng bảng students: bổ sung email, SĐT học sinh, địa chỉ, CCCD/Định danh, ngày nhập học
+ALTER TABLE students
+  ADD COLUMN IF NOT EXISTS email VARCHAR(120),
+  ADD COLUMN IF NOT EXISTS phone VARCHAR(20),
+  ADD COLUMN IF NOT EXISTS address TEXT,
+  ADD COLUMN IF NOT EXISTS citizen_id VARCHAR(20),
+  ADD COLUMN IF NOT EXISTS admission_date DATE,
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+-- 3. Mở rộng bảng school_classes: phòng học chính, năm học, sĩ số tối đa, mô tả
+ALTER TABLE school_classes
+  ADD COLUMN IF NOT EXISTS room VARCHAR(50),
+  ADD COLUMN IF NOT EXISTS school_year VARCHAR(20) DEFAULT '2026-2027',
+  ADD COLUMN IF NOT EXISTS max_students INTEGER DEFAULT 45,
+  ADD COLUMN IF NOT EXISTS description TEXT,
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW(),
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+-- 4. Mở rộng bảng subjects: khối áp dụng, tổ bộ môn, môn bắt buộc, mô tả
+ALTER TABLE subjects
+  ADD COLUMN IF NOT EXISTS grade_level INTEGER,
+  ADD COLUMN IF NOT EXISTS department VARCHAR(80),
+  ADD COLUMN IF NOT EXISTS is_required BOOLEAN DEFAULT TRUE,
+  ADD COLUMN IF NOT EXISTS description TEXT,
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW(),
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+-- 5. Mở rộng bảng grade_books: kết quả nhận xét (Đ/CĐ), lời phê GVBM & thời điểm cập nhật
+ALTER TABLE grade_books
+  ADD COLUMN IF NOT EXISTS comment_result VARCHAR(10),
+  ADD COLUMN IF NOT EXISTS teacher_comment TEXT,
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+-- 6. Mở rộng bảng leave_requests: người duyệt, thời điểm duyệt, ghi chú duyệt & tệp minh chứng
+ALTER TABLE leave_requests
+  ADD COLUMN IF NOT EXISTS approved_by VARCHAR(100),
+  ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS review_note TEXT,
+  ADD COLUMN IF NOT EXISTS attachment_url TEXT;
+
+-- 7. Mở rộng bảng tuitions: hạn đóng học phí (due_date), mô tả khoản thu & timestamps
+ALTER TABLE tuitions
+  ADD COLUMN IF NOT EXISTS due_date DATE,
+  ADD COLUMN IF NOT EXISTS description TEXT,
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW(),
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+-- 8. Bảng Đơn phúc khảo điểm (PBI-46 - Lưu trữ PostgreSQL thay vì mảng bộ nhớ)
+CREATE TABLE IF NOT EXISTS grade_review_requests (
+  id SERIAL PRIMARY KEY,
+  student_code VARCHAR(30) NOT NULL,
+  student_name VARCHAR(120),
+  class_name VARCHAR(30),
+  subject_name VARCHAR(100) NOT NULL,
+  semester VARCHAR(20) DEFAULT 'HK1',
+  school_year VARCHAR(20) DEFAULT '2026-2027',
+  current_score NUMERIC(4,2),
+  expected_score NUMERIC(4,2),
+  reason TEXT NOT NULL,
+  status VARCHAR(20) DEFAULT 'PENDING',
+  reviewer_name VARCHAR(120),
+  review_note TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  reviewed_at TIMESTAMPTZ
+);
+
+-- 9. Bảng Quản lý Năm học & Học kỳ động (PBI-62 - Thay thế hằng số hardcode trên UI/API)
+CREATE TABLE IF NOT EXISTS academic_terms (
+  id SERIAL PRIMARY KEY,
+  school_year VARCHAR(20) NOT NULL,
+  semester VARCHAR(10) NOT NULL,
+  term_name VARCHAR(80) NOT NULL,
+  start_date DATE NOT NULL,
+  end_date DATE NOT NULL,
+  is_current BOOLEAN DEFAULT FALSE,
+  status VARCHAR(20) DEFAULT 'ACTIVE',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE (school_year, semester)
+);
+
+INSERT INTO academic_terms (school_year, semester, term_name, start_date, end_date, is_current, status) VALUES
+('2024-2025', 'HK1', 'Học kỳ I - Năm học 2024-2025', '2024-09-05', '2025-01-15', FALSE, 'CLOSED'),
+('2024-2025', 'HK2', 'Học kỳ II - Năm học 2024-2025', '2025-01-20', '2025-05-30', FALSE, 'CLOSED'),
+('2025-2026', 'HK1', 'Học kỳ I - Năm học 2025-2026', '2025-09-05', '2026-01-15', FALSE, 'CLOSED'),
+('2025-2026', 'HK2', 'Học kỳ II - Năm học 2025-2026', '2026-01-20', '2026-05-30', FALSE, 'CLOSED'),
+('2026-2027', 'HK1', 'Học kỳ I - Năm học 2026-2027', '2026-09-05', '2027-01-15', TRUE, 'ACTIVE'),
+('2026-2027', 'HK2', 'Học kỳ II - Năm học 2026-2027', '2027-01-20', '2027-05-30', FALSE, 'UPCOMING')
+ON CONFLICT (school_year, semester) DO NOTHING;
+
 
 -- #############################################################################
 -- PHẦN II: SCHEMA ENTERPRISE v2 (SCHEMA "v2_enterprise" - 26 BẢNG 3NF + 10 VIEWS)

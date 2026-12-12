@@ -85,7 +85,9 @@ export class AuthController {
    * @param {import('express').Response} res
    */
   async updateProfile(req, res) {
-    const { fullName, email, phone } = req.body ?? {};
+    // Whitelist chỉ các trường hồ sơ cá nhân (chống leo thang đặc quyền role/token_version)
+    const { fullName, email, phone, avatarUrl, avatar_url, address, bio } = req.body ?? {};
+    const resolvedAvatar = avatarUrl !== undefined ? avatarUrl : avatar_url;
     const userId = req.user?.id;
 
     if (!userId) {
@@ -110,12 +112,18 @@ export class AuthController {
         return res.status(400).json({ success: false, message: 'Số điện thoại không hợp lệ.' });
       }
     }
+    if (resolvedAvatar !== undefined && String(resolvedAvatar).length > 500000) {
+      return res.status(400).json({ success: false, message: 'Dữ liệu ảnh đại diện vượt quá giới hạn cho phép.' });
+    }
 
     try {
       const updated = await this.authService.updateProfile(userId, {
-        fullName: fullName !== undefined ? String(fullName).trim() : undefined,
-        email:    email    !== undefined ? String(email).trim()    : undefined,
-        phone:    phone    !== undefined ? String(phone).trim()    : undefined,
+        fullName:  fullName !== undefined ? String(fullName).trim() : undefined,
+        email:     email    !== undefined ? String(email).trim()    : undefined,
+        phone:     phone    !== undefined ? String(phone).trim()    : undefined,
+        avatarUrl: resolvedAvatar !== undefined ? String(resolvedAvatar).trim() : undefined,
+        address:   address  !== undefined ? String(address).trim()  : undefined,
+        bio:       bio      !== undefined ? String(bio).trim()      : undefined,
       });
       return res.json({
         success: true,
