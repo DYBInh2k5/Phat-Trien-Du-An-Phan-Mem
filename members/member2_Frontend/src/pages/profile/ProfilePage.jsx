@@ -420,6 +420,8 @@ export default function ProfilePage() {
       return 'Số điện thoại không hợp lệ (7–20 chữ số).';
     if (form.avatarUrl && String(form.avatarUrl).length > 500000)
       return 'Dữ liệu ảnh đại diện vượt quá giới hạn cho phép.';
+    if (form.avatarUrl.trim() && !sanitizeAvatarUrl(form.avatarUrl))
+      return 'URL ảnh đại diện không hợp lệ (chỉ hỗ trợ http/https, đường dẫn /... hoặc ảnh base64 PNG/JPG/WebP/GIF).';
     return null;
   }
 
@@ -471,9 +473,9 @@ export default function ProfilePage() {
     }
   }
 
-  // ── Avatar (lọc URL an toàn chống XSS qua DOM — CodeQL js/xss-through-dom) ─
+  // ── Avatar (chỉ hiển thị URL đã lưu & xác thực an toàn — chặn DOM XSS CodeQL js/xss-through-dom) ─
   const displayName  = user?.name || user?.fullName || user?.username || 'Người dùng';
-  const avatarSrc    = sanitizeAvatarUrl(editing ? form.avatarUrl : (user?.avatarUrl || user?.avatar));
+  const avatarSrc    = sanitizeAvatarUrl(user?.avatarUrl || user?.avatar);
   const avatarLetter = displayName[0]?.toUpperCase() ?? 'U';
   const avatarBg     = ROLE_AVATAR_BG[role] || 'from-[#64748b] to-[#475569]';
   const badgeCls     = ROLE_BADGE[role]     || 'bg-[#f1f5f9] text-[#334155] border-[#e2e8f0]';
