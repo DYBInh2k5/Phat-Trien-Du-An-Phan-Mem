@@ -231,13 +231,18 @@ Nhóm áp dụng quy trình **Agile / Scrum** kéo dài 16 tuần qua **6 Sprint
 ![Lộ trình triển khai Agile/Scrum 6 Sprints](diagrams/01_Sprint_Roadmap.png)
 *Hình 1.1 – Lộ trình triển khai Agile/Scrum 6 Sprints của nhóm Group 2*
 
-**Bảng 1.1 – Tổng hợp lộ trình 6 Sprints và đồng bộ quản trị 3 nền tảng**
+**Bảng 1.1 – Tổng hợp lộ trình lựa chọn công nghệ theo tuần (Sprint 1 & Sprint 2)**
 
-| Giai đoạn | Thời gian | Nội dung trọng tâm | Công cụ đồng bộ |
-| :--- | :--- | :--- | :--- |
-| **Sprint 1 – 2** | Tuần 1 – 5 | Khảo sát, SRS 43 UC, ERD `schema.sql`, Auth JWT/RBAC, CRUD HS/Lớp/Môn/TKB | Jira (`KAN`), ClickUp, Trello |
-| **Sprint 3 – 4** | Tuần 6 – 10 | Sổ điểm TT22, `UnitOfWork`, Điểm danh 2 cấp UAT-06, Cổng PH, Audit Trail | Jira (`KAN`), ClickUp, Trello |
-| **Sprint 5 – 6** | Tuần 11 – 16 | Export Excel/PDF, SePay QR (`PBI-76`), DI (`PBI-75`), CI/CD (`PBI-77`), QA/E2E | GitHub, Vercel, Neon Cloud |
+| Sprint | Tuần | Chuyên Đề / Hạng Mục | Công Nghệ Hệ Thống Chọn Áp Dụng |
+| :--- | :---: | :--- | :--- |
+| **Sprint 1** | **Tuần 2** | UI / UX | **Web** (React 18 + Vite 6 + Tailwind CSS v3 SPA) |
+| **Sprint 1** | **Tuần 3** | Database | **PostgreSQL** (Neon PG 18 Cloud / Docker PG 16) |
+| **Sprint 1** | **Tuần 4** | Architecture | **Clean Architecture** (4 tầng đồng tâm) |
+| **Sprint 1** | **Tuần 5** | Pattern | **Repository Pattern**, **Unit of Work**, **Dependency Injection**, **Dependency Inversion** |
+| **Sprint 2** | **Tuần 10** | Export | **Excel**, **PDF**, **CSV** |
+| **Sprint 2** | **Tuần 11** | Authentication / Authorization | **JWT**, **CORS**, **CSRF** *(miễn nhiễm qua Stateless Bearer JWT)* |
+| **Sprint 2** | **Tuần 12** | Logging | **Logging** (`AuditLogger.js` + `audit_logs` bất biến) |
+| **Sprint 2** | **Tuần 13** | Testing | **Unit Test** (kèm Integration & Playwright E2E) |
 
 ---
 
@@ -262,29 +267,37 @@ Hệ thống tuân thủ nghiêm ngặt nguyên lý phụ thuộc một chiều 
 
 ### 2.4 Bảng Tổng Hợp Đối Chiếu Công Nghệ, Kiến Trúc, Mẫu Thiết Kế & Bảo Mật
 
-**Bảng 2.1 – Tổng hợp đối chiếu Công nghệ, Kiến trúc, Mẫu thiết kế & Bảo mật áp dụng**
+**Bảng 2.1 – Tổng hợp lựa chọn Công nghệ, Kiến trúc, Mẫu thiết kế & Bảo mật theo từng Tuần / Sprint**
 
-| Nhóm Hạng Mục | Công Nghệ / Mô Hình | Trạng Thái Trong Hệ Thống | Giải Thích Chi Tiết & Vị Trí Cài Đặt Thực Tế |
-| :--- | :--- | :---: | :--- |
-| **Nền tảng (Platform)** | **Web** | ✅ **Có sử dụng** | **React 18 SPA** (Vite 6 + Tailwind CSS v3 + React Router v6) chạy responsive trên cả trình duyệt PC và trình duyệt di động (`members/member2_Frontend/`). |
-| **Nền tảng (Platform)** | WinForms / Mobile (Native) | ❌ Không sử dụng | Hệ thống phát triển theo hướng Web SPA đa thiết bị, không xây dựng ứng dụng desktop WinForms hay app Mobile native riêng. |
-| **Cơ sở dữ liệu (Database)** | **PostgreSQL** | ✅ **Có sử dụng** | **PostgreSQL 18 Serverless (Neon Cloud)** và **PostgreSQL 16 (Docker local)**, quản lý tập trung tại [`database/schema.sql`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/database/schema.sql) (`public` 20 bảng + `v2_enterprise` 26 bảng), kèm In-Memory Fallback. |
-| **Cơ sở dữ liệu (Database)** | SQL Server / MySQL / MariaDB / Supabase / MongoDB | ❌ Không sử dụng | Không sử dụng các hệ CSDL này; toàn bộ dữ liệu quan hệ chuẩn 3NF chạy thuần trên **PostgreSQL**. |
-| **Kiến trúc (Architecture)** | **Clean Architecture** | ✅ **Có sử dụng (Chính)** | **4 tầng đồng tâm (Onion Architecture)**: Entities (`src/entities/`) $\leftarrow$ Services/Use Cases (`src/services/`) $\leftarrow$ Interface Adapters (`src/controllers/`, `src/repositories/`, `src/middlewares/`) $\leftarrow$ Composition Root (`server.js`). |
-| **Kiến trúc (Architecture)** | 3-Layer / N-Layer / Event-Driven / Microservice | ⚠️ Tham khảo tư duy phân tầng / ❌ Không dùng | Kế thừa tư duy tách tầng của N-Layer nhưng đảo chiều phụ thuộc theo Clean Architecture. Hệ thống tổ chức dạng **Modular Monolith** (không chia Microservices hay Event-Driven thuần; chỉ dùng Webhook callback bất đồng bộ cho SePay QR). |
-| **Mẫu thiết kế & Nguyên lý** | **Repository Pattern** | ✅ **Có sử dụng** | 20 lớp Repository đóng gói 100% SQL tham số hóa `$1, $2` + In-Memory Fallback. |
-| **Mẫu thiết kế & Nguyên lý** | **Unit of Work** | ✅ **Có sử dụng** | [`UnitOfWork.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/UnitOfWork.js) quản lý giao dịch ACID (`BEGIN / COMMIT / ROLLBACK`) cho sổ điểm và thanh toán học phí SePay QR. |
-| **Mẫu thiết kế & Nguyên lý** | **Dependency Injection (DI)** | ✅ **Có sử dụng** | **Constructor DI** toàn diện (`PBI-75`): mọi Controller và Service nhận phụ thuộc qua `constructor({ ... })`, lắp ráp duy nhất tại Composition Root [`server.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/server.js). |
-| **Mẫu thiết kế & Nguyên lý** | **Dependency Inversion (DIP)** | ✅ **Có sử dụng** | Tầng Use Cases (`src/services/`) không `import` trực tiếp `pg` hay Express, mà nhận abstraction (`repo`, `unitOfWorkFactory`, `emailGateway`) từ ngoài vào. |
-| **Mẫu thiết kế & Nguyên lý** | MVC / MVVM | ❌ Không dùng thuần | Backend áp dụng Clean Architecture (Controllers là Interface Adapters mỏng, không phải MVC cổ điển); Frontend dùng React Component + Context (`AuthContext`, `SemesterContext`) + Hooks. |
-| **Định dạng xuất / nhập** | **Excel (`.xlsx`)** | ✅ **Có sử dụng** | Thư viện `xlsx` / `xlsx-js-style` (`exportEngine.js`): Xuất & Import bảng điểm, danh sách học sinh, lịch thi, báo cáo rèn luyện, điểm danh chuyên cần BGH/GVCN. |
-| **Định dạng xuất / nhập** | **PDF (`.pdf`)** | ✅ **Có sử dụng** | Thư viện `jsPDF` + Print CSS A4: Xuất Phiếu báo điểm / Học bạ Thông tư 22 và Biên lai thu học phí điện tử SePay QR. |
-| **Định dạng xuất / nhập** | **CSV (`.csv`)** | ✅ **Có sử dụng** | Quản lý & đồng bộ Product Backlog (`docs/jira_import_product_backlog.csv`) phục vụ import chuẩn hóa vào Jira Cloud. |
-| **Bảo mật & Kiểm thử** | **JWT (JSON Web Token)** | ✅ **Có sử dụng** | `jsonwebtoken` (HS256, 24h) + `token_version` vô hiệu hóa token khi đổi mật khẩu/đăng xuất + RBAC 5 vai trò. |
-| **Bảo mật & Kiểm thử** | **CORS** | ✅ **Có sử dụng** | Middleware `cors` trên Express giới hạn nguồn gốc truy cập hợp lệ theo biến môi trường `FRONTEND_URL`. |
-| **Bảo mật & Kiểm thử** | **CSRF (Phòng chống)** | ✅ **Có áp dụng cơ chế phòng vệ** | API sử dụng **Stateless Bearer JWT** trong Header `Authorization` (không lưu session cookie tự gửi) nên miễn nhiễm CSRF truyền thống; Webhook SePay QR xác thực bằng **HMAC-SHA256** (`crypto.timingSafeEqual`). |
-| **Bảo mật & Kiểm thử** | **Logging (Audit Trail)** | ✅ **Có sử dụng** | [`AuditLogger.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/AuditLogger.js) ghi vết mọi thao tác nhạy cảm vào bảng `audit_logs` bất biến (Trigger PostgreSQL chặn `UPDATE`/`DELETE`/`TRUNCATE`). |
-| **Bảo mật & Kiểm thử** | **Unit Test (& E2E)** | ✅ **Có sử dụng** | Node.js `node --test` (**119/119 Backend**, **94/94 Security**, **261/261 QA Suite**), Vitest (**13/13 Frontend**) và Playwright E2E (**23/23 Chrome**). |
+| STT | Sprint | Tuần | Nhóm Hạng Mục | Công Nghệ / Mô Hình | Lựa Chọn Của Hệ Thống | Giải Thích Chi Tiết & Vị Trí Cài Đặt Thực Tế |
+| :---: | :---: | :---: | :--- | :--- | :---: | :--- |
+| 1 | Sprint 1 | Tuần 2 | **UI / UX** | WinForms | ❌ Không sử dụng | Không xây dựng ứng dụng desktop WinForms. |
+| 2 | Sprint 1 | Tuần 2 | **UI / UX** | **Web** | ✅ **Có sử dụng** | **React 18 SPA** (Vite 6 + Tailwind CSS v3 + React Router v6) chạy responsive trên PC & Mobile (`members/member2_Frontend/`). |
+| 3 | Sprint 1 | Tuần 2 | **UI / UX** | Mobile (Native) | ❌ Không sử dụng | Không xây dựng app Mobile native riêng. |
+| 5 | Sprint 1 | Tuần 3 | **Database** | SQL Server | ❌ Không sử dụng | Không sử dụng SQL Server. |
+| 6 | Sprint 1 | Tuần 3 | **Database** | **PostgreSQL** | ✅ **Có sử dụng** | **PostgreSQL 18 Serverless (Neon Cloud)** & **PostgreSQL 16 (Docker)**, quản lý tập trung tại [`database/schema.sql`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/database/schema.sql). |
+| 7 | Sprint 1 | Tuần 3 | **Database** | MySQL / MariaDB | ❌ Không sử dụng | Không sử dụng. |
+| 8 | Sprint 1 | Tuần 3 | **Database** | Supabase | ❌ Không sử dụng | Không sử dụng. |
+| 9 | Sprint 1 | Tuần 3 | **Database** | MongoDB | ❌ Không sử dụng | Không sử dụng. |
+| 10 | Sprint 1 | Tuần 4 | **Architecture** | 3-Layer Architecture | ❌ Không dùng thuần | Kế thừa tư duy phân tầng nhưng đảo chiều phụ thuộc theo Clean Architecture. |
+| 11 | Sprint 1 | Tuần 4 | **Architecture** | N-Layer Architecture | ❌ Không dùng thuần | Không dùng N-Layer truyền thống phụ thuộc xuống DB. |
+| 12 | Sprint 1 | Tuần 4 | **Architecture** | **Clean Architecture** | ✅ **Có sử dụng (Chính)** | **4 tầng đồng tâm**: Entities (`src/entities/`) ← Services (`src/services/`) ← Adapters (`src/controllers/`, `src/repositories/`, `src/middleware/`) ← Composition Root (`server.js`). |
+| 13 | Sprint 1 | Tuần 4 | **Architecture** | Event-Driven Architecture | ❌ Không dùng thuần | Chỉ dùng Webhook callback bất đồng bộ cho SePay QR. |
+| 14 | Sprint 1 | Tuần 4 | **Architecture** | Microservice | ❌ Không sử dụng | Tổ chức dạng **Modular Monolith**. |
+| 15 | Sprint 1 | Tuần 5 | **Pattern** | **Repository Pattern** | ✅ **Có sử dụng** | 20 lớp Repository cô lập hoàn toàn SQL tham số hóa `$1, $2` + In-Memory Fallback. |
+| 16 | Sprint 1 | Tuần 5 | **Pattern** | MVVM | ❌ Không sử dụng | Frontend dùng React Component + Context (`AuthContext`, `SemesterContext`) + Hooks. |
+| 17 | Sprint 1 | Tuần 5 | **Pattern** | MVC | ❌ Không dùng thuần | Backend áp dụng Clean Architecture (Controllers là Interface Adapters mỏng). |
+| 18 | Sprint 1 | Tuần 5 | **Pattern** | **Unit of Work** | ✅ **Có sử dụng** | [`UnitOfWork.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/UnitOfWork.js) bảo đảm giao dịch ACID (`BEGIN/COMMIT/ROLLBACK`). |
+| 19 | Sprint 1 | Tuần 5 | **Pattern** | **Dependency Injection** | ✅ **Có sử dụng** | **Constructor DI** toàn diện (`PBI-75`), lắp ráp duy nhất tại Composition Root [`server.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/server.js). |
+| 20 | Sprint 1 | Tuần 5 | **Pattern** | **Dependency Inversion** | ✅ **Có sử dụng** | Tầng Use Cases (`src/services/`) không `import` trực tiếp `pg` hay Express. |
+| 21 | Sprint 2 | Tuần 10 | **Export** | **Excel** | ✅ **Có sử dụng** | `xlsx` / `xlsx-js-style` (`exportEngine.js`): Xuất & Import bảng điểm, học sinh, lịch thi, rèn luyện, chuyên cần. |
+| 22 | Sprint 2 | Tuần 10 | **Export** | **PDF** | ✅ **Có sử dụng** | `jsPDF` + Print CSS A4: Xuất Phiếu báo điểm TT22 và Biên lai học phí điện tử SePay QR. |
+| 23 | Sprint 2 | Tuần 10 | **Export** | **CSV** | ✅ **Có sử dụng** | Đồng bộ Product Backlog chuẩn hóa Jira (`docs/jira_import_product_backlog.csv`). |
+| 24 | Sprint 2 | Tuần 11 | **Auth / Authz** | **JWT** | ✅ **Có sử dụng** | `jsonwebtoken` (HS256, 24h) + `token_version` vô hiệu hóa token + RBAC 5 vai trò. |
+| 25 | Sprint 2 | Tuần 11 | **Auth / Authz** | **CORS** | ✅ **Có sử dụng** | Middleware `cors` giới hạn nguồn gốc hợp lệ (`localhost`, `*.vercel.app`, `FRONTEND_URL`). |
+| 26 | Sprint 2 | Tuần 11 | **Auth / Authz** | **CSRF** | ✅ **Áp dụng phòng vệ** | API dùng **Stateless Bearer JWT** trong Header `Authorization` (không lưu cookie phiên tự gửi) nên miễn nhiễm CSRF truyền thống; Webhook SePay QR xác thực **HMAC-SHA256**. |
+| 27 | Sprint 2 | Tuần 12 | **Logging** | **Logging** | ✅ **Có sử dụng** | [`AuditLogger.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/AuditLogger.js) ghi vết bất biến vào `audit_logs` (PostgreSQL Trigger chặn `UPDATE`/`DELETE`/`TRUNCATE`). |
+| 28 | Sprint 2 | Tuần 13 | **Testing** | **Unit Test** | ✅ **Có sử dụng** | `node --test` (**135/135 pass Backend**), Vitest (**132/132 Security**, **18/18 Frontend**), QA Suite (**261/261**), Playwright E2E (**23/23 Chrome**). |
 
 ---
 
