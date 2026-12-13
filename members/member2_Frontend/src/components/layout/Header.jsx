@@ -150,7 +150,7 @@ function GlobalSearch() {
   }
 
   return (
-    <div className="relative">
+    <div className="relative w-full min-w-0 sm:w-auto">
       {/* Search input */}
       <div className="relative">
         <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-[17px] text-[#94a3b8]" aria-hidden="true">
@@ -164,7 +164,7 @@ function GlobalSearch() {
           onFocus={() => query.trim() && setOpen(true)}
           onKeyDown={handleKeyDown}
           placeholder="Tìm học sinh, lớp, chức năng..."
-          className="w-56 lg:w-72 pl-9 pr-3 py-2 text-[13px] text-[#0f172a] placeholder-[#94a3b8] bg-[#f1f5f9] border border-[#e2e8f0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] focus:w-72 lg:focus:w-96 transition-all duration-200"
+          className="w-full sm:w-56 lg:w-72 pl-9 pr-3 py-2 text-[13px] text-[#0f172a] placeholder-[#94a3b8] bg-[#f1f5f9] border border-[#e2e8f0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] sm:focus:w-72 lg:focus:w-96 transition-all duration-200"
           aria-label="Tìm kiếm toàn hệ thống"
           aria-haspopup="listbox"
           aria-expanded={open}
@@ -177,7 +177,7 @@ function GlobalSearch() {
       {/* Dropdown kết quả */}
       {open && results.length > 0 && (
         <div ref={panelRef}
-          className="absolute top-full left-0 mt-1.5 w-80 bg-white rounded-xl border border-[#e2e8f0] shadow-lg z-50 overflow-hidden"
+          className="absolute top-full left-0 mt-1.5 w-80 max-w-[calc(100vw-5rem)] bg-white rounded-xl border border-[#e2e8f0] shadow-lg z-50 overflow-hidden"
           role="listbox" aria-label="Kết quả tìm kiếm">
           {/* Header dropdown */}
           <div className="px-4 py-2 bg-[#f8fafc] border-b border-[#e2e8f0] flex items-center justify-between">
@@ -324,7 +324,7 @@ function BellDropdown() {
       {/* Dropdown thông báo */}
       {open && (
         <div ref={panelRef}
-          className="absolute top-full right-0 mt-1.5 w-96 bg-white rounded-xl border border-[#e2e8f0] shadow-xl z-50 overflow-hidden"
+          className="absolute top-full right-0 mt-1.5 w-96 max-w-[calc(100vw-5rem)] bg-white rounded-xl border border-[#e2e8f0] shadow-xl z-50 overflow-hidden"
           role="dialog" aria-label="Thông báo">
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-[#f1f5f9]">
@@ -559,9 +559,12 @@ function UserMenu({ user, role, onLogout }) {
  * Hiển thị tiêu đề màn hình, kỳ học và menu phiên của người dùng.
  * @param {Object} props - Thuộc tính của thanh tiêu đề.
  * @param {string} [props.title] - Tiêu đề màn hình đang mở.
+ * @param {React.RefObject<HTMLButtonElement>} props.navigationButton - Nút nhận lại tiêu điểm khi đóng menu nổi.
+ * @param {boolean} props.mobileMenuOpen - Trạng thái hiển thị menu trên màn hình hẹp.
+ * @param {Function} props.onOpenNavigation - Mở thanh điều hướng trên màn hình hẹp.
  * @returns {JSX.Element} Thanh tiêu đề ứng dụng.
  */
-export default function Header({ title }) {
+export default function Header({ title, navigationButton, mobileMenuOpen, onOpenNavigation }) {
   const { user, role, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -580,13 +583,18 @@ export default function Header({ title }) {
 
       {/* ── Trái: Tiêu đề trang ── */}
       <div className="flex items-center gap-3 min-w-0 flex-shrink">
+        <button ref={navigationButton} type="button" onClick={onOpenNavigation}
+          aria-label="Mở menu điều hướng" aria-controls="app-navigation" aria-expanded={mobileMenuOpen}
+          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-[#475569] hover:bg-[#f1f5f9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2563eb] sm:hidden">
+          <span className="material-symbols-outlined text-[22px]" aria-hidden="true">menu</span>
+        </button>
         <h1 className="text-[15px] font-bold text-[#0f172a] truncate hidden sm:block">
           {title ?? 'HTQLLH — THPT Hoa Sen'}
         </h1>
       </div>
 
       {/* ── Giữa: Global Search ── */}
-      <div className="flex-1 flex justify-center">
+      <div className="flex min-w-0 flex-1 justify-center">
         <GlobalSearch />
       </div>
 

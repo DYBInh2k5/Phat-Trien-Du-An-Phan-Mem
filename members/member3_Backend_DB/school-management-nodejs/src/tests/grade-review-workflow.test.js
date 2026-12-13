@@ -82,6 +82,12 @@ test('Phúc khảo miễn phí: học kỳ, phân quyền, chấm lại và côn
     body: { id: newGrade.id, scoreMidTerm: 8, scoreFinalTerm: 7.5 } });
   const { data: newRequest } = await withRole('student', '/requests', { method: 'POST', status: 201,
     body: { campaignId: campaign.id, gradeId: newGrade.id, scoreField: 'score_final_term', reason: 'Kiểm tra đầu điểm vừa lưu' } });
+  /**
+   * Đọc lại một đơn từ danh sách BGH để xác nhận nguồn gốc đầu điểm đã lưu.
+   * @param {number} id - Mã đơn phúc khảo vừa được tạo.
+   * @returns {Promise<Object|undefined>} Đơn tương ứng nếu BGH thấy trong danh sách.
+   * @throws {Error} Khi yêu cầu danh sách phúc khảo thất bại.
+   */
   const getAdminRequest = async (id) => (await withRole('admin', '/requests')).data.find((r) => r.id === id);
   assert.equal((await getAdminRequest(newRequest.id)).original_grader_id, accountIds.first);
 

@@ -16,7 +16,7 @@
  * ==============================================================================
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar.jsx';
 import Header from './Header.jsx';
@@ -69,6 +69,10 @@ export default function MainLayout() {
   const [isCollapsed, setIsCollapsed] = useState(() => {
     return localStorage.getItem('sidebar_collapsed') === 'true';
   });
+  const [mobileMenuLocation, setMobileMenuLocation] = useState(null);
+  const mobileMenuOpen = mobileMenuLocation === location.key;
+  const navigationButton = useRef(null);
+  const navigationPanel = useRef(null);
 
   /**
    * Hiệu ứng phụ: Đồng bộ trạng thái thu gọn Sidebar vào localStorage mỗi khi giá trị thay đổi.
@@ -77,19 +81,66 @@ export default function MainLayout() {
     localStorage.setItem('sidebar_collapsed', String(isCollapsed));
   }, [isCollapsed]);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    // Menu nổi chỉ xuất hiện trên màn hình hẹp. Khi mở, đưa tiêu điểm đến liên kết đầu tiên.
+    navigationPanel.current?.querySelector('a')?.focus();
+    const desktop = window.matchMedia('(min-width: 640px)');
+
+    /**
+     * Đóng menu nổi khi người dùng chuyển sang bố cục có thanh điều hướng cố định.
+     * @param {MediaQueryListEvent} event - Trạng thái mới của điểm ngắt giao diện.
+     * @returns {void}
+     */
+    function handleResize(event) {
+      if (event.matches) setMobileMenuLocation(null);
+    }
+
+    desktop.addEventListener('change', handleResize);
+    return () => desktop.removeEventListener('change', handleResize);
+  }, [mobileMenuOpen]);
+
+  /**
+   * Đóng menu nổi và đưa tiêu điểm về nút đã mở menu.
+   * @returns {void}
+   */
+  function closeMobileMenu() {
+    setMobileMenuLocation(null);
+    navigationButton.current?.focus();
+  }
+
   // Xác định tiêu đề hiển thị trên Header tương ứng với URL hiện hành (mặc định 'HTQLLH')
   const pageTitle = PAGE_TITLES[location.pathname] ?? 'HTQLLH';
 
   return (
     <SemesterProvider>
       <div className="flex h-screen bg-[#f8fafc] overflow-hidden">
-        <Sidebar
-          isCollapsed={isCollapsed}
-          onToggle={() => setIsCollapsed(c => !c)}
-        />
-        <div className="flex flex-col flex-1 overflow-hidden">
-          <Header title={pageTitle} />
-          <main className="flex-1 overflow-auto p-gutter-lg bg-[#f8fafc]" style={{ paddingBottom: '5rem' }}>
+        {mobileMenuOpen && (
+          <div aria-hidden="true" onClick={closeMobileMenu} className="fixed inset-0 z-40 bg-slate-950/45 print:hidden sm:hidden" />
+        )}
+        <div
+          id="app-navigation"
+          ref={navigationPanel}
+          className={mobileMenuOpen ? 'fixed inset-y-0 left-0 z-50 sm:contents' : 'hidden sm:contents'}
+          onKeyDown={(event) => {
+            if (mobileMenuOpen && event.key === 'Escape') closeMobileMenu();
+          }}
+          onClick={(event) => {
+            if (mobileMenuOpen && event.target.closest('a')) closeMobileMenu();
+          }}
+          onBlur={(event) => {
+            if (mobileMenuOpen && !event.currentTarget.contains(event.relatedTarget)) setMobileMenuLocation(null);
+          }}
+        >
+          <Sidebar
+            isCollapsed={!mobileMenuOpen && isCollapsed}
+            onToggle={mobileMenuOpen ? closeMobileMenu : () => setIsCollapsed(c => !c)}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col flex-1 overflow-hidden">
+          <Header title={pageTitle} navigationButton={navigationButton} mobileMenuOpen={mobileMenuOpen}
+            onOpenNavigation={() => setMobileMenuLocation(location.key)} />
+          <main className="flex-1 overflow-auto p-gutter sm:p-gutter-lg bg-[#f8fafc]" style={{ paddingBottom: '5rem' }}>
             <Outlet />
           </main>
         </div>

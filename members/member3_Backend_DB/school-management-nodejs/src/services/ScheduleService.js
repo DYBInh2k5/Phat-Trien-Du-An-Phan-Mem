@@ -102,7 +102,11 @@ export class ScheduleService {
         this.scheduleRepo.findTeachers(),
       ]);
 
-    // Chỉ trang quản trị cần ID giáo viên để hiển thị và kiểm tra xung đột.
+    /**
+     * Giữ ID tài khoản trong dữ liệu quản trị để BGH đối chiếu khi giáo viên trùng tên.
+     * @param {Object} row - Bản ghi tiết học PostgreSQL có mã tài khoản giáo viên.
+     * @returns {Object} Tiết học theo cấu trúc giao diện với ID dùng để kiểm tra xung đột.
+     */
     const toAdminSlot = (row) => ({ ...this.toWeeklySlot(row), teacherUserId: row.teacher_user_id });
 
     const classes = rawClasses.map((c) => ({

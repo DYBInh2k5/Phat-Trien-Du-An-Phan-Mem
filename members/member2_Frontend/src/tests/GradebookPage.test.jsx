@@ -23,6 +23,11 @@ vi.mock('../api/stubs.js', () => ({
   saveGradebookSpreadsheet: vi.fn(),
 }));
 
+// Cấp danh mục học kỳ rỗng tại biên HTTP để kiểm thử dùng kỳ mặc định mà không gọi backend.
+vi.mock('../api/client.js', () => ({
+  apiClient: vi.fn().mockResolvedValue({ data: [] }),
+}));
+
 vi.mock('../utils/exportEngine.js', () => ({
   exportToExcel: vi.fn(),
   exportToPDF: vi.fn(),

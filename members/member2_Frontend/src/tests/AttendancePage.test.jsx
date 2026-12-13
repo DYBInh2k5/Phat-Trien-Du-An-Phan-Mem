@@ -88,6 +88,11 @@ describe('AttendancePage', () => {
     })));
 
     const { unmount } = renderPage();
+    /**
+     * Đối chiếu các nút trạng thái và số phút đi trễ trước và sau khi tải lại.
+     * @returns {Promise<void>} Hoàn tất khi mọi dòng hiển thị đúng trạng thái đã lưu.
+     * @throws {Error} Khi thiếu dòng hoặc trạng thái hiển thị sai.
+     */
     const assertStatuses = async () => {
       const rows = await screen.findAllByRole('listitem');
       expect(rows).toHaveLength(statuses.length);
