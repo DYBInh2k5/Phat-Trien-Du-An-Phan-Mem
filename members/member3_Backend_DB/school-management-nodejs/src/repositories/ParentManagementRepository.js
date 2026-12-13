@@ -1,12 +1,27 @@
 /**
  * Quản lý tài khoản PH, liên kết và nhật ký giao dịch PostgreSQL public.
- * Tầng truy cập dữ liệu. Tác giả: Nhóm HTQLLH / Codex, 12/12/2026.
+ * Tầng truy cập dữ liệu. Tác giả: Nhóm HTQLLH / Codex, cập nhật 13/12/2026.
  */
 import bcrypt from 'bcryptjs';
 import { pool, query } from '../config/db.js';
 
 const accountFields = 'id, username, full_name, email, is_active, created_at';
 const relationships = new Set(['Cha', 'Mẹ', 'Người giám hộ', 'Ông', 'Bà', 'Anh/Chị', 'Khác', 'Phụ huynh']);
+
+/**
+ * Kiểm tra email phụ huynh theo định dạng và độ dài quy định của API.
+ * @param {string} email - Email đã được chuẩn hóa từ biểu mẫu.
+ * @returns {boolean} Email có một dấu @ và miền có dấu chấm phân cách.
+ */
+function isValidParentEmail(email) {
+  if (email.length > 255 || /\s/.test(email)) return false;
+  const at = email.indexOf('@');
+  if (at < 1 || email.indexOf('@', at + 1) !== -1) return false;
+
+  // Tìm dấu chấm sau ít nhất một ký tự ở miền để tránh quay lui trên đầu vào.
+  const domainDot = email.indexOf('.', at + 2);
+  return domainDot !== -1 && domainDot < email.length - 1;
+}
 
 /**
  * Dừng thao tác quản lý phụ huynh bằng lỗi có mã HTTP.
@@ -161,7 +176,7 @@ export class ParentManagementRepository {
     const email = String(input.email ?? '').trim().toLowerCase();
     const password = input.password;
     if (!/^[a-z0-9_.-]{3,50}$/.test(username) || !name || name.length > 100 ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255 ||
+        !isValidParentEmail(email) ||
         typeof password !== 'string' || password.length < 12 || Buffer.byteLength(password) > 72) {
       parentError(400, 'Tên, tài khoản, email hoặc mật khẩu riêng (tối thiểu 12 ký tự) không hợp lệ.');
     }
@@ -225,7 +240,7 @@ export class ParentManagementRepository {
       const email = 'email' in input ? String(input.email).trim().toLowerCase() : old.email;
       const active = input.isActive ?? old.is_active;
       if (!name || name.length > 100 || typeof active !== 'boolean' ||
-          ('email' in input && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255))) {
+          ('email' in input && !isValidParentEmail(email))) {
         parentError(400, 'Thông tin phụ huynh không hợp lệ.');
       }
       const { rows: [row] } = await db.query(

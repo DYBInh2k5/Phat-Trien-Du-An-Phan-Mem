@@ -31,6 +31,22 @@ test('Các mã học sinh trong cùng request phải thống nhất', async () =
   await scope(req, res, () => assert.fail('Request mâu thuẫn phải bị từ chối'));
 });
 
+test('Tạo và sửa phụ huynh từ chối email sai định dạng trước khi ghi', async () => {
+  const repo = new ParentManagementRepository();
+  const actor = { username: 'qa' };
+  const input = { username: 'ph.qa', fullName: 'Phụ huynh mẫu', password: randomUUID() };
+
+  // Giả lập tài khoản hiện có và phát hiện mọi thao tác ghi ngoài dự kiến.
+  repo.account = async () => ({ full_name: input.fullName, email: 'ph@example.invalid', is_active: true });
+  repo.transaction = (work) => work({ query: () => assert.fail('Email không hợp lệ phải bị từ chối trước khi ghi') });
+
+  for (const email of ['ph@example', 'ph@.example', 'ph@example.', 'ph@@example.invalid',
+    'ph @example.invalid', 'ph@' + 'a'.repeat(256) + '.invalid']) {
+    await assert.rejects(repo.create({ ...input, email }, actor), { statusCode: 400 });
+    await assert.rejects(repo.update(1, { email }, actor), { statusCode: 400 });
+  }
+});
+
 test('Liên kết nhiều học sinh, thay liên hệ chính, hủy và khôi phục đúng bản ghi', {
   skip: process.env.PSM_TEST_DB !== '1',
 }, async () => {
