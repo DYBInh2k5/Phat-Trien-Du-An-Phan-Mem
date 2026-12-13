@@ -3,13 +3,13 @@
  * Tác giả: Nhóm HTQLLH / Codex, 12/12/2026.
  */
 const safe = new Set([
-  'GET /api/auth/me', 'PUT /api/auth/profile', 'POST /api/auth/change-password',
+  'POST /api/auth/logout', 'GET /api/communication/students', 'GET /api/auth/me', 'PUT /api/auth/profile', 'POST /api/auth/change-password',
   'GET /api/settings/permissions', 'GET /api/parents/me/students', 'GET /api/notifications',
   'GET /api/notifications/unread-count', 'PATCH /api/notifications/read-all',
   'GET /api/communication/contacts', 'GET /api/communication/page-data',
 ]);
 const scoped = new Set([
-  'GET /api/gradebook', 'GET /api/attendance', 'GET /api/tuition', 'GET /api/conduct-records',
+  'GET /api/gradebook', 'GET /api/attendance/me', 'GET /api/tuition', 'GET /api/conduct-records',
   'GET /api/exams', 'GET /api/leave-requests', 'POST /api/leave-requests',
   'GET /api/communication/messages', 'POST /api/communication/messages',
 ]);

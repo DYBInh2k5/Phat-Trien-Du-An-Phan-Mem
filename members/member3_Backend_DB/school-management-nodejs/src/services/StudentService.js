@@ -163,7 +163,7 @@ export class StudentService {
    */
   async getAllStudentsPaginated({
     page = 1, limit = 0, search = '', className = '', status = '',
-    restrictClassName = null,
+    restrictClassName = null, allowedClasses,
   } = {}) {
     if (restrictClassName === '__NO_CLASS__') {
       const err = new Error('GVCN chưa được phân công lớp chủ nhiệm.');
@@ -171,7 +171,7 @@ export class StudentService {
       throw err;
     }
     const effectiveClass = restrictClassName ?? className;
-    return this.studentRepo.findPaginated({ page, limit, search, className: effectiveClass, status });
+    return this.studentRepo.findPaginated({ page, limit, search, className: effectiveClass, status, ...(allowedClasses && { allowedClasses }) });
   }
 
   /**

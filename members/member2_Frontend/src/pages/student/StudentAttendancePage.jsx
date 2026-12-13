@@ -1,23 +1,12 @@
 import { useState, useMemo, useEffect } from 'react';
-import { fetchAttendance, submitLeaveRequest } from '../../api/stubs.js';
+import { apiClient } from '../../api/client.js';
+import { submitLeaveRequest } from '../../api/stubs.js';
 
 const STATUS_MAP = {
   present: { label: 'Có mặt',   cls: 'bg-[#f0fdf4] text-[#15803d] border-[#86efac]',  icon: 'check_circle' },
   late:    { label: 'Đi trễ',   cls: 'bg-[#fff7ed] text-[#c2410c] border-[#fdba74]',  icon: 'schedule' },
   absent:  { label: 'Vắng mặt', cls: 'bg-[#fef2f2] text-[#b91c1c] border-[#fca5a5]', icon: 'cancel' },
 };
-
-function getStudentCode() {
-  try {
-    const raw = localStorage.getItem('user') || localStorage.getItem('htqllh_auth');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      const u = parsed?.user ?? parsed;
-      return u?.studentCode ?? u?.username ?? 'HS001';
-    }
-  } catch { /* ignore */ }
-  return 'HS001';
-}
 
 export default function StudentAttendancePage() {
   const [attendanceRecords, setAttendanceRecords] = useState([]);
@@ -30,7 +19,7 @@ export default function StudentAttendancePage() {
 
   useEffect(() => {
     setLoading(true);
-    fetchAttendance()
+    apiClient('/attendance/me')
       .then((data) => {
         if (Array.isArray(data) && data.length > 0) {
           const mapped = data.map(row => ({
@@ -60,10 +49,9 @@ export default function StudentAttendancePage() {
     e.preventDefault();
     setLeaveError('');
     setLeaveSubmitting(true);
-    const studentCode = getStudentCode();
+    // Backend xác định hồ sơ học sinh từ phiên đăng nhập.
     try {
       await submitLeaveRequest({
-        studentCode,
         fromDate: leaveForm.fromDate,
         toDate: leaveForm.toDate,
         reason: leaveForm.reason + (leaveForm.detail ? ' — ' + leaveForm.detail : ''),

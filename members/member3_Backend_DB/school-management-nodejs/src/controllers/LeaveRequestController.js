@@ -31,7 +31,8 @@ export class LeaveRequestController {
    */
   async getLeaveRequests(req, res) {
     try {
-      const requests = await this.leaveRequestService.getLeaveRequests(req.query);
+      const requests = await this.leaveRequestService.getLeaveRequests(req.ownStudent ? { studentCode: req.ownStudent.student_code } :
+        req.gvcnClassName ? { className: req.gvcnClassName } : req.query);
       return res.json(requests);
     } catch (err) {
       return res.status(500).json({ success: false, message: err.message });
@@ -48,6 +49,10 @@ export class LeaveRequestController {
     try {
       const data = { ...(req.body ?? {}) };
 
+      if (req.ownStudent) {
+        delete data.parentUserId;
+        Object.assign(data, { studentId: req.ownStudent.id, studentCode: req.ownStudent.student_code, studentName: req.ownStudent.full_name, className: req.ownStudent.class_name });
+      }
       if (req.user?.id && req.user?.role === 'PH') {
         data.parentUserId = req.user.id;
       }

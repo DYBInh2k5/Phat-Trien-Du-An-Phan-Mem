@@ -55,7 +55,7 @@ export default function ResetPasswordPage() {
             });
             // Phiên cũ trên trình duyệt này đã bị server vô hiệu hóa, xóa luôn để không bị
             // chuyển thẳng vào trang chính với token chết.
-            logout();
+            logout({ revoked: true });
             setDone(true);
         } catch (err) {
             setError(

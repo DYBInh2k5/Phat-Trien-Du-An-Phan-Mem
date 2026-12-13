@@ -17,8 +17,8 @@
  * ==============================================================================
  */
 
-import { useState } from 'react';
-import { useNavigate, Navigate, Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, Navigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { ROLES } from '../../constants/roles.js';
 import { ROLE_DASHBOARD, ROUTES } from '../../constants/routes.js';
@@ -137,6 +137,13 @@ function HSUWordmarkLogo() {
 export default function LoginPage() {
   const { isAuthenticated, role, login } = useAuth();
   const navigate = useNavigate();
+  const passwordChanged = new URLSearchParams(useLocation().search).get('reason') === 'password-changed';
+  // Thông báo nằm ngoài vùng cần đăng nhập để phiên cũ được xóa ngay lập tức.
+  useEffect(() => {
+    if (!passwordChanged) return;
+    const timer = window.setTimeout(() => navigate(ROUTES.LOGIN, { replace: true }), 5000);
+    return () => window.clearTimeout(timer);
+  }, [passwordChanged, navigate]);
 
   // Trạng thái dữ liệu form, hiển thị mật khẩu, lỗi xác thực và ngăn demo
   const [formData, setFormData] = useState({ username: '', password: '' });
@@ -150,6 +157,16 @@ export default function LoginPage() {
   if (isAuthenticated && role) {
     return <Navigate to={ROLE_DASHBOARD[role] || ROUTES.HOME} replace />;
   }
+  if (passwordChanged) return (
+    <main className="grid min-h-screen place-items-center bg-slate-50 p-5">
+      <section aria-labelledby="reauth-title" className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-lg">
+        <h1 id="reauth-title" className="text-xl font-semibold text-slate-900">Đổi mật khẩu thành công</h1>
+        <p className="my-4 text-sm text-slate-600">Vui lòng đăng nhập lại bằng mật khẩu mới. Form đăng nhập sẽ mở sau 5 giây.</p>
+        <button autoFocus className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white" onClick={() => navigate(ROUTES.LOGIN, { replace: true })}>Đăng nhập ngay</button>
+      </section>
+    </main>
+  );
+
 
   /**
    * Cập nhật state khi người dùng nhập liệu và xóa thông báo lỗi cũ

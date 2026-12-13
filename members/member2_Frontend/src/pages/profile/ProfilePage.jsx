@@ -20,6 +20,7 @@
  */
 
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { ROLES, ROLE_LABELS } from '../../constants/roles.js';
 import { apiClient } from '../../api/client.js';
@@ -128,7 +129,7 @@ function PasswordField({ id, label, value, onChange, placeholder, autoComplete, 
  *      mật khẩu mới phải KHÁC mật khẩu hiện tại.
  *   2. Gọi `changePassword({ currentPassword, newPassword })`
  *      → POST /api/auth/change-password (kèm Bearer token do apiClient tự gắn).
- *   3. Thành công → thông báo XANH tiếng Việt + reset sạch form.
+ *   3. Thành công → xóa phiên và yêu cầu đăng nhập bằng mật khẩu mới.
  *   4. Sai mật khẩu cũ (backend trả HTTP 400) → hiện thông báo ĐỎ đúng nội dung
  *      lỗi backend trả về (stubs.changePassword đã throw Error với message đó).
  *
@@ -144,7 +145,7 @@ function ChangePasswordModal({ onClose }) {
   });
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState(null);   // lỗi validate / lỗi API (đỏ)
-  const [successMsg, setSuccessMsg] = useState('');   // thông báo thành công (xanh)
+  const { logout } = useAuth();
 
   /** Cập nhật một trường của form. */
   const set = (field, value) => setForm(f => ({ ...f, [field]: value }));
@@ -183,7 +184,6 @@ function ChangePasswordModal({ onClose }) {
   async function handleSubmit(e) {
     e.preventDefault();
     setFormError(null);
-    setSuccessMsg('');
 
     const err = validatePasswordForm();
     if (err) { setFormError(err); return; }
@@ -197,9 +197,9 @@ function ChangePasswordModal({ onClose }) {
         newPassword: form.newPassword,
       });
 
-      // Thành công → thông báo xanh + reset form để không giữ mật khẩu trong RAM UI
-      setSuccessMsg('Đổi mật khẩu thành công! Hãy dùng mật khẩu mới cho lần đăng nhập sau.');
-      setForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      // Backend đã thu hồi JWT. Xóa phiên ngay trước khi hiển thị yêu cầu đăng nhập.
+      logout({ revoked: true });
+      window.location.replace('/login?reason=password-changed');
     } catch (apiErr) {
       // Hiển thị ĐÚNG nội dung backend trả (vd: "Mật khẩu hiện tại không đúng.")
       setFormError(apiErr?.message || 'Đổi mật khẩu thất bại. Vui lòng thử lại.');
@@ -242,14 +242,6 @@ function ChangePasswordModal({ onClose }) {
               <div className="flex items-start gap-2 p-3 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-[13px]" role="alert">
                 <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">error</span>
                 <span>{formError}</span>
-              </div>
-            )}
-
-            {/* Thành công */}
-            {successMsg && (
-              <div className="flex items-start gap-2 p-3 rounded-lg bg-[#f0fdf4] border border-[#bbf7d0] text-[#15803d] text-[13px]" role="status">
-                <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">check_circle</span>
-                <span>{successMsg}</span>
               </div>
             )}
 
@@ -297,7 +289,7 @@ function ChangePasswordModal({ onClose }) {
               disabled={submitting}
               className="px-4 py-2 rounded-lg text-[13px] font-medium text-[#475569] bg-white border border-[#e2e8f0] hover:bg-[#f1f5f9] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              {successMsg ? 'Đóng' : 'Hủy'}
+              Hủy
             </button>
             <button
               type="submit"
@@ -329,7 +321,8 @@ export default function ProfilePage() {
   const [saveOk,    setSaveOk]    = useState(false);
 
   // Trạng thái mở modal Đổi mật khẩu tại chỗ (KAN-166)
-  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const showPasswordModal = params.get('action') === 'change-password';
 
   const [form, setForm] = useState({
     fullName: '',
@@ -411,7 +404,7 @@ export default function ProfilePage() {
     <div className="max-w-2xl mx-auto space-y-6">
 
       {/* Modal Đổi mật khẩu tại chỗ (KAN-166 / PBI-49) */}
-      {showPasswordModal && <ChangePasswordModal onClose={() => setShowPasswordModal(false)} />}
+      {showPasswordModal && <ChangePasswordModal onClose={() => setParams({}, { replace: true })} />}
 
       {/* ── Page header ── */}
       <div>
@@ -605,14 +598,14 @@ export default function ProfilePage() {
             </div>
             <div>
               <p className="text-[13px] font-medium text-[#0f172a]">Mật khẩu</p>
-              <p className="text-[11px] text-[#64748b]">Đổi mật khẩu ngay tại trang này, không cần đăng xuất</p>
+              <p className="text-[11px] text-[#64748b]">Sau khi đổi mật khẩu, bạn cần đăng nhập lại.</p>
             </div>
           </div>
           <div className="flex items-center gap-3 flex-wrap">
             {/* Mở modal đổi mật khẩu tại chỗ (gọi POST /api/auth/change-password) */}
             <button
               type="button"
-              onClick={() => setShowPasswordModal(true)}
+              onClick={() => setParams({ action: 'change-password' }, { replace: true })}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[12px] font-semibold text-white bg-[#2563eb] hover:bg-[#1d4ed8] transition-colors"
             >
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">key</span>

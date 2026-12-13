@@ -197,9 +197,10 @@ export const fetchTuitionsPaginated = async ({ page = 1, limit = 20, search = ''
   };
 };
 
-export const fetchClasses = async () => {
+/** Lấy danh sách lớp, giới hạn theo phân công khi mở sổ điểm danh bộ môn. */
+export const fetchClasses = async ({ teachingOnly = false } = {}) => {
   try {
-    const data = await apiClient('/classes');
+    const data = await apiClient(teachingOnly ? '/classes/teaching' : '/classes');
     if (Array.isArray(data) && data.length > 0) return data;
   } catch {
     console.info('[API Fallback] Không lấy được danh mục lớp từ PostgreSQL.');

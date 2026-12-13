@@ -14,7 +14,7 @@
  * ==============================================================================
  */
 
-import { querySafe as query } from '../config/db.js';
+import { querySafe as query, query as strictQuery } from '../config/db.js';
 
 const defaultDb = { query };
 
@@ -230,11 +230,14 @@ export class UserRepository {
 
   /** Dùng cho authMiddleware: lấy phiên bản token hiện tại của tài khoản. */
   async findAuthStateById(id) {
-    const res = await query('SELECT id, token_version, is_active FROM users WHERE id = $1', [id]);
-    if (res && res.rows) return res.rows[0] || null;
-    const u = memUsers.find(user => Number(user.id) === Number(id));
-    if (!u) return null;
-    return { id: u.id, token_version: u.token_version ?? 0, is_active: u.is_active !== false };
+    // Không dùng tài khoản mẫu khi không xác minh được phiên bản JWT trong CSDL.
+    const res = await strictQuery('SELECT id, token_version, is_active FROM users WHERE id=$1', [id]);
+    return res.rows[0] ?? null;
+  }
+
+  /** Thu hồi phiên đang đăng xuất và mọi JWT cùng phiên bản của tài khoản. */
+  async revokeSessions(id, version) {
+    await strictQuery('UPDATE users SET token_version=token_version+1 WHERE id=$1 AND token_version=$2', [id, version]);
   }
 
   /**

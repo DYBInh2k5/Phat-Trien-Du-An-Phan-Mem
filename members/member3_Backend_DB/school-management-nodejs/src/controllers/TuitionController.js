@@ -277,16 +277,19 @@ export class TuitionController {
         }
       }
 
-      const webhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || 'htqllh-payment-webhook-secret-2026';
+      const webhookSecret = process.env.PAYMENT_WEBHOOK_SECRET;
+      if (!webhookSecret) return res.status(503).json({ message: 'Chưa cấu hình chữ ký webhook.' });
       const signature = req.headers['x-signature'] || req.headers['x-webhook-signature'];
 
-      if (signature && req.rawBody) {
+      if (typeof signature !== 'string' || !/^[a-f0-9]{64}$/i.test(signature) || !req.rawBody)
+        return res.status(401).json({ message: 'Thiếu chữ ký webhook hợp lệ.' });
+      {
         const computedSignature = crypto
           .createHmac('sha256', webhookSecret)
           .update(req.rawBody)
           .digest('hex');
 
-        const sigBuf = Buffer.from(signature, 'utf8');
+        const sigBuf = Buffer.from(signature.toLowerCase(), 'utf8');
         const compBuf = Buffer.from(computedSignature, 'utf8');
 
         if (sigBuf.length !== compBuf.length || !crypto.timingSafeEqual(sigBuf, compBuf)) {
@@ -339,6 +342,8 @@ export class TuitionController {
    * @param {import('express').Response} res
    */
   async simulateSuccess(req, res) {
+    // Chức năng mô phỏng không xác nhận tiền về trên môi trường vận hành thật.
+    if (process.env.NODE_ENV === 'production') return res.sendStatus(404);
     try {
       const { orderCode } = req.body ?? {};
       if (!orderCode) {
@@ -494,6 +499,8 @@ export class TuitionController {
    * @param {import('express').Response} res
    */
   async handleSandboxScan(req, res) {
+    // Chức năng mô phỏng không xác nhận tiền về trên môi trường vận hành thật.
+    if (process.env.NODE_ENV === 'production') return res.sendStatus(404);
     const escapeHtml = (val) => String(val ?? '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')

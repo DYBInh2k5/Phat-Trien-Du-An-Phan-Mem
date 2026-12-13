@@ -397,6 +397,34 @@ export async function initDatabaseSchema() {
       ALTER TABLE schedule_templates ADD COLUMN IF NOT EXISTS room VARCHAR(50);
     `);
 
+    await query(`-- Liên kết tài khoản học sinh có username khác mã hồ sơ để tra chuyên cần.
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS student_profile_code VARCHAR(30)
+  REFERENCES public.students(student_code) ON DELETE SET NULL;
+UPDATE public.users SET student_profile_code='HS001'
+WHERE username='hs.anh' AND role='HS' AND email='anh.hs001@student.hsu.edu.vn'
+  AND student_profile_code IS NULL AND EXISTS (SELECT 1 FROM public.students WHERE student_code='HS001');
+-- Phân quyền GVBM theo tài khoản tại thời điểm phân công, chỉ nhận tên khớp duy nhất.
+CREATE OR REPLACE FUNCTION public.bind_schedule_teacher() RETURNS trigger LANGUAGE plpgsql AS $bind$
+BEGIN
+  SELECT CASE WHEN count(*) = 1 THEN min(id) END INTO NEW.teacher_user_id
+    FROM public.users WHERE role IN ('GV','GVCN') AND lower(trim(full_name)) = lower(trim(NEW.teacher_name));
+  RETURN NEW;
+END;
+$bind$;
+DO $migration$
+DECLARE tab text;
+BEGIN
+  FOREACH tab IN ARRAY ARRAY['schedules','schedule_templates'] LOOP
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=tab AND column_name='teacher_user_id') THEN
+      EXECUTE format('ALTER TABLE public.%I ADD COLUMN teacher_user_id integer REFERENCES public.users(id) ON DELETE SET NULL',tab);
+      EXECUTE format('CREATE TRIGGER bind_teacher BEFORE INSERT OR UPDATE OF teacher_name ON public.%I FOR EACH ROW EXECUTE FUNCTION public.bind_schedule_teacher()',tab);
+      EXECUTE format('UPDATE public.%I SET teacher_name=teacher_name WHERE teacher_name IS NOT NULL',tab);
+    END IF;
+  END LOOP;
+END;
+$migration$;
+`);
+
     // ===== Bổ sung cột & UNIQUE constraint điểm danh 2 cấp (UAT-06) cho attendances (idempotent) =====
     await query(`
       ALTER TABLE attendances ADD COLUMN IF NOT EXISTS period INT NOT NULL DEFAULT 0;

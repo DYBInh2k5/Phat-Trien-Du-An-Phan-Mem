@@ -70,12 +70,16 @@ export class StudentRepository {
    * @param {string}  [opts.status='']   - Lọc theo trạng thái ACTIVE/INACTIVE ('' = tất cả)
    * @returns {Promise<{ data: Array, total: number, page: number, totalPages: number }>}
    */
-  async findPaginated({ page = 1, limit = 0, search = '', className = '', status = '' } = {}) {
+  async findPaginated({ page = 1, limit = 0, search = '', className = '', status = '', allowedClasses } = {}) {
     // ── Thử truy vấn PostgreSQL ──────────────────────────────────────────────
     const params = [];
     // PBI-36: Luôn loại trừ các bản ghi đã xóa mềm
     const conditions = ['deleted_at IS NULL'];
 
+    if (allowedClasses) {
+      params.push(allowedClasses);
+      conditions.push(`class_name = ANY($${params.length}::text[])`);
+    }
     // Điều kiện lọc theo lớp
     if (className) {
       params.push(className);
@@ -123,6 +127,7 @@ export class StudentRepository {
 
     // ── Fallback in-memory khi DB chưa sẵn sàng ─────────────────────────────
     let filtered = memStudents.filter(s => !s.deleted_at);
+    if (allowedClasses) filtered = filtered.filter(s => allowedClasses.includes(s.class_name ?? s.className));
     if (className) filtered = filtered.filter(s => s.class_name === className || s.className === className);
     if (status)    filtered = filtered.filter(s => normalizeStudentStatus(s.status) === normalizeStudentStatus(status));
     if (search) {

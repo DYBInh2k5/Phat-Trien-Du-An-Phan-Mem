@@ -480,7 +480,7 @@ function UserMenu({ user, role, onLogout }) {
 
   const menuItems = [
     { label: 'Hồ sơ cá nhân',  icon: 'account_circle', action: () => { setOpen(false); navigate('/profile'); } },
-    { label: 'Đổi mật khẩu',   icon: 'key',             action: () => { setOpen(false); navigate('/forgot-password'); } },
+    { label: 'Đổi mật khẩu',   icon: 'key',             action: () => { setOpen(false); navigate('/profile?action=change-password'); } },
     { divider: true },
     { label: 'Đăng xuất',      icon: 'logout',          action: () => { setOpen(false); onLogout(); }, danger: true },
   ];
@@ -560,8 +560,9 @@ export default function Header({ title }) {
   const { user, role, logout } = useAuth();
   const navigate = useNavigate();
 
-  function handleLogout() {
-    logout();
+  async function handleLogout() {
+    try { await logout(); }
+    catch { window.alert('Chưa thể đăng xuất. Vui lòng thử lại.'); return; }
     navigate(ROUTES.LOGIN, { replace: true });
   }
 

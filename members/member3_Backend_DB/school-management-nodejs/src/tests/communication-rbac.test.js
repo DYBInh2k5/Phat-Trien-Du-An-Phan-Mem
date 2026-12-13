@@ -102,17 +102,10 @@ describe('Communication Service RBAC & Chat Authorization Tests (Constructor DI)
     assert.equal(contacts.gvcn[0].conversationType, 'GVCN');
   });
 
-  it('Phụ huynh gọi getStudentsByClass phải nhận lỗi 403 Forbidden', async () => {
-    await assert.rejects(
-      async () => {
-        await communicationService.getStudentsByClass('10A1', parentUser);
-      },
-      (err) => {
-        assert.equal(err.status, 403);
-        assert.match(err.message, /không có quyền truy cập danh sách/);
-        return true;
-      }
-    );
+  it('Danh sách theo lớp của PH chỉ gồm học sinh đã liên kết', async () => {
+    const rows = await communicationService.getStudentsByClass('10A1', parentUser);
+    assert.deepEqual(rows.map(row => row.id), ['HS001']);
+    assert.deepEqual(await communicationService.getStudentsByClass('10A2', parentUser), []);
   });
 
   it('Phụ huynh xem cuộc trò chuyện của con mình (HS001) thành công', async () => {

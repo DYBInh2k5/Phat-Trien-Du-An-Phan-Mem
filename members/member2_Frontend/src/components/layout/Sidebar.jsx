@@ -231,8 +231,9 @@ export default function Sidebar({ isCollapsed, onToggle }) {
     return () => { cancelled = true; clearInterval(t); };
   }, [role]);
 
-  function handleLogout() {
-    logout();
+  async function handleLogout() {
+    try { await logout(); }
+    catch { window.alert('Chưa thể đăng xuất. Vui lòng thử lại.'); return; }
     navigate(ROUTES.LOGIN, { replace: true });
   }
 

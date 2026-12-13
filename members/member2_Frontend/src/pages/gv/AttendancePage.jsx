@@ -137,7 +137,7 @@ export default function AttendancePage() {
    * selectedPeriod: 0 = đầu giờ GVCN, 1..10 = tiết học GVBM.
    * GVCN mặc định 0, GVBM/BGH có thể chọn.
    */
-  const [selectedPeriod, setSelectedPeriod] = useState(() => isGVCN ? 0 : 0);
+  const [selectedPeriod, setSelectedPeriod] = useState(() => role === ROLES.GV ? 1 : 0);
   /**
    * subjectName cho tiết học (period > 0): lấy từ template TKB hoặc nhập tay.
    */
@@ -167,13 +167,13 @@ export default function AttendancePage() {
   // Load danh sách lớp cho BGH/GV
   useEffect(() => {
     if (isGVCN) return;
-    fetchClasses().then(data => {
+    fetchClasses({ teachingOnly: role === ROLES.GV }).then(data => {
       if (data?.length > 0) {
         setClasses(data);
         setSelectedClass(prev => prev || data[0].class_name || data[0].id || '');
       }
     });
-  }, [isGVCN]);
+  }, [isGVCN, role]);
 
   // Khi class / date thay đổi → load template + danh sách HS + attendance hiện tại
   useEffect(() => {
@@ -415,7 +415,7 @@ export default function AttendancePage() {
               onChange={e => { setSelectedPeriod(Number(e.target.value)); setSaveMessage(null); }}
               className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition"
               aria-label="Chọn tiết học">
-              {PERIOD_OPTIONS.map(opt => (
+              {PERIOD_OPTIONS.filter(opt => isGVCN ? opt.value === 0 : role !== ROLES.GV || opt.value > 0).map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>

@@ -230,6 +230,11 @@ export async function seedDemoData() {
       `, [code, parentUser]);
     }
 
+    // Gắn hồ sơ HS001 cho tài khoản mẫu sau khi tạo học sinh.
+    await query(`UPDATE public.users SET student_profile_code='HS001'
+WHERE username='hs.anh' AND role='HS' AND email='anh.hs001@student.hsu.edu.vn'
+  AND student_profile_code IS NULL AND EXISTS (SELECT 1 FROM public.students WHERE student_code='HS001');`);
+
     // Liên kết bổ sung tài khoản demo rút gọn
     await query(`
       INSERT INTO parent_students (parent_user_id, student_code, relationship)

@@ -329,6 +329,30 @@ CREATE TABLE IF NOT EXISTS schedule_templates (
   updated_at TIMESTAMPTZ DEFAULT NOW(),
   UNIQUE (class_id, day_of_week, period)
 );
+-- Liên kết tài khoản học sinh có username khác mã hồ sơ để tra chuyên cần.
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS student_profile_code VARCHAR(30)
+  REFERENCES public.students(student_code) ON DELETE SET NULL;
+-- Phân quyền GVBM theo tài khoản tại thời điểm phân công, chỉ nhận tên khớp duy nhất.
+CREATE OR REPLACE FUNCTION public.bind_schedule_teacher() RETURNS trigger LANGUAGE plpgsql AS $bind$
+BEGIN
+  SELECT CASE WHEN count(*) = 1 THEN min(id) END INTO NEW.teacher_user_id
+    FROM public.users WHERE role IN ('GV','GVCN') AND lower(trim(full_name)) = lower(trim(NEW.teacher_name));
+  RETURN NEW;
+END;
+$bind$;
+DO $migration$
+DECLARE tab text;
+BEGIN
+  FOREACH tab IN ARRAY ARRAY['schedules','schedule_templates'] LOOP
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=tab AND column_name='teacher_user_id') THEN
+      EXECUTE format('ALTER TABLE public.%I ADD COLUMN teacher_user_id integer REFERENCES public.users(id) ON DELETE SET NULL',tab);
+      EXECUTE format('CREATE TRIGGER bind_teacher BEFORE INSERT OR UPDATE OF teacher_name ON public.%I FOR EACH ROW EXECUTE FUNCTION public.bind_schedule_teacher()',tab);
+      EXECUTE format('UPDATE public.%I SET teacher_name=teacher_name WHERE teacher_name IS NOT NULL',tab);
+    END IF;
+  END LOOP;
+END;
+$migration$;
+
 
 -- 14. Bảng Chốt Sổ & Yêu Cầu Mở Khóa (grade_book_closures)
 CREATE TABLE IF NOT EXISTS grade_book_closures (
@@ -491,6 +515,11 @@ INSERT INTO students (student_code, full_name, gender, dob, class_name, parent_n
 ('HS004', 'Phạm Hữu Dũng', 'Nam', '2008-01-15', '10A1', 'Phạm Thị Lan', '0922334455', 8.5, 'Tốt', 'ACTIVE'),
 ('HS005', 'Đặng Thị Giang', 'Nữ', '2008-07-08', '10A2', 'Đặng Văn Nam', '0933445566', 7.2, 'Khá', 'ACTIVE')
 ON CONFLICT (student_code) DO NOTHING;
+
+-- Liên kết tài khoản mẫu với hồ sơ học sinh.
+UPDATE public.users SET student_profile_code='HS001'
+WHERE username='hs.anh' AND role='HS' AND email='anh.hs001@student.hsu.edu.vn'
+  AND student_profile_code IS NULL AND EXISTS (SELECT 1 FROM public.students WHERE student_code='HS001');
 
 INSERT INTO parent_students (parent_user_id, student_code, relationship)
 SELECT u.id, 'HS001', 'Phụ huynh'

@@ -219,7 +219,8 @@ export class CommunicationService {
    */
   async getStudentsByClass(className, user = null) {
     if (user?.role === 'PH') {
-      throw new ForbiddenError('Phụ huynh không có quyền truy cập danh sách phụ huynh của lớp.');
+      const children = await this.parentStudentRepo.findStudentsByParentUserId(user.id);
+      return children.filter(s => s.className === className).map(s => ({ id: s.studentCode, name: s.studentName, className }));
     }
 
     if (user?.role === 'GVCN') {
@@ -257,8 +258,8 @@ export class CommunicationService {
    * @returns {Promise<Object>}
    */
   async sendNotification({ title, content, type, senderId, recipients, user = null }) {
-    if (user?.role === 'PH') {
-      throw new ForbiddenError('Phụ huynh không có quyền tạo hoặc gửi thông báo.');
+    if (!['BGH','GV','GVCN'].includes(user?.role)) {
+      throw new ForbiddenError('Bạn không có quyền tạo hoặc gửi thông báo.');
     }
 
     if (!title?.trim())      throw new Error('Thiếu tiêu đề thông báo');
@@ -269,7 +270,7 @@ export class CommunicationService {
       title:      title.trim(),
       content:    content.trim(),
       type:       type || 'general',
-      senderId:   senderId || user?.username || null,
+      senderId:   user?.username || senderId || null,
       recipients,
       status:     'sent',
     });
