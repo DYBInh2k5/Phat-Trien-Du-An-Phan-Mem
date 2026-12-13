@@ -33,6 +33,32 @@ const PASSWORD_MIN_LENGTH = 8;
 /** Độ dài tối đa của mật khẩu mới (chặn bcrypt 72 byte của backend). */
 const PASSWORD_MAX_LENGTH = 72;
 
+/**
+ * Lọc và xác thực URL ảnh đại diện an toàn để ngăn chặn XSS qua DOM (CodeQL js/xss-through-dom).
+ * Chỉ chấp nhận: http(s) URL hợp lệ, đường dẫn tương đối bắt đầu bằng '/', hoặc ảnh base64 raster (PNG/JPG/WebP/GIF).
+ * @param {string} raw - Chuỗi URL hoặc Data URL cần kiểm tra
+ * @returns {string} URL an toàn hoặc chuỗi rỗng nếu không hợp lệ
+ */
+function sanitizeAvatarUrl(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return '';
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val)) {
+    return val;
+  }
+  if (val.startsWith('/') && !val.startsWith('//')) {
+    return val;
+  }
+  try {
+    const parsed = new URL(val);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
 /** Màu nền avatar theo vai trò */
 const ROLE_AVATAR_BG = {
   BGH:  'from-[#f97316] to-[#ea580c]',
@@ -445,9 +471,9 @@ export default function ProfilePage() {
     }
   }
 
-  // ── Avatar ─────────────────────────────────────────────────────────────────
+  // ── Avatar (lọc URL an toàn chống XSS qua DOM — CodeQL js/xss-through-dom) ─
   const displayName  = user?.name || user?.fullName || user?.username || 'Người dùng';
-  const avatarSrc    = editing ? form.avatarUrl : (user?.avatarUrl || user?.avatar);
+  const avatarSrc    = sanitizeAvatarUrl(editing ? form.avatarUrl : (user?.avatarUrl || user?.avatar));
   const avatarLetter = displayName[0]?.toUpperCase() ?? 'U';
   const avatarBg     = ROLE_AVATAR_BG[role] || 'from-[#64748b] to-[#475569]';
   const badgeCls     = ROLE_BADGE[role]     || 'bg-[#f1f5f9] text-[#334155] border-[#e2e8f0]';

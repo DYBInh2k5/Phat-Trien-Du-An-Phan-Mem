@@ -24,12 +24,29 @@ function normalizeText(val) {
 }
 
 /**
- * Chuẩn hóa tên giáo viên (bỏ ghi chú trong ngoặc như "(GV Toán)").
+ * Chuẩn hóa tên giáo viên (bỏ ghi chú trong ngoặc như "(GV Toán)") với độ phức tạp O(n).
+ * Dùng vòng lặp tuyến tính thay cho regex để phòng chống tấn công ReDoS (CodeQL js/polynomial-redos).
  * @param {string} val - Họ tên giáo viên
  * @returns {string}
  */
 function normalizeTeacherName(val) {
-  return String(val || '').replace(/\s*\([^)]*\)\s*/g, '').trim();
+  const input = String(val || '');
+  let result = '';
+  let depth = 0;
+
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i];
+    if (ch === '(') {
+      depth += 1;
+    } else if (ch === ')' && depth > 0) {
+      depth -= 1;
+    } else if (depth === 0) {
+      result += ch;
+    }
+  }
+
+  // Gộp các khoảng trắng liên tiếp bằng thao tác tuyến tính an toàn
+  return result.split(/\s+/).filter(Boolean).join(' ').trim();
 }
 
 /**
