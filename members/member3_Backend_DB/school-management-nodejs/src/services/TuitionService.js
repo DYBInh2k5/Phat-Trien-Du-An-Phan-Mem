@@ -15,7 +15,8 @@
  */
 
 import crypto from 'crypto';
-import { Tuition } from '../entities/Tuition.js';
+// Cập nhật 12/12/2026 (Codex): xác thực hạn đóng và tính trạng thái từ công nợ.
+import { Tuition, validateTuitionDueDate } from '../entities/Tuition.js';
 import { buildVietQrData } from '../utils/vietQrHelper.js';
 
 /**
@@ -133,7 +134,7 @@ export class TuitionService {
   }
 
   /**
-   * Lấy danh sách khoản thu học phí theo mã học sinh hoặc tên lớp
+   * Lấy danh sách khoản thu học phí theo mã học sinh hoặc tên lớp (trả mảng thuần tương thích ngược)
    * @async
    * @param {{ className?: string, studentCode?: string }} filter
    * @returns {Promise<Array<Tuition>>}
@@ -146,6 +147,30 @@ export class TuitionService {
       return await this.tuitionRepo.findByClassName(className);
     }
     return await this.tuitionRepo.findAll();
+  }
+
+  /**
+   * Lấy danh sách khoản thu học phí có phân trang Server-side (page/limit) kết hợp tìm kiếm
+   * trên toàn bộ CSDL theo họ tên học sinh (full_name) hoặc mã học sinh (student_code).
+   * @async
+   * @param {Object} [opts={}] - Tùy chọn phân trang và bộ lọc
+   * @param {number} [opts.page=1] - Trang cần lấy (1-based)
+   * @param {number} [opts.limit=20] - Số bản ghi mỗi trang (0 = lấy toàn bộ phục vụ Xuất Excel)
+   * @param {string} [opts.search=''] - Từ khóa tìm kiếm họ tên hoặc mã học sinh
+   * @param {string} [opts.className=''] - Tên lớp cần lọc
+   * @param {string} [opts.status=''] - Trạng thái thanh toán ('paid' | 'unpaid' | 'partial')
+   * @param {string} [opts.studentCode=''] - Mã học sinh giới hạn theo scope người dùng
+   * @returns {Promise<Object>} Gói dữ liệu phân trang kèm summary KPI và danh sách lớp
+   */
+  async getTuitionsPaginated({ page = 1, limit = 20, search = '', className = '', status = '', studentCode = '' } = {}) {
+    return await this.tuitionRepo.findPaginated({
+      page,
+      limit,
+      search,
+      className,
+      status,
+      studentCode,
+    });
   }
 
   /**
@@ -191,13 +216,7 @@ export class TuitionService {
       }
     }
 
-    // Tự động suy luận trạng thái khoản thu dựa trên số tiền đã nộp so với phải nộp
-    let status = 'UNPAID';
-    if (amountPaid >= amountDue) {
-      status = 'PAID';
-    } else if (amountPaid > 0) {
-      status = 'PARTIAL';
-    }
+    const dueDate = validateTuitionDueDate(payload.dueDate ?? payload.due_date);
 
     const entity = new Tuition({
       studentCode,
@@ -208,7 +227,7 @@ export class TuitionService {
       schoolYear: String(payload.schoolYear ?? payload.school_year ?? '2024-2025').trim(),
       amountDue,
       amountPaid,
-      status,
+      dueDate,
       receiptNo: payload.receiptNo ?? payload.receipt_no ?? null,
     });
 
@@ -219,6 +238,7 @@ export class TuitionService {
         studentCode,
         itemName: entity.itemName,
         amountDue,
+        dueDate,
       });
     }
 
@@ -261,13 +281,10 @@ export class TuitionService {
       throw new Error('Số tiền đã nộp (amountPaid) không hợp lệ.');
     }
 
-    // Tự động tính lại trạng thái dựa trên tỷ lệ đã nộp / phải nộp
-    let status = 'UNPAID';
-    if (amountPaid >= amountDue) {
-      status = 'PAID';
-    } else if (amountPaid > 0) {
-      status = 'PARTIAL';
-    }
+    const rawDeadline = Object.hasOwn(payload, 'dueDate') ? payload.dueDate
+      : Object.hasOwn(payload, 'due_date') ? payload.due_date : existing.dueDate ?? existing.due_date;
+    const dueDate = validateTuitionDueDate(rawDeadline);
+    const { status } = new Tuition({ amountDue, amountPaid, dueDate });
 
     const updated = await this.tuitionRepo.updateDetails(id, {
       studentCode,
@@ -279,6 +296,7 @@ export class TuitionService {
       amountDue,
       amountPaid,
       status,
+      dueDate,
       receiptNo: payload.receiptNo ?? payload.receipt_no ?? existing.receiptNo ?? null,
     });
 
@@ -288,6 +306,7 @@ export class TuitionService {
         amountDue,
         amountPaid,
         status,
+        dueDate,
       });
     }
 
@@ -406,8 +425,8 @@ export class TuitionService {
 
     const bankBin = process.env.VIETQR_BANK_BIN || '970422';
     const bankName = process.env.SEPAY_BANK_CODE || process.env.VIETQR_BANK_NAME || 'MBBank';
-    const bankAccountNo = process.env.SEPAY_ACCOUNT_NO || process.env.VIETQR_ACCOUNT_NO || '0388888888';
-    const bankAccountName = process.env.SEPAY_ACCOUNT_NAME || process.env.VIETQR_ACCOUNT_NAME || 'TRUONG THPT CHUYEN HTQLLH';
+    const bankAccountNo = process.env.SEPAY_ACCOUNT_NO || process.env.VIETQR_ACCOUNT_NO || '0981316779';
+    const bankAccountName = process.env.SEPAY_ACCOUNT_NAME || process.env.VIETQR_ACCOUNT_NAME || 'VO DUY BINH';
 
     if (activeSession) {
       const currentOrderCode = activeSession.order_code || activeSession.orderCode;
@@ -423,6 +442,7 @@ export class TuitionService {
       const sandboxData = this.buildSandboxScanData(currentOrderCode);
 
       return {
+        tuitionId: tuition.id,
         orderCode: currentOrderCode,
         paymentId: activeSession.id,
         amount: parseFloat(activeSession.amount),
@@ -474,6 +494,7 @@ export class TuitionService {
     }
 
     return {
+      tuitionId: tuition.id,
       orderCode,
       paymentId: newPayment.id,
       amount: remainingAmount,

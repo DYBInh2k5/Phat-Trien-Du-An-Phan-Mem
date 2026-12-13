@@ -260,7 +260,22 @@ Trong buổi rà soát cùng Member 3 và Leader, nhóm đã tiến hành đối
 
 ---
 
-## IX. Cập Nhật Đồng Bộ Frontend & Chuẩn Hóa Logic Học Phí Ngày 12/12/2026 (Nhánh `pr/my-contributions`)
+## IX. Cập Nhật Bổ Sung Ngày 09/12/2026 (Member 3 — Học Phí Phân Trang/Tìm Kiếm, SePay QR & Đơn Phúc Khảo `KAN-163`)
+
+1. **Phân hệ Quản lý Học phí & Thanh toán SePay QR (`KAN-160`, `KAN-185`, `KAN-193`)**:
+   - **Khắc phục lỗi lưu khoản thu & đồng bộ SePay**: Bổ sung migration `ALTER TABLE tuitions ADD COLUMN IF NOT EXISTS item_name VARCHAR(150)` trong `src/config/db.js`; đồng bộ thông số cổng thanh toán SePay MBBank (`0981316779`), trả kèm `tuitionId` khi checkout và bổ sung regex dự phòng + log đối soát webhook trong `TuitionController.js`.
+   - **Phân trang Server-side & Tìm kiếm toàn cục**: Cài đặt `TuitionRepository.findPaginated` kết nối `LEFT JOIN students` lấy `full_name` chuẩn từ hồ sơ học sinh, tìm kiếm `ILIKE` trên toàn bộ CSDL theo họ tên / mã HS, phân trang **20 khoản thu/trang** (`LIMIT/OFFSET`) và tính tổng hợp 4 chỉ số KPI toàn trường.
+   - **Tối ưu UX trên `BGHTuitionPage.jsx`**: Bổ sung cột **Họ và tên**, ô tìm kiếm (debounce 300ms), áp dụng cơ chế giữ dữ liệu hiện tại (*Keep Previous Data*) triệt tiêu chớp giao diện khi tìm kiếm/chuyển trang, tự động cuộn mượt lên đầu danh sách khi chuyển trang và xuất Excel toàn tập lọc (`limit = 0`).
+2. **Phân hệ Sổ điểm & Đơn phúc khảo PostgreSQL (`KAN-150`, `KAN-163`)**:
+   - Xây dựng `GradeReviewRequestRepository.js` lưu trữ đơn phúc khảo trên bảng `grade_review_requests` và API duyệt/từ chối `PATCH /api/gradebook/review-requests/:id`.
+   - Lược bỏ nút Xuất CSV trên `GradebookPage.jsx` và hàm `exportToCSV` trong `exportEngine.js`.
+3. **Đồng bộ `upstream/main` & Kiểm thử toàn hệ thống**:
+   - Giải quyết xung đột merge tại `server.js`, sửa lời gọi `tuitionService.getTuitions({})` cho endpoint `/api/cron/daily-alerts`, cài đặt `@vercel/analytics` và `@vercel/speed-insights` ở Frontend.
+   - **Kết quả kiểm thử**: **123/123** Backend Unit Tests PASS (bao gồm 20/20 tests `tuition-payment.test.js`), **261/261** QA Suite PASS, **13/13** Frontend Vitest PASS, Vite Production Build PASS (`696 modules`).
+
+---
+
+## X. Cập Nhật Đồng Bộ Frontend & Chuẩn Hóa Logic Học Phí Ngày 12/12/2026 (Nhánh `pr/my-contributions`)
 
 1. **Giải quyết xung đột & Đồng bộ nhánh đóng góp Frontend (`pr/my-contributions` ← `main` + `upstream/main`)**:
    - Gộp sạch xung đột tại `package-lock.json` (`@vercel/analytics`, `@vercel/speed-insights`, `autoprefixer ^10.7.1`), `exportEngine.js` (giữ đồng thời bộ hàm Excel học phí và `exportMembersToCSV`), `StudentGradebookPage.jsx` (kết hợp biểu đồ Recharts với xử lý môn nhận xét `Đ`/`CĐ` theo `KAN-150`), và `BGHTuitionPage.jsx`.
@@ -274,7 +289,7 @@ Trong buổi rà soát cùng Member 3 và Leader, nhóm đã tiến hành đối
 
 ---
 
-## X. Cập Nhật Hoàn Thiện Frontend, ESLint PBI-79 & Đồng Bộ Phiên Bản Dependencies Ngày 13/12/2026
+## XI. Cập Nhật Hoàn Thiện Frontend, ESLint PBI-79 & Đồng Bộ Phiên Bản Dependencies Ngày 13/12/2026
 
 1. **Hoàn thiện giao diện BGH duyệt & từ chối thanh toán học phí thủ công (G13)** (`BGHTuitionPage.jsx`, `stubs.js`, `BGHTuitionPage.test.jsx`):
    - Tách hàm `loadPendingPayments()` và tải ngay khi mount để badge tab **Chờ duyệt** và nút cảnh báo header hiển thị tức thì.

@@ -102,16 +102,16 @@ export function exportGradeBookToExcel(className, subjectName, gradeData = [], o
 
   // Bước 1: Chuẩn hóa từng dòng điểm sang tiêu đề cột tiếng Việt chuẩn Thông tư 22
   const excelRows = gradeData.map((item, index) => ({
-    'STT':           index + 1,
-    'Mã Học Sinh':   item.studentCode  ?? item.student_code  ?? '',
-    'Họ và Tên':     item.studentName  ?? item.student_name  ?? item.fullName ?? '',
-    'Điểm Miệng':    item.scoreOral    ?? item.score_oral    ?? 0,
-    'Điểm 15 Phút':  item.score15m     ?? item.score_15m     ?? 0,
-    'Điểm 1 Tiết':   item.score1Hour   ?? item.score_1hour   ?? 0,
-    'Điểm Giữa Kỳ':  item.scoreMidTerm ?? item.score_mid_term ?? 0,
-    'Điểm Cuối Kỳ':  item.scoreFinalTerm ?? item.score_final_term ?? 0,
-    'Điểm TBM':      item.averageScore ?? item.average_score ?? 0,
-    'Xếp Loại':      item.gradeLetter  ?? item.grade_letter  ?? 'Chưa xếp loại',
+    'STT': index + 1,
+    'Mã Học Sinh': item.studentCode ?? item.student_code ?? '',
+    'Họ và Tên': item.studentName ?? item.student_name ?? item.fullName ?? '',
+    'Điểm Miệng': item.scoreOral ?? item.score_oral ?? 0,
+    'Điểm 15 Phút': item.score15m ?? item.score_15m ?? 0,
+    'Điểm 1 Tiết': item.score1Hour ?? item.score_1hour ?? 0,
+    'Điểm Giữa Kỳ': item.scoreMidTerm ?? item.score_mid_term ?? 0,
+    'Điểm Cuối Kỳ': item.scoreFinalTerm ?? item.score_final_term ?? 0,
+    'Điểm TBM': item.averageScore ?? item.average_score ?? 0,
+    'Xếp Loại': item.gradeLetter ?? item.grade_letter ?? 'Chưa xếp loại',
   }));
 
   try {
@@ -158,6 +158,9 @@ export function exportGradeBookToExcel(className, subjectName, gradeData = [], o
     return { success: true, fileName, rowCount: excelRows.length, rows: excelRows };
   }
 }
+
+
+
 
 // ─── EPIC-10: Thống Kê Phổ Điểm Toàn Trường (Excel) ─────────────────────────
 
@@ -229,11 +232,11 @@ export function buildScoreDistribution(students = [], groupBy = 'gradeLevel') {
 
   return rows.map((row) => ({
     ...row,
-    totPct:         percent(row.tot, row.graded),
-    khaPct:         percent(row.kha, row.graded),
-    datPct:         percent(row.dat, row.graded),
-    chuadatPct:     percent(row.chuadat, row.graded),
-    chuaCoDiemPct:  percent(row.chuaCoDiem, row.total),
+    totPct: percent(row.tot, row.graded),
+    khaPct: percent(row.kha, row.graded),
+    datPct: percent(row.dat, row.graded),
+    chuadatPct: percent(row.chuadat, row.graded),
+    chuaCoDiemPct: percent(row.chuaCoDiem, row.total),
   }));
 }
 
@@ -247,31 +250,31 @@ export function buildScoreDistribution(students = [], groupBy = 'gradeLevel') {
  * @returns {{success: boolean, fileName: string, rowCount: number, filePath?: string, buffer?: Buffer, rows: Array}}
  */
 export function exportScoreDistributionToExcel(students = [], options = {}) {
-  const groupBy   = options.groupBy ?? 'gradeLevel';
+  const groupBy = options.groupBy ?? 'gradeLevel';
   const outputDir = options.outputDir ?? '.';
-  const suffix    = groupBy === 'school' ? 'Toan_Truong' : groupBy === 'className' ? 'Theo_Lop' : 'Theo_Khoi';
-  const fileName  = options.fileName ?? `Pho_Diem_${suffix}.xlsx`;
+  const suffix = groupBy === 'school' ? 'Toan_Truong' : groupBy === 'className' ? 'Theo_Lop' : 'Theo_Khoi';
+  const fileName = options.fileName ?? `Pho_Diem_${suffix}.xlsx`;
 
   const rows = buildScoreDistribution(students, groupBy);
   const totalRow = rows.reduce((acc, row) => ({
-    group:        'Toàn trường',
-    total:        acc.total + row.total,
-    graded:       acc.graded + row.graded,
-    tot:          acc.tot + row.tot,
-    kha:          acc.kha + row.kha,
-    dat:          acc.dat + row.dat,
-    chuadat:      acc.chuadat + row.chuadat,
-    chuaCoDiem:   acc.chuaCoDiem + row.chuaCoDiem,
+    group: 'Toàn trường',
+    total: acc.total + row.total,
+    graded: acc.graded + row.graded,
+    tot: acc.tot + row.tot,
+    kha: acc.kha + row.kha,
+    dat: acc.dat + row.dat,
+    chuadat: acc.chuadat + row.chuadat,
+    chuaCoDiem: acc.chuaCoDiem + row.chuaCoDiem,
   }), { group: 'Toàn trường', total: 0, graded: 0, tot: 0, kha: 0, dat: 0, chuadat: 0, chuaCoDiem: 0 });
 
   const percent = (count, total) => (total > 0 ? Number(((count / total) * 100).toFixed(1)) : 0);
   const tableRows = [...rows, {
     ...totalRow,
-    totPct:         percent(totalRow.tot, totalRow.graded),
-    khaPct:         percent(totalRow.kha, totalRow.graded),
-    datPct:         percent(totalRow.dat, totalRow.graded),
-    chuadatPct:     percent(totalRow.chuadat, totalRow.graded),
-    chuaCoDiemPct:  percent(totalRow.chuaCoDiem, totalRow.total),
+    totPct: percent(totalRow.tot, totalRow.graded),
+    khaPct: percent(totalRow.kha, totalRow.graded),
+    datPct: percent(totalRow.dat, totalRow.graded),
+    chuadatPct: percent(totalRow.chuadat, totalRow.graded),
+    chuaCoDiemPct: percent(totalRow.chuaCoDiem, totalRow.total),
   }];
 
   try {
@@ -399,11 +402,11 @@ export function buildSubjectScoreDistribution(students = [], options = {}) {
     .sort((a, b) => String(a.subject).localeCompare(String(b.subject), 'vi'))
     .map((row) => ({
       ...row,
-      totPct:         percent(row.tot, row.graded),
-      khaPct:         percent(row.kha, row.graded),
-      datPct:         percent(row.dat, row.graded),
-      chuadatPct:     percent(row.chuadat, row.graded),
-      chuaCoDiemPct:  percent(row.chuaCoDiem, row.total),
+      totPct: percent(row.tot, row.graded),
+      khaPct: percent(row.kha, row.graded),
+      datPct: percent(row.dat, row.graded),
+      chuadatPct: percent(row.chuadat, row.graded),
+      chuaCoDiemPct: percent(row.chuaCoDiem, row.total),
     }));
 }
 
@@ -481,13 +484,13 @@ export function buildAwardLists(students = [], options = {}) {
  *          subjectRows: Array, excellent: Array, summerTraining: Array}}
  */
 export function exportAwardReportToExcel(students = [], options = {}) {
-  const filter    = options.filter ?? {};
+  const filter = options.filter ?? {};
   const outputDir = options.outputDir ?? '.';
-  const scope     = scopeLabelOf(filter);
-  const fileName  = options.fileName ?? `Bao_Cao_BGH_${toAsciiSlug(scope)}.xlsx`;
+  const scope = scopeLabelOf(filter);
+  const fileName = options.fileName ?? `Bao_Cao_BGH_${toAsciiSlug(scope)}.xlsx`;
 
-  const subjectRows   = buildSubjectScoreDistribution(students, { filter });
-  const award         = buildAwardLists(students, { filter });
+  const subjectRows = buildSubjectScoreDistribution(students, { filter });
+  const award = buildAwardLists(students, { filter });
   const fallback = {
     success: true,
     fileName,
@@ -593,22 +596,22 @@ function formatScore(value) {
  *          fullName: string, className: string, gpa: number, academicRank: string, conductRank: string}}
  */
 export function exportReportCardToPDF(studentInfo = {}, gradeList = []) {
-  const code         = studentInfo.studentCode    ?? studentInfo.student_code    ?? 'HS';
-  const name         = studentInfo.fullName       ?? studentInfo.full_name       ?? 'Học sinh';
-  const cls          = studentInfo.className      ?? studentInfo.class_name      ?? '';
-  const gpa          = Number(studentInfo.gpa ?? 0);
-  const schoolYear   = studentInfo.schoolYear     ?? '2024-2025';
-  const semester     = studentInfo.semesterLabel  ?? 'Học kỳ I';
-  const gvcnName     = studentInfo.gvcnName       ?? 'Giáo viên chủ nhiệm';
-  const conductRank  = studentInfo.conductRank    ?? studentInfo.conduct_rank    ?? 'Tốt';
-  const academicRank = studentInfo.academicRank   ?? studentInfo.academic_rank   ?? rankAcademicScore(gpa);
-  const fileName     = `Phieu_Bao_Diem_${code}.pdf`;
+  const code = studentInfo.studentCode ?? studentInfo.student_code ?? 'HS';
+  const name = studentInfo.fullName ?? studentInfo.full_name ?? 'Học sinh';
+  const cls = studentInfo.className ?? studentInfo.class_name ?? '';
+  const gpa = Number(studentInfo.gpa ?? 0);
+  const schoolYear = studentInfo.schoolYear ?? '2024-2025';
+  const semester = studentInfo.semesterLabel ?? 'Học kỳ I';
+  const gvcnName = studentInfo.gvcnName ?? 'Giáo viên chủ nhiệm';
+  const conductRank = studentInfo.conductRank ?? studentInfo.conduct_rank ?? 'Tốt';
+  const academicRank = studentInfo.academicRank ?? studentInfo.academic_rank ?? rankAcademicScore(gpa);
+  const fileName = `Phieu_Bao_Diem_${code}.pdf`;
 
   // Bảng điểm đầy đủ 9 cột theo mẫu học bạ; tô màu điểm <5 đỏ, ≥8 xanh
   const rowsHtml = gradeList.map((g, i) => {
-    const avg   = g.averageScore ?? g.average_score ?? null;
-    const subj  = g.subjectName  ?? g.subject_name  ?? `Môn ${i + 1}`;
-    const rank  = g.gradeLetter  ?? g.grade_letter  ?? rankAcademicScore(avg);
+    const avg = g.averageScore ?? g.average_score ?? null;
+    const subj = g.subjectName ?? g.subject_name ?? `Môn ${i + 1}`;
+    const rank = g.gradeLetter ?? g.grade_letter ?? rankAcademicScore(avg);
     const color = avg !== null
       ? (avg < 5 ? '#dc2626' : avg >= 8 ? '#16a34a' : '#0f172a')
       : '#94a3b8';
@@ -716,12 +719,12 @@ export function exportReportCardToPDF(studentInfo = {}, gradeList = []) {
 </html>`;
 
   return {
-    success:      true,
+    success: true,
     fileName,
     htmlContent,
-    studentCode:  code,
-    fullName:     name,
-    className:    cls,
+    studentCode: code,
+    fullName: name,
+    className: cls,
     gpa,
     academicRank,
     conductRank,
@@ -791,22 +794,22 @@ export function generateReceiptLookupCode(receiptNo) {
  *          lookupCode: string, amountPaid: number, status: string}}
  */
 export function exportTuitionReceiptToPDF(tuitionData) {
-  const code       = tuitionData.studentCode ?? tuitionData.student_code ?? 'HS';
-  const today      = new Date();
-  const dateStr    = today.toISOString().split('T')[0];
+  const code = tuitionData.studentCode ?? tuitionData.student_code ?? 'HS';
+  const today = new Date();
+  const dateStr = today.toISOString().split('T')[0];
   // Số biên lai: ưu tiên hệ thống cấp, kế đến mã giao dịch, cuối cùng tự sinh
-  const paymentId  = tuitionData.paymentId ?? tuitionData.payment_id
+  const paymentId = tuitionData.paymentId ?? tuitionData.payment_id
     ?? tuitionData.transactionId ?? tuitionData.transaction_id;
-  const receiptNo  = tuitionData.receiptNo ?? tuitionData.receipt_no
+  const receiptNo = tuitionData.receiptNo ?? tuitionData.receipt_no
     ?? buildReceiptNo(code, paymentId);
   const lookupCode = generateReceiptLookupCode(receiptNo);
-  const name       = tuitionData.studentName ?? tuitionData.student_name ?? 'Học sinh';
-  const cls        = tuitionData.className   ?? tuitionData.class_name   ?? '';
-  const amountPaid = tuitionData.amountPaid  ?? tuitionData.amount_paid  ?? 0;
-  const payMethod  = tuitionData.paymentMethod ?? tuitionData.payment_method ?? 'Chuyển khoản VietQR';
-  const status     = tuitionData.status ?? 'PAID';
-  const items      = tuitionData.items ?? [];
-  const fileName   = `Bien_Lai_Hoc_Phi_${code}.pdf`;
+  const name = tuitionData.studentName ?? tuitionData.student_name ?? 'Học sinh';
+  const cls = tuitionData.className ?? tuitionData.class_name ?? '';
+  const amountPaid = tuitionData.amountPaid ?? tuitionData.amount_paid ?? 0;
+  const payMethod = tuitionData.paymentMethod ?? tuitionData.payment_method ?? 'Chuyển khoản VietQR';
+  const status = tuitionData.status ?? 'PAID';
+  const items = tuitionData.items ?? [];
+  const fileName = `Bien_Lai_Hoc_Phi_${code}.pdf`;
 
   const itemsHtml = items.map((item, i) => `<tr style="background:${i % 2 === 0 ? '#ffffff' : '#f8fafc'}">
     <td style="border:1px solid #e2e8f0;padding:7px 12px;text-align:center">${i + 1}</td>
@@ -886,12 +889,12 @@ export function exportTuitionReceiptToPDF(tuitionData) {
 </html>`;
 
   return {
-    success:     true,
+    success: true,
     fileName,
     htmlContent,
     receiptNo,
     lookupCode,
-    amountPaid:  Number(amountPaid),
+    amountPaid: Number(amountPaid),
     status,
   };
 }
@@ -931,11 +934,11 @@ export const GRADEBOOK_IMPORT_HEADERS = [
  * @type {Array<{key: string, label: string, dbField: string}>}
  */
 export const GRADEBOOK_IMPORT_SCORE_FIELDS = [
-  { key: 'scoreOral',      label: 'Điểm Miệng',     dbField: 'score_oral' },
-  { key: 'score15m',       label: 'Điểm 15 Phút',   dbField: 'score_15m' },
-  { key: 'score1Hour',     label: 'Điểm 1 Tiết',    dbField: 'score_1hour' },
-  { key: 'scoreMidTerm',   label: 'Điểm Giữa Kỳ',   dbField: 'score_mid_term' },
-  { key: 'scoreFinalTerm', label: 'Điểm Cuối Kỳ',   dbField: 'score_final_term' },
+  { key: 'scoreOral', label: 'Điểm Miệng', dbField: 'score_oral' },
+  { key: 'score15m', label: 'Điểm 15 Phút', dbField: 'score_15m' },
+  { key: 'score1Hour', label: 'Điểm 1 Tiết', dbField: 'score_1hour' },
+  { key: 'scoreMidTerm', label: 'Điểm Giữa Kỳ', dbField: 'score_mid_term' },
+  { key: 'scoreFinalTerm', label: 'Điểm Cuối Kỳ', dbField: 'score_final_term' },
 ];
 
 /**
@@ -949,9 +952,9 @@ export const GRADEBOOK_IMPORT_SCORE_FIELDS = [
  *   Cấu trúc tệp mẫu gồm tiêu đề cột, 2 dòng minh họa và hướng dẫn sử dụng.
  */
 export function buildGradebookImportTemplate(options = {}) {
-  const className   = options.className   || '10A1';
+  const className = options.className || '10A1';
   const subjectName = options.subjectName || 'Toán Học';
-  const semester    = options.semester    || 'HK1';
+  const semester = options.semester || 'HK1';
 
   // Hai dòng minh họa giúp giáo viên nhận biết đúng định dạng ô điểm.
   // Điểm minh họa nằm trong biên 0.0 – 10.0 và dùng 1 chữ số thập phân.
@@ -1167,7 +1170,7 @@ export function buildConductSummary(records = []) {
 
   for (const rec of safeRecords) {
     // Chuẩn hóa cả camelCase (API) và snake_case (CSDL)
-    const type   = String(rec.recordType ?? rec.record_type ?? '').toUpperCase();
+    const type = String(rec.recordType ?? rec.record_type ?? '').toUpperCase();
     const points = Number(rec.pointsDelta ?? rec.points_delta ?? 0) || 0;
     const category = String(rec.category ?? 'Khác').trim() || 'Khác';
 
@@ -1207,24 +1210,24 @@ export function buildConductSummary(records = []) {
  */
 export function exportConductRecordsToExcel(records = [], options = {}) {
   const className = options.className ?? 'ToanTruong';
-  const semester  = options.semester  ?? 'HK1';
+  const semester = options.semester ?? 'HK1';
   const outputDir = options.outputDir ?? '.';
-  const fileName  = options.fileName
+  const fileName = options.fileName
     ?? `Bao_Cao_Ren_Luyen_${toFileSegment(className, 'Lop')}_${toFileSegment(semester, 'HK1')}.xlsx`;
 
   const rows = (Array.isArray(records) ? records : [])
     .filter((r) => r && typeof r === 'object')
     .map((r, index) => ({
-      stt:         index + 1,
+      stt: index + 1,
       studentCode: String(r.studentCode ?? r.student_code ?? ''),
       studentName: String(r.studentName ?? r.student_name ?? ''),
-      className:   String(r.className ?? r.class_name ?? ''),
-      recordType:  String(r.recordType ?? r.record_type ?? '').toUpperCase(),
-      category:    String(r.category ?? ''),
+      className: String(r.className ?? r.class_name ?? ''),
+      recordType: String(r.recordType ?? r.record_type ?? '').toUpperCase(),
+      category: String(r.category ?? ''),
       pointsDelta: Number(r.pointsDelta ?? r.points_delta ?? 0) || 0,
-      recordDate:  String(r.recordDate ?? r.record_date ?? ''),
+      recordDate: String(r.recordDate ?? r.record_date ?? ''),
       description: String(r.description ?? ''),
-      recordedBy:  String(r.recordedBy ?? r.recorded_by ?? ''),
+      recordedBy: String(r.recordedBy ?? r.recorded_by ?? ''),
     }));
 
   const summary = buildConductSummary(records);
@@ -1301,23 +1304,23 @@ export function exportConductRecordsToExcel(records = [], options = {}) {
  */
 export function exportExamScheduleToExcel(exams = [], options = {}) {
   const className = options.className ?? 'ToanTruong';
-  const semester  = options.semester  ?? 'HK1';
+  const semester = options.semester ?? 'HK1';
   const schoolYear = options.schoolYear ?? '2026-2027';
   const outputDir = options.outputDir ?? '.';
-  const fileName  = options.fileName
+  const fileName = options.fileName
     ?? `Lich_Thi_${toFileSegment(className, 'Lop')}_${toFileSegment(semester, 'HK1')}.xlsx`;
 
   // Sắp xếp theo ngày rồi theo giờ bắt đầu để lịch thi ra đúng thứ tự thời gian
   const rows = (Array.isArray(exams) ? exams : [])
     .filter((e) => e && typeof e === 'object')
     .map((e) => ({
-      subjectName:     String(e.subjectName ?? e.subject_name ?? ''),
-      examType:        String(e.examType ?? e.exam_type ?? ''),
-      examDate:        String(e.examDate ?? e.exam_date ?? ''),
-      startTime:       String(e.startTime ?? e.start_time ?? ''),
+      subjectName: String(e.subjectName ?? e.subject_name ?? ''),
+      examType: String(e.examType ?? e.exam_type ?? ''),
+      examDate: String(e.examDate ?? e.exam_date ?? ''),
+      startTime: String(e.startTime ?? e.start_time ?? ''),
       durationMinutes: Number(e.durationMinutes ?? e.duration_minutes ?? 0) || 0,
-      room:            String(e.room ?? ''),
-      note:            String(e.note ?? ''),
+      room: String(e.room ?? ''),
+      note: String(e.note ?? ''),
     }))
     .sort((a, b) => (a.examDate + a.startTime).localeCompare(b.examDate + b.startTime));
 

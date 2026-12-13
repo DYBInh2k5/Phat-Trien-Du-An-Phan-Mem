@@ -28,6 +28,20 @@ let memStudents = [
 ];
 
 /**
+ * Chuẩn hóa mã trạng thái học tập của học sinh về chữ IN HOA thống nhất trong CSDL ('ACTIVE' | 'INACTIVE').
+ * Nhận diện linh hoạt cả giá trị từ form Frontend ('active'/'inactive') lẫn file Excel ('DangHoc'/'NghiHoc').
+ * @param {string|undefined|null} rawStatus - Giá trị trạng thái đầu vào
+ * @returns {'ACTIVE'|'INACTIVE'} Trạng thái chuẩn lưu CSDL
+ */
+export function normalizeStudentStatus(rawStatus) {
+  const s = String(rawStatus ?? '').trim().toLowerCase();
+  if (s === 'inactive' || s === 'nghihoc' || s === 'nghi_hoc' || s === 'nghỉ học') {
+    return 'INACTIVE';
+  }
+  return 'ACTIVE';
+}
+
+/**
  * Lớp StudentRepository - Thao tác dữ liệu bảng học sinh
  */
 export class StudentRepository {
@@ -67,10 +81,10 @@ export class StudentRepository {
       params.push(className);
       conditions.push(`class_name = $${params.length}`);
     }
-    // Điều kiện lọc theo trạng thái
+    // Điều kiện lọc theo trạng thái (dùng UPPER để khớp an toàn cả dữ liệu cũ chữ thường lẫn chuẩn IN HOA)
     if (status) {
-      params.push(status.toUpperCase());
-      conditions.push(`status = $${params.length}`);
+      params.push(normalizeStudentStatus(status));
+      conditions.push(`UPPER(COALESCE(status, 'ACTIVE')) = $${params.length}`);
     }
     // Điều kiện tìm kiếm full-text (họ tên ILIKE hoặc mã HS ILIKE)
     if (search) {
@@ -110,7 +124,7 @@ export class StudentRepository {
     // ── Fallback in-memory khi DB chưa sẵn sàng ─────────────────────────────
     let filtered = memStudents.filter(s => !s.deleted_at);
     if (className) filtered = filtered.filter(s => s.class_name === className || s.className === className);
-    if (status)    filtered = filtered.filter(s => (s.status || '').toUpperCase() === status.toUpperCase());
+    if (status)    filtered = filtered.filter(s => normalizeStudentStatus(s.status) === normalizeStudentStatus(status));
     if (search) {
       const q = search.toLowerCase();
       filtered = filtered.filter(s =>
@@ -215,10 +229,11 @@ export class StudentRepository {
    * @returns {Promise<Object>} Bản ghi học sinh sau khi lưu
    */
   async create(s) {
+    const normalizedStatus = normalizeStudentStatus(s.status);
     const res = await query(
       `INSERT INTO students (student_code, full_name, gender, dob, class_name, parent_name, parent_phone, gpa, academic_rank, conduct_rank, status, avatar)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
-      [s.studentCode, s.fullName, s.gender, s.dob || s.dateOfBirth, s.className, s.parentName, s.parentPhone, s.gpa, s.academicRank, s.conductRank || s.conduct_rank || 'Tốt', s.status || 'ACTIVE', s.avatar || null]
+      [s.studentCode, s.fullName, s.gender, s.dob || s.dateOfBirth, s.className, s.parentName, s.parentPhone, s.gpa, s.academicRank, s.conductRank || s.conduct_rank || 'Tốt', normalizedStatus, s.avatar || null]
     );
     if (res && res.rows && res.rows.length > 0) return res.rows[0];
 
@@ -242,7 +257,9 @@ export class StudentRepository {
       academicRank: s.academicRank,
       conduct_rank: s.conductRank || s.conduct_rank || 'Tốt',
       conductRank: s.conductRank || s.conduct_rank || 'Tốt',
-      status: s.status || 'ACTIVE',
+      status: normalizedStatus,
+      deleted_at: null,
+      version: 1,
       avatar: s.avatar || null
     };
     memStudents.push(newObj);
@@ -414,6 +431,7 @@ export class StudentRepository {
     const whereCol = isNumeric ? 'id' : 'student_code';
     const hasExpectedVersion = s.version !== undefined && s.version !== null;
 
+    const normalizedStatus = normalizeStudentStatus(s.status);
     const params = [
       s.fullName || s.full_name,
       s.gender,
@@ -424,7 +442,7 @@ export class StudentRepository {
       s.gpa,
       s.academicRank || s.academic_rank,
       s.conductRank || s.conduct_rank || 'Tốt',
-      s.status,
+      normalizedStatus,
       s.avatar || null,
       id,
     ];
@@ -458,7 +476,7 @@ export class StudentRepository {
         conflictErr.statusCode = 409;
         throw conflictErr;
       }
-      memStudents[idx] = { ...memStudents[idx], ...s, version: currentVersion + 1 };
+      memStudents[idx] = { ...memStudents[idx], ...s, status: normalizedStatus, version: currentVersion + 1 };
       return memStudents[idx];
     }
     return s;

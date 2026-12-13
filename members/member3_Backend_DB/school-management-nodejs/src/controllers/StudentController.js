@@ -87,8 +87,10 @@ export class StudentController {
         return this.getStudents(req, res);
       }
 
-      const pageNum  = Math.max(1, parseInt(page, 10)  || 1);
-      const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+      const pageNum  = Math.max(1, parseInt(page, 10) || 1);
+      // Cho phép limit = 0 để lấy toàn bộ kết quả khớp bộ lọc phục vụ Xuất Excel, mặc định 20 (tối đa 500 khi > 0)
+      const parsedLimit = limit !== undefined ? parseInt(limit, 10) : 20;
+      const limitNum = parsedLimit === 0 ? 0 : Math.min(500, Math.max(1, parsedLimit || 20));
 
       const result = await this.studentService.getAllStudentsPaginated({
         page: pageNum,
@@ -168,8 +170,12 @@ export class StudentController {
           return res.status(403).json({ success: false, message: 'GVCN chỉ được tạo học sinh thuộc lớp chủ nhiệm.', code: 'GVCN_SCOPE_VIOLATION' });
         }
       }
-      const created = await this.studentService.createStudent(req.body);
-      return res.status(201).json(created);
+      const created = await this.studentService.createStudent(req.body, req.user);
+      return res.status(201).json({
+        success: true,
+        message: 'Thêm học sinh mới thành công.',
+        data: created,
+      });
     } catch (err) {
       return res.status(400).json({ success: false, message: err.message });
     }
@@ -193,8 +199,12 @@ export class StudentController {
           return res.status(403).json({ success: false, message: 'Không có quyền sửa dữ liệu học sinh ngoài lớp chủ nhiệm.', code: 'GVCN_SCOPE_VIOLATION' });
         }
       }
-      const updated = await this.studentService.updateStudent(req.params.id, req.body);
-      return res.json(updated);
+      const updated = await this.studentService.updateStudent(req.params.id, req.body, req.user);
+      return res.json({
+        success: true,
+        message: 'Cập nhật thông tin học sinh thành công.',
+        data: updated,
+      });
     } catch (err) {
       if (err.code === 'OPTIMISTIC_LOCK_CONFLICT') {
         return res.status(409).json({ success: false, code: err.code, message: err.message });

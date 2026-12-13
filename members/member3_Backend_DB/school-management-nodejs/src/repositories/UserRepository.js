@@ -195,35 +195,67 @@ export class UserRepository {
    * @param {{ fullName?, email?, phone? }} fields - Các trường cần cập nhật
    * @returns {Promise<{ id, username, name, role, email, phone }>}
    */
-  async updateProfile(userId, { fullName, email, phone }) {
+  /**
+   * Cập nhật thông tin hồ sơ cá nhân (cho phép cập nhật avatar_url, SĐT, địa chỉ, bio).
+   * @param {number|string} userId
+   * @param {{ fullName?, email?, phone?, avatarUrl?, address?, bio? }} fields
+   */
+  async updateProfile(userId, { fullName, email, phone, avatarUrl, address, bio }) {
     // ── PostgreSQL ────────────────────────────────────────────────────────────
     const setClauses = [];
     const params     = [];
 
-    if (fullName !== undefined) { params.push(fullName); setClauses.push(`full_name = $${params.length}`); }
-    if (email    !== undefined) { params.push(email);    setClauses.push(`email = $${params.length}`); }
-    if (phone    !== undefined) { params.push(phone);    setClauses.push(`phone = $${params.length}`); }
+    if (fullName  !== undefined) { params.push(fullName);  setClauses.push(`full_name = $${params.length}`); }
+    if (email     !== undefined) { params.push(email);     setClauses.push(`email = $${params.length}`); }
+    if (phone     !== undefined) { params.push(phone);     setClauses.push(`phone = $${params.length}`); }
+    if (avatarUrl !== undefined) { params.push(avatarUrl); setClauses.push(`avatar_url = $${params.length}`); }
+    if (address   !== undefined) { params.push(address);   setClauses.push(`address = $${params.length}`); }
+    if (bio       !== undefined) { params.push(bio);       setClauses.push(`bio = $${params.length}`); }
 
     if (setClauses.length > 0) {
+      setClauses.push('updated_at = NOW()');
       params.push(userId);
       const res = await query(
-        `UPDATE users SET ${setClauses.join(', ')} WHERE id = $${params.length} RETURNING id, username, full_name, role, email, phone`,
+        `UPDATE users SET ${setClauses.join(', ')} WHERE id = $${params.length} RETURNING id, username, full_name, role, email, phone, avatar_url, address, bio`,
         params
       );
       if (res && res.rows && res.rows.length > 0) {
         const u = res.rows[0];
-        return { id: u.id, username: u.username, name: u.full_name, role: u.role, email: u.email, phone: u.phone };
+        return {
+          id: u.id,
+          username: u.username,
+          name: u.full_name,
+          role: u.role,
+          email: u.email,
+          phone: u.phone,
+          avatarUrl: u.avatar_url,
+          address: u.address,
+          bio: u.bio,
+        };
       }
     }
 
     // ── Fallback in-memory ────────────────────────────────────────────────────
     const idx = memUsers.findIndex(u => Number(u.id) === Number(userId));
     if (idx === -1) throw new Error('Không tìm thấy tài khoản.');
-    if (fullName !== undefined) memUsers[idx].full_name = fullName;
-    if (email    !== undefined) memUsers[idx].email     = email;
-    if (phone    !== undefined) memUsers[idx].phone     = phone;
+    if (fullName  !== undefined) memUsers[idx].full_name  = fullName;
+    if (email     !== undefined) memUsers[idx].email      = email;
+    if (phone     !== undefined) memUsers[idx].phone      = phone;
+    if (avatarUrl !== undefined) memUsers[idx].avatar_url = avatarUrl;
+    if (address   !== undefined) memUsers[idx].address    = address;
+    if (bio       !== undefined) memUsers[idx].bio        = bio;
     const u = memUsers[idx];
-    return { id: u.id, username: u.username, name: u.full_name, role: u.role, email: u.email, phone: u.phone };
+    return {
+      id: u.id,
+      username: u.username,
+      name: u.full_name,
+      role: u.role,
+      email: u.email,
+      phone: u.phone,
+      avatarUrl: u.avatar_url || null,
+      address: u.address || null,
+      bio: u.bio || null,
+    };
   }
 
   /** Dùng cho authMiddleware: lấy phiên bản token hiện tại của tài khoản. */

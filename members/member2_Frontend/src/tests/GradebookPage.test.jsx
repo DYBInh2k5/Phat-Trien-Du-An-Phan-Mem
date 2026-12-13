@@ -1,10 +1,12 @@
 /**
  * GradebookPage.test.jsx
- * Tests: class lock for GVCN, dropdown for BGH, read-only mode, save button, API error
+ * Tầng giao diện — kiểm thử phân quyền và trạng thái chốt sổ.
+ * Tác giả: Nhóm HTQLLH / Codex. Cập nhật 10/12/2026.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { SemesterProvider } from '../context/SemesterContext.jsx';
 import GradebookPage from '../pages/gv/GradebookPage.jsx';
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
@@ -17,6 +19,7 @@ vi.mock('../context/AuthContext.jsx', () => ({
 
 vi.mock('../api/stubs.js', () => ({
   fetchGradebookPageData: vi.fn(),
+  fetchClosureStatus: vi.fn(),
   saveGradebookSpreadsheet: vi.fn(),
 }));
 
@@ -26,7 +29,7 @@ vi.mock('../utils/exportEngine.js', () => ({
 }));
 
 import { useAuth } from '../context/AuthContext.jsx';
-import { fetchGradebookPageData } from '../api/stubs.js';
+import { fetchGradebookPageData, fetchClosureStatus } from '../api/stubs.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -41,7 +44,7 @@ const successData = {
 function renderPage() {
   return render(
     <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <GradebookPage />
+      <SemesterProvider><GradebookPage /></SemesterProvider>
     </MemoryRouter>
   );
 }
@@ -51,6 +54,18 @@ function renderPage() {
 describe('GradebookPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    fetchClosureStatus.mockResolvedValue(null);
+  });
+
+  it('GV xem được trạng thái chốt và không có nút lưu điểm', async () => {
+    useAuth.mockReturnValue({ user: { role: 'GV' }, role: 'GV' });
+    fetchGradebookPageData.mockResolvedValue(successData);
+    fetchClosureStatus.mockResolvedValue({ status: 'submitted' });
+
+    renderPage();
+    await waitFor(() => expect(fetchClosureStatus).toHaveBeenCalled());
+    expect(await screen.findByRole('status')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /lưu điểm/i })).not.toBeInTheDocument();
   });
 
   // A. GVCN class lock — chip hiển thị, KHÔNG có select dropdown cho lớp

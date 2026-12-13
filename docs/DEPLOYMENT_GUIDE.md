@@ -215,3 +215,9 @@ Hệ thống đã được đóng gói và triển khai vận hành trực tuy�
 - **ClickUp Workspace**: [https://app.clickup.com/1100320000025585/v/s/1100320000109903](https://app.clickup.com/1100320000025585/v/s/1100320000109903)
 - **GitHub Project Board**: [HTQLLH - Sprint 5 & 6 Board](https://github.com/users/DYBInh2k5/projects/7)
 
+## Nhắc hạn đóng học phí
+
+- Khoản thu có hạn đóng chuyển sang **Trễ thanh toán** từ đầu ngày đến hạn theo giờ Việt Nam nếu còn nợ. Khoản đóng một phần vẫn thanh toán được qua VietQR. Khoản cũ chưa có hạn tiếp tục dùng trạng thái theo số tiền đã đóng.
+- Tác vụ hiện có `GET /api/cron/daily-alerts` chạy theo lịch backend Vercel `0 1 * * *` (08:00 giờ Việt Nam). Tác vụ chọn các khoản còn nợ đến hạn sau 3, 2 hoặc 1 ngày và gộp chúng vào một email cho mỗi tài khoản phụ huynh có liên kết hồ sơ học sinh. CSDL lưu một lượt gửi cho mỗi tài khoản/ngày để ngăn gửi trùng khi cron chạy lặp. Lượt SMTP lỗi được ghi nhận riêng.
+- Trước khi chạy trên môi trường đích, áp dụng thay đổi `due_date` và `tuition_reminder_deliveries` trong `database/schema.sql`, cấu hình dịch vụ Gmail/SMTP và bảo vệ cron bằng `CRON_SECRET`. Khi chạy local, backend cập nhật lược đồ lúc khởi động. Có thể gọi tác vụ bằng phiên BGH để thử trên CSDL và hộp thư kiểm thử.
+

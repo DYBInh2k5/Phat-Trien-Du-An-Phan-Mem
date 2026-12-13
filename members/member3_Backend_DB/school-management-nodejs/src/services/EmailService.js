@@ -81,6 +81,27 @@ export class EmailService {
   }
 
   /**
+   * Gửi một email tổng hợp công nợ sắp đến hạn của các học sinh liên kết.
+   * Cập nhật 12/12/2026 (Codex), tầng dịch vụ email học vụ.
+   * @param {Object} payload - Email phụ huynh, tên và danh sách khoản còn nợ.
+   * @returns {Promise<Object>} Phản hồi từ cổng SMTP.
+   * @throws {Error} Khi email hoặc kết nối không hợp lệ.
+   */
+  async sendTuitionReminderEmail({ to, parentName, items }) {
+    const currency = (amount) => formatVnd(amount);
+    const rows = items.map((item) => {
+      const due = item.due_date.split('-').reverse().join('/');
+      return `• ${item.student_name || item.student_code} — ${item.item_name || 'Học phí'}: còn ${currency(item.outstanding)}, hạn đóng ${due}.`;
+    });
+    return this.sendMail({
+      to,
+      subject: '[HTQLLH] Nhắc hạn đóng học phí',
+      text: [`Kính gửi ${parentName || 'Quý phụ huynh'},`, '', 'Các khoản thu sắp đến hạn:',
+        ...rows, '', 'Vui lòng vào Cổng phụ huynh để xem chi tiết và thanh toán.'].join('\n'),
+    });
+  }
+
+  /**
    * 1. Gửi email hướng dẫn đặt lại mật khẩu (Forgot Password)
    * @async
    * @param {{ to: string, fullName?: string, resetLink: string, expiresInMinutes: number }} params

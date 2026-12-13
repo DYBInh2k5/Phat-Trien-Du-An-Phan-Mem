@@ -72,10 +72,11 @@ export class AuthService {
       throw err;
     }
 
-    // 3. Ký phát hành JWT mang phiên bản token (tv) để hỗ trợ thu hồi phiên khi đổi mật khẩu
+    // 3. Ký phát hành JWT mang phiên bản token (tv) và họ tên (name) phục vụ phân quyền GVBM/Audit
     const payload = {
       id: user.id,
       username: user.username,
+      name: user.full_name,
       role: user.role,
       tv: user.token_version ?? 0,
     };

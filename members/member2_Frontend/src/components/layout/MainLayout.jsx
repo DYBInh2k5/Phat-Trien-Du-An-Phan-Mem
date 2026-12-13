@@ -17,6 +17,7 @@ import { useState, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar.jsx';
 import Header from './Header.jsx';
+import ChatbotWidget from '../shared/ChatbotWidget.jsx';
 import { ROUTES } from '../../constants/routes.js';
 import { SemesterProvider } from '../../context/SemesterContext.jsx';
 
@@ -87,6 +88,8 @@ export default function MainLayout() {
             <Outlet />
           </main>
         </div>
+        {/* Bong bóng Chatbot Trợ lý Học đường AI (PBI-73) hiển thị cho tất cả 5 vai trò */}
+        <ChatbotWidget />
       </div>
     </SemesterProvider>
   );

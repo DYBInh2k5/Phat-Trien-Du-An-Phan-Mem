@@ -97,13 +97,13 @@ CREATE TABLE IF NOT EXISTS grade_books (
   subject_name VARCHAR(50),
   semester VARCHAR(10) DEFAULT 'HK1',
   school_year VARCHAR(20) DEFAULT '2024-2025',
-  score_oral NUMERIC(3, 1) DEFAULT 0.0,
+  score_oral NUMERIC(3, 1),
   score_oral_2 NUMERIC(3, 1),
-  score_15m NUMERIC(3, 1) DEFAULT 0.0,
+  score_15m NUMERIC(3, 1),
   score_15m_2 NUMERIC(3, 1),
-  score_1hour NUMERIC(3, 1) DEFAULT 0.0,
-  score_mid_term NUMERIC(3, 1) DEFAULT 0.0,
-  score_final_term NUMERIC(3, 1) DEFAULT 0.0,
+  score_1hour NUMERIC(3, 1),
+  score_mid_term NUMERIC(3, 1),
+  score_final_term NUMERIC(3, 1),
   average_score NUMERIC(3, 1) DEFAULT NULL,
   grade_letter VARCHAR(20) DEFAULT 'Chưa xếp loại',
   teacher_name VARCHAR(100),
@@ -117,6 +117,65 @@ CREATE TABLE IF NOT EXISTS grade_books (
 -- Bổ sung cột PBI-36 an toàn nếu bảng grade_books đã tồn tại từ trước
 ALTER TABLE grade_books ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ DEFAULT NULL;
 ALTER TABLE grade_books ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
+
+-- Ô chưa nhập phải là NULL, kể cả trên CSDL đã khởi tạo bằng phiên bản cũ.
+ALTER TABLE grade_books
+  ALTER COLUMN score_oral DROP DEFAULT,
+  ALTER COLUMN score_15m DROP DEFAULT,
+  ALTER COLUMN score_1hour DROP DEFAULT,
+  ALTER COLUMN score_mid_term DROP DEFAULT,
+  ALTER COLUMN score_final_term DROP DEFAULT;
+
+-- 6b. Bảng Đơn Phúc Khảo Điểm (grade_review_requests) - KAN-163 / PBI-46
+CREATE TABLE IF NOT EXISTS grade_review_requests (
+  id SERIAL PRIMARY KEY,
+  student_code VARCHAR(30) NOT NULL,
+  subject_name VARCHAR(50) NOT NULL,
+  semester VARCHAR(10) DEFAULT 'HK1',
+  school_year VARCHAR(20) DEFAULT '2024-2025',
+  reason TEXT DEFAULT '',
+  current_score NUMERIC(4, 1),
+  status VARCHAR(20) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+  reviewer_note TEXT,
+  reviewed_by VARCHAR(50),
+  reviewed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Đợt phúc khảo và dữ liệu xử lý bổ sung; các đơn cũ vẫn giữ lịch sử.
+CREATE TABLE IF NOT EXISTS grade_review_campaigns (
+  id SERIAL PRIMARY KEY,
+  title VARCHAR(120) NOT NULL,
+  semester VARCHAR(10) NOT NULL,
+  school_year VARCHAR(20) NOT NULL,
+  opens_at TIMESTAMPTZ NOT NULL,
+  closes_at TIMESTAMPTZ NOT NULL CHECK (closes_at > opens_at),
+  subject_names TEXT[] NOT NULL CHECK (cardinality(subject_names) > 0),
+  closed_at TIMESTAMPTZ
+);
+
+ALTER TABLE grade_review_requests
+  ADD COLUMN IF NOT EXISTS campaign_id INTEGER REFERENCES grade_review_campaigns(id),
+  ADD COLUMN IF NOT EXISTS grade_id INTEGER REFERENCES grade_books(id),
+  ADD COLUMN IF NOT EXISTS score_field VARCHAR(30),
+  ADD COLUMN IF NOT EXISTS student_user_id INTEGER,
+  ADD COLUMN IF NOT EXISTS expected_score NUMERIC(4,1),
+  ADD COLUMN IF NOT EXISTS proposed_score NUMERIC(4,1),
+  ADD COLUMN IF NOT EXISTS final_score NUMERIC(4,1),
+  ADD COLUMN IF NOT EXISTS workflow_state VARCHAR(24),
+  ADD COLUMN IF NOT EXISTS grader_id INTEGER,
+  ADD COLUMN IF NOT EXISTS original_grader_id INTEGER,
+  ADD COLUMN IF NOT EXISTS anonymized_work TEXT,
+  ADD COLUMN IF NOT EXISTS grading_note TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_grade_review_target
+  ON grade_review_requests (grade_id, score_field) WHERE campaign_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_grade_review_student_subject_score
+  ON grade_review_requests (student_code, subject_name, semester, school_year, score_field)
+  WHERE campaign_id IS NOT NULL;
+-- Chuyển các đơn cũ đang chờ thu phí sang nhận đơn miễn phí, giữ nguyên lịch sử giao dịch đã có.
+UPDATE grade_review_requests SET workflow_state = 'PENDING'
+WHERE campaign_id IS NOT NULL AND workflow_state = 'AWAITING_PAYMENT';
 
 -- 7. Bảng Điểm Danh Chuyên Cần (attendances)
 -- Nâng cấp UAT-06: hỗ trợ điểm danh 2 cấp (GVCN đầu giờ period=0 & GVBM theo tiết period=1..10)
@@ -165,6 +224,21 @@ CREATE TABLE IF NOT EXISTS tuitions (
   amount_paid NUMERIC(12, 2) DEFAULT 0.00,
   status VARCHAR(20) DEFAULT 'UNPAID',
   receipt_no VARCHAR(50)
+);
+
+-- Hạn đóng theo ngày Việt Nam; bản ghi cũ chưa đặt hạn giữ NULL.
+ALTER TABLE tuitions ADD COLUMN IF NOT EXISTS due_date DATE;
+CREATE INDEX IF NOT EXISTS idx_tuitions_due_date ON tuitions(due_date)
+  WHERE due_date IS NOT NULL;
+
+-- Mỗi tài khoản phụ huynh chỉ được nhận một bản tổng hợp mỗi ngày.
+CREATE TABLE IF NOT EXISTS tuition_reminder_deliveries (
+  parent_user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reminder_date DATE NOT NULL,
+  status VARCHAR(12) NOT NULL DEFAULT 'PROCESSING'
+    CHECK (status IN ('PROCESSING', 'SENT', 'FAILED', 'SKIPPED')),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (parent_user_id, reminder_date)
 );
 
 -- 10. Bảng Giao Dịch Thanh Toán VietQR & Đối Soát (payments)
@@ -403,6 +477,109 @@ FROM users u
 WHERE sc.class_name = '10A1'
   AND u.username = 'gvcn01'
   AND sc.homeroom_teacher_id IS NULL;
+
+-- -----------------------------------------------------------------------------
+-- MỞ RỘNG CÁC TRƯỜNG HỒ SƠ, NGHIỆP VỤ & BẢNG CÒN THIẾU (PBI-46, PBI-62, PROFILE AVATAR)
+-- Đảm bảo chạy idempotent trên cả DB mới lẫn DB Neon Production hiện có.
+-- -----------------------------------------------------------------------------
+
+-- 1. Mở rộng bảng users: hỗ trợ cập nhật ảnh đại diện (avatar_url), SĐT, địa chỉ, tiểu sử & thời điểm đăng nhập
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS avatar_url TEXT,
+  ADD COLUMN IF NOT EXISTS phone VARCHAR(20),
+  ADD COLUMN IF NOT EXISTS address TEXT,
+  ADD COLUMN IF NOT EXISTS bio TEXT,
+  ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+-- 2. Mở rộng bảng students: bổ sung email, SĐT học sinh, địa chỉ, CCCD/Định danh, ngày nhập học
+ALTER TABLE students
+  ADD COLUMN IF NOT EXISTS email VARCHAR(120),
+  ADD COLUMN IF NOT EXISTS phone VARCHAR(20),
+  ADD COLUMN IF NOT EXISTS address TEXT,
+  ADD COLUMN IF NOT EXISTS citizen_id VARCHAR(20),
+  ADD COLUMN IF NOT EXISTS admission_date DATE,
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+-- 3. Mở rộng bảng school_classes: phòng học chính, năm học, sĩ số tối đa, mô tả
+ALTER TABLE school_classes
+  ADD COLUMN IF NOT EXISTS room VARCHAR(50),
+  ADD COLUMN IF NOT EXISTS school_year VARCHAR(20) DEFAULT '2026-2027',
+  ADD COLUMN IF NOT EXISTS max_students INTEGER DEFAULT 45,
+  ADD COLUMN IF NOT EXISTS description TEXT,
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW(),
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+-- 4. Mở rộng bảng subjects: khối áp dụng, tổ bộ môn, môn bắt buộc, mô tả
+ALTER TABLE subjects
+  ADD COLUMN IF NOT EXISTS grade_level INTEGER,
+  ADD COLUMN IF NOT EXISTS department VARCHAR(80),
+  ADD COLUMN IF NOT EXISTS is_required BOOLEAN DEFAULT TRUE,
+  ADD COLUMN IF NOT EXISTS description TEXT,
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW(),
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+-- 5. Mở rộng bảng grade_books: kết quả nhận xét (Đ/CĐ), lời phê GVBM & thời điểm cập nhật
+ALTER TABLE grade_books
+  ADD COLUMN IF NOT EXISTS comment_result VARCHAR(10),
+  ADD COLUMN IF NOT EXISTS teacher_comment TEXT,
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+-- 6. Mở rộng bảng leave_requests: người duyệt, thời điểm duyệt, ghi chú duyệt & tệp minh chứng
+ALTER TABLE leave_requests
+  ADD COLUMN IF NOT EXISTS approved_by VARCHAR(100),
+  ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS review_note TEXT,
+  ADD COLUMN IF NOT EXISTS attachment_url TEXT;
+
+-- 7. Mở rộng bảng tuitions: hạn đóng học phí (due_date), mô tả khoản thu & timestamps
+ALTER TABLE tuitions
+  ADD COLUMN IF NOT EXISTS due_date DATE,
+  ADD COLUMN IF NOT EXISTS description TEXT,
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW(),
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+-- 8. Bảng Đơn phúc khảo điểm (PBI-46 - Lưu trữ PostgreSQL thay vì mảng bộ nhớ)
+CREATE TABLE IF NOT EXISTS grade_review_requests (
+  id SERIAL PRIMARY KEY,
+  student_code VARCHAR(30) NOT NULL,
+  student_name VARCHAR(120),
+  class_name VARCHAR(30),
+  subject_name VARCHAR(100) NOT NULL,
+  semester VARCHAR(20) DEFAULT 'HK1',
+  school_year VARCHAR(20) DEFAULT '2026-2027',
+  current_score NUMERIC(4,2),
+  expected_score NUMERIC(4,2),
+  reason TEXT NOT NULL,
+  status VARCHAR(20) DEFAULT 'PENDING',
+  reviewer_name VARCHAR(120),
+  review_note TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  reviewed_at TIMESTAMPTZ
+);
+
+-- 9. Bảng Quản lý Năm học & Học kỳ động (PBI-62 - Thay thế hằng số hardcode trên UI/API)
+CREATE TABLE IF NOT EXISTS academic_terms (
+  id SERIAL PRIMARY KEY,
+  school_year VARCHAR(20) NOT NULL,
+  semester VARCHAR(10) NOT NULL,
+  term_name VARCHAR(80) NOT NULL,
+  start_date DATE NOT NULL,
+  end_date DATE NOT NULL,
+  is_current BOOLEAN DEFAULT FALSE,
+  status VARCHAR(20) DEFAULT 'ACTIVE',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE (school_year, semester)
+);
+
+INSERT INTO academic_terms (school_year, semester, term_name, start_date, end_date, is_current, status) VALUES
+('2024-2025', 'HK1', 'Học kỳ I - Năm học 2024-2025', '2024-09-05', '2025-01-15', FALSE, 'CLOSED'),
+('2024-2025', 'HK2', 'Học kỳ II - Năm học 2024-2025', '2025-01-20', '2025-05-30', FALSE, 'CLOSED'),
+('2025-2026', 'HK1', 'Học kỳ I - Năm học 2025-2026', '2025-09-05', '2026-01-15', FALSE, 'CLOSED'),
+('2025-2026', 'HK2', 'Học kỳ II - Năm học 2025-2026', '2026-01-20', '2026-05-30', FALSE, 'CLOSED'),
+('2026-2027', 'HK1', 'Học kỳ I - Năm học 2026-2027', '2026-09-05', '2027-01-15', TRUE, 'ACTIVE'),
+('2026-2027', 'HK2', 'Học kỳ II - Năm học 2026-2027', '2027-01-20', '2027-05-30', FALSE, 'UPCOMING')
+ON CONFLICT (school_year, semester) DO NOTHING;
 
 
 -- #############################################################################

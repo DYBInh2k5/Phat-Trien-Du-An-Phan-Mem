@@ -284,6 +284,17 @@ describe('D. UnitOfWork transaction & AuditLogger recording (SD-02)', () => {
 // TESTS – F. GradeBookService.calculateTBM (PBI-32 Score Range Validation)
 // ============================================================
 describe('F. GradeBookService.calculateTBM – PBI-32 Kiểm tra biên điểm [0.0, 10.0]', () => {
+  // Kiểm thử trực tiếp hàm sản xuất để phát hiện hồi quy khi lưu điểm còn thiếu.
+  it('tính điểm theo hệ số thực tế và phân biệt điểm 0 với ô trống', () => {
+    assert.strictEqual(GradeBookService.calculateTBM({}).averageScore, null);
+    assert.strictEqual(GradeBookService.calculateTBM({ scoreOral2: 5 }).averageScore, 5);
+    assert.strictEqual(GradeBookService.calculateTBM({ scoreOral2: 0 }).averageScore, 0);
+    assert.strictEqual(GradeBookService.calculateTBM({
+      scoreOral: 10, scoreOral2: 10, score15m: 10, score15m2: 10,
+      score1Hour: 10, scoreMidTerm: 10, scoreFinalTerm: 10,
+    }).averageScore, 10);
+  });
+
   it('Điểm hợp lệ trong biên [0.0, 10.0] và giá trị null đều tính ĐTBmhk thành công', () => {
     const result = GradeBookService.calculateTBM({
       scoreOral: 0,
@@ -429,5 +440,74 @@ describe('H. Môn học Đánh giá bằng Nhận xét (Đ/CĐ) – KAN-150', ()
     assert.equal(saved.scoreOral, null);
     assert.equal(saved.gradeLetter, 'Đ');
     assert.equal(savedPayload.evaluationMode, 'COMMENT');
+  });
+});
+
+// ============================================================
+// TESTS – I. Đơn phúc khảo điểm PostgreSQL & Duyệt đơn (KAN-163 / PBI-46)
+// ============================================================
+describe('I. Đơn phúc khảo điểm (grade_review_requests) – KAN-163', () => {
+  it('submitReviewRequest lưu đơn qua GradeReviewRequestRepository và trả về trạng thái PENDING', async () => {
+    let createdPayload = null;
+    const service = new GradeBookService({
+      gradeBookRepo: {},
+      gradeReviewRequestRepo: {
+        create: async (data) => {
+          createdPayload = data;
+          return { id: 101, ...data, status: 'PENDING' };
+        },
+      },
+    });
+
+    const res = await service.submitReviewRequest({
+      studentCode: 'HS001',
+      subjectName: 'Toán',
+      semester: 'HK1',
+      reason: 'Nhờ thầy kiểm tra lại bài cuối kỳ',
+      currentScore: 7.5,
+    });
+
+    assert.equal(res.id, 101);
+    assert.equal(res.status, 'PENDING');
+    assert.equal(createdPayload.studentCode, 'HS001');
+  });
+
+  it('reviewGradeRequest duyệt / từ chối đơn hợp lệ và ghi AuditLogger', async () => {
+    let loggedAction = null;
+    const service = new GradeBookService({
+      gradeBookRepo: {},
+      gradeReviewRequestRepo: {
+        findById: async (id) => (id === 101 ? { id: 101, studentCode: 'HS001', status: 'PENDING' } : null),
+        updateReviewStatus: async (id, { status, reviewerNote, reviewedBy }) => ({
+          id,
+          status,
+          reviewerNote,
+          reviewedBy,
+        }),
+      },
+      auditLogger: {
+        log: (entry) => { loggedAction = entry.action; },
+      },
+    });
+
+    const approved = await service.reviewGradeRequest(
+      101,
+      { status: 'APPROVED', reviewerNote: 'Đã chấm lại và cộng 0.5đ' },
+      { username: 'gv.an', role: 'GV' }
+    );
+
+    assert.equal(approved.status, 'APPROVED');
+    assert.equal(approved.reviewedBy, 'gv.an');
+    assert.equal(loggedAction, 'APPROVE_GRADE_REVIEW');
+
+    await assert.rejects(
+      () => service.reviewGradeRequest(999, { status: 'REJECTED' }),
+      /Không tìm thấy đơn phúc khảo/
+    );
+
+    await assert.rejects(
+      () => service.reviewGradeRequest(101, { status: 'INVALID' }),
+      /Trạng thái xử lý đơn phúc khảo không hợp lệ/
+    );
   });
 });

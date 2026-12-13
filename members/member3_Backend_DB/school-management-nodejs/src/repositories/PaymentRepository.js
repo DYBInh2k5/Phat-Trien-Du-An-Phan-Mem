@@ -97,7 +97,7 @@ export class PaymentRepository {
       amount,
       paymentMethod = 'VIETQR',
       bankBin = '970422',
-      bankAccountNo = '0388888888',
+      bankAccountNo = '0981316779',
       status = 'OPEN',
       expiresAt,
       note = ''

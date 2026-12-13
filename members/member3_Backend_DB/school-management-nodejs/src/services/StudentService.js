@@ -1,3 +1,4 @@
+/** StudentService.js — Cập nhật sổ điểm học kỳ, nhóm HTQLLH / Codex, 10/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -9,7 +10,8 @@
  * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
  * Ngày cập nhật: 02/12/2026 (PBI-75: Chuyển sang Constructor DI & tiếp nhận ghi vết AuditLogger từ Controller)
  * Mô tả:
- *   - Quản lý hồ sơ học sinh, import hàng loạt, xóa an toàn có bắt lỗi ràng buộc khóa ngoại (FK).
+ *   - Quản lý hồ sơ học sinh, import { GradeBookService } from './GradeBookService.js';
+import hàng loạt, xóa an toàn có bắt lỗi ràng buộc khóa ngoại (FK).
  *   - Tự động tính điểm GPA tổng hợp và xếp loại học lực theo Thông tư 22.
  *   - Không import trực tiếp Repository hay AuditLogger; toàn bộ nhận qua Constructor DI.
  * ==============================================================================
@@ -205,33 +207,79 @@ export class StudentService {
   }
 
   /**
-   * Tạo mới một học sinh kèm tự động xếp loại học lực theo GPA
+   * Tạo mới một học sinh kèm tự động xếp loại học lực theo GPA và ghi nhật ký kiểm toán
    * @async
    * @param {Object} data - Thông tin học sinh mới
+   * @param {Object|null} [userContext=null] - Tài khoản người thực hiện
    * @returns {Promise<Object>}
    */
-  async createStudent(data) {
+  async createStudent(data, userContext = null) {
     const payload = { ...data };
     if (payload.gpa != null) {
       payload.academicRank = this.evaluateAcademicRank(payload.gpa);
     }
-    return await this.studentRepo.create(payload);
+    const created = await this.studentRepo.create(payload);
+
+    if (this.auditLogger?.log) {
+      this.auditLogger.log({
+        action: 'CREATE_STUDENT',
+        user: userContext?.username ?? 'bgh',
+        role: userContext?.role ?? 'BGH',
+        entity: 'students',
+        entityId: created?.student_code || created?.studentCode || payload.studentCode,
+        newValue: {
+          studentCode: created?.student_code || payload.studentCode,
+          fullName: created?.full_name || payload.fullName,
+          className: created?.class_name || payload.className,
+          status: created?.status || payload.status,
+        },
+      });
+    }
+
+    return created;
   }
 
   /**
-   * Cập nhật thông tin học sinh và tự động tính lại học lực nếu GPA thay đổi
+   * Cập nhật thông tin học sinh, tự động tính lại học lực nếu GPA thay đổi và ghi nhật ký kiểm toán
    * @async
    * @param {number|string} id - ID hoặc student_code
    * @param {Object} data - Trường cập nhật
+   * @param {Object|null} [userContext=null] - Tài khoản người thực hiện
    * @returns {Promise<Object>}
    */
-  async updateStudent(id, data) {
+  async updateStudent(id, data, userContext = null) {
     const existing = await this.getStudentById(id);
     const updatedData = { ...existing, ...data };
+    // Không ép kiểm tra version cũ của bản ghi DB nếu client không chủ động gửi version lên
+    if (data.version === undefined) {
+      delete updatedData.version;
+    }
     if (updatedData.gpa != null) {
       updatedData.academicRank = this.evaluateAcademicRank(updatedData.gpa);
     }
-    return await this.studentRepo.update(id, updatedData);
+    const updated = await this.studentRepo.update(id, updatedData);
+
+    if (this.auditLogger?.log) {
+      this.auditLogger.log({
+        action: 'UPDATE_STUDENT',
+        user: userContext?.username ?? 'bgh',
+        role: userContext?.role ?? 'BGH',
+        entity: 'students',
+        entityId: existing?.student_code || existing?.studentCode || String(id),
+        previousValue: {
+          fullName: existing?.full_name || existing?.fullName,
+          className: existing?.class_name || existing?.className,
+          status: existing?.status,
+        },
+        newValue: {
+          fullName: updated?.full_name || updated?.fullName,
+          className: updated?.class_name || updated?.className,
+          status: updated?.status,
+        },
+      });
+    }
+
+    return updated;
   }
 
   /**
@@ -249,16 +297,19 @@ export class StudentService {
 
     let sum = 0;
     let count = 0;
-    for (const gb of grades) {
-      if (gb.average_score != null) {
-        sum += parseFloat(gb.average_score);
+    for (const row of grades) {
+      // Tính GPA từ điểm số của từng môn; bỏ qua ô trống và kết quả nhận xét.
+      const gb = GradeBookService.recalculateStoredGrade(row);
+      const average = gb.average_score ?? gb.averageScore;
+      if (average != null && Number.isFinite(parseFloat(average)) && !['Đ', 'CĐ'].includes(gb.grade_letter ?? gb.gradeLetter)) {
+        sum += parseFloat(average);
         count++;
       }
     }
 
     if (count > 0) {
       const gpa = Math.round((sum / count) * 10) / 10;
-      const academicRank = this.evaluateAcademicRank(gpa);
+      const academicRank = StudentService.evaluateAcademicRank(gpa);
       return await this.studentRepo.update(studentId, { ...student, gpa, academicRank });
     }
 

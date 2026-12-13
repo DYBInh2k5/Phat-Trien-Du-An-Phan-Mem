@@ -88,7 +88,7 @@ function getDateLabel(weekStart, dayOfWeek) {
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function SlotCell({ slot }) {
+function SlotCell({ slot, isTeacherView = false }) {
   if (!slot) {
     return (
       <div className="h-full bg-[#f8fafc] rounded flex items-center justify-center min-h-[80px]">
@@ -102,8 +102,8 @@ function SlotCell({ slot }) {
       <p className="text-label-sm font-semibold text-[#1e40af] leading-tight line-clamp-2">
         {slot.subjectName}
       </p>
-      <p className="text-[11px] text-[#475569] leading-tight line-clamp-1">
-        {slot.teacherName}
+      <p className="text-[11px] font-medium text-[#334155] leading-tight line-clamp-1">
+        {isTeacherView && slot.classId ? `Lớp ${slot.classId}` : slot.teacherName}
       </p>
       <div className="flex items-center gap-1 mt-auto flex-wrap">
         <span className="inline-block text-[10px] font-medium bg-white text-[#334155] border border-[#e2e8f0] px-1.5 py-0.5 rounded leading-none">
@@ -122,6 +122,7 @@ function SlotCell({ slot }) {
 export default function TimetablePage() {
   const { role, user } = useAuth();
   const isGVCN = role === ROLES.GVCN;
+  const isGV = role === ROLES.GV;
 
   const WEEK_OPTIONS = useMemo(() => generateWeekOptions(), []);
   const defaultWeek = WEEK_OPTIONS[0]?.value ?? formatDateISO(getMondayOfWeek(new Date()));
@@ -140,10 +141,11 @@ export default function TimetablePage() {
     }
   }, [isGVCN, user?.className]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Fetch data khi class hoặc week thay đổi
+  // Fetch data khi class hoặc week thay đổi (GVBM tự động lấy lịch giảng dạy cá nhân)
   useEffect(() => {
-    const classId = selectedClass || (isGVCN ? user?.className : null);
-    if (!classId || !selectedWeek) return;
+    const classId = isGV ? '' : (selectedClass || (isGVCN ? user?.className : null));
+    if (!isGV && (!classId || !selectedWeek)) return;
+    if (!selectedWeek) return;
 
     let cancelled = false;
     setIsLoading(true);
@@ -154,11 +156,12 @@ export default function TimetablePage() {
         if (cancelled) return;
         const map = {};
         (Array.isArray(templates) ? templates : []).forEach((s) => {
-          map[`${s.dayOfWeek}_${s.period}`] = {
+          map[`${s.dayOfWeek ?? s.day_of_week}_${s.period}`] = {
+            classId:     s.class_id || s.classId || '',
             subjectName: s.subject_name || s.subjectName || '',
             teacherName: s.teacher_name || s.teacherName || '',
-            room: s.room || '',
-            timeRange: PERIOD_TIMES[s.period] || '',
+            room:        s.room || '',
+            timeRange:   PERIOD_TIMES[s.period] || '',
           };
         });
         setSlotMap(map);
@@ -171,11 +174,11 @@ export default function TimetablePage() {
       });
 
     return () => { cancelled = true; };
-  }, [selectedClass, selectedWeek]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedClass, selectedWeek, isGV]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Load classes cho non-GVCN lần đầu (lấy class list từ API)
+  // Chỉ BGH cần tải danh sách toàn bộ lớp để chọn trên dropdown
   useEffect(() => {
-    if (isGVCN) return;
+    if (isGVCN || isGV) return;
     fetchClasses()
       .then((data) => {
         if (Array.isArray(data) && data.length > 0) {
@@ -187,7 +190,7 @@ export default function TimetablePage() {
         }
       })
       .catch(() => {});
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isGVCN, isGV]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const displayClass = isGVCN ? (user?.className ?? selectedClass) : selectedClass;
 
@@ -197,9 +200,13 @@ export default function TimetablePage() {
       {/* ── Page header ──────────────────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-headline-md font-semibold text-[#0f172a]">Thời khóa biểu</h1>
+          <h1 className="text-headline-md font-semibold text-[#0f172a]">
+            {isGV ? 'Lịch giảng dạy của tôi' : 'Thời khóa biểu'}
+          </h1>
           <p className="text-body-sm text-[#64748b] mt-0.5">
-            Lịch học theo lớp và tuần học
+            {isGV
+              ? 'Chỉ hiển thị các tiết và lớp bạn được phân công giảng dạy trong tuần'
+              : 'Lịch học theo lớp và tuần học'}
           </p>
         </div>
       </div>
@@ -208,12 +215,17 @@ export default function TimetablePage() {
       <div className="bg-white rounded-lg border border-[#e2e8f0] shadow-elevation-1 px-4 py-3">
         <div className="flex flex-wrap items-center gap-4">
 
-          {/* Class selector */}
+          {/* Class / Teacher scope indicator */}
           <div className="flex items-center gap-2">
             <label htmlFor="class-select" className="text-label-sm font-medium text-[#475569] whitespace-nowrap">
-              Lớp học:
+              {isGV ? 'Giáo viên:' : 'Lớp học:'}
             </label>
-            {isGVCN ? (
+            {isGV ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#eff4ff] text-[#004ac6] border border-[#c3c6d7] text-body-sm font-semibold">
+                <span className="material-symbols-outlined text-[16px]">lock</span>
+                {user?.fullName || 'Giáo viên bộ môn'}
+              </span>
+            ) : isGVCN ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#eff4ff] text-[#004ac6] border border-[#c3c6d7] text-body-sm font-semibold">
                 <span className="material-symbols-outlined text-[16px]">lock</span>
                 {displayClass || 'Chưa phân công'}
@@ -342,7 +354,7 @@ export default function TimetablePage() {
                           key={day.dayOfWeek}
                           className="px-2 py-2 border-r border-[#f1f5f9] last:border-r-0 align-top"
                         >
-                          <SlotCell slot={slot} />
+                          <SlotCell slot={slot} isTeacherView={isGV} />
                         </td>
                       );
                     })}
