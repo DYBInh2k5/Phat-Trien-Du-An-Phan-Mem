@@ -1,5 +1,14 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
-import { fetchScheduleTemplates } from '../../api/stubs.js';
+/**
+ * Tầng giao diện React. Lịch tuần của học sinh và các hồ sơ phụ huynh được phép xem.
+ * Tác giả: Nhóm HTQLLH / Codex, cập nhật 13/12/2026.
+ */
+import { useState, useEffect, useMemo } from 'react';
+import { fetchSchedulePageData } from '../../api/stubs.js';
+import { apiClient } from '../../api/client.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { useSemester } from '../../context/SemesterContext.jsx';
+import { ROLES } from '../../constants/roles.js';
+import { schoolToday, schoolWeekOptions, schoolWeekStart, shiftSchoolDate } from '../../utils/schoolCalendar.js';
 
 const DAYS = [
   { dayOfWeek: 1, label: 'Thứ Hai' },
@@ -15,100 +24,89 @@ const PERIOD_TIMES = {
   7: '13:50 – 14:35', 8: '14:40 – 15:25', 9: '15:30 – 16:15', 10: '16:20 – 17:05',
 };
 
-/** Tính Thứ Hai của tuần chứa ngày `d` */
-function getMondayOf(d) {
-  const date = new Date(d);
-  const day = date.getDay(); // 0=CN, 1=T2...6=T7
-  const diff = day === 0 ? -6 : 1 - day;
-  date.setDate(date.getDate() + diff);
-  return date;
-}
-
-/** Format date → "YYYY-MM-DD" */
-function toYMD(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-/** Tạo label "Tuần DD/MM – DD/MM/YYYY" */
-function buildWeekLabel(mondayStr) {
-  const [y, m, d] = mondayStr.split('-').map(Number);
-  const mon = new Date(y, m - 1, d);
-  const fri = new Date(y, m - 1, d + 4);
-  const fmt = (dt) => `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`;
-  return `Tuần ${fmt(mon)}–${fmt(fri)}/${fri.getFullYear()}`;
-}
-
-function buildWeekOptions() {
-  const options = [{ value: '2024-11-11', label: 'Tuần 11–15/11/2024' }];
-  const today = new Date();
-  const thisMonday = getMondayOf(today);
-  for (let i = 0; i < 4; i++) {
-    const mon = new Date(thisMonday);
-    mon.setDate(thisMonday.getDate() - i * 7);
-    const val = toYMD(mon);
-    if (val !== '2024-11-11') {
-      options.push({ value: val, label: buildWeekLabel(val) });
-    }
-  }
-  return options;
-}
-
-const WEEK_OPTIONS = buildWeekOptions();
-
+/**
+ * Định dạng ngày cho cột lịch.
+ * @param {string} weekStart - Ngày thứ Hai của tuần.
+ * @param {number} dayOfWeek - Chỉ số ngày, thứ Hai là 1.
+ * @returns {string} Ngày và tháng.
+ */
 function getDateLabel(weekStart, dayOfWeek) {
-  const [y, m, d] = weekStart.split('-').map(Number);
-  const base = new Date(y, m - 1, d);
-  base.setDate(base.getDate() + (dayOfWeek - 1));
-  return `${String(base.getDate()).padStart(2,'0')}/${String(base.getMonth()+1).padStart(2,'0')}`;
+  const [, month, day] = shiftSchoolDate(weekStart, dayOfWeek - 1).split('-');
+  return day + '/' + month;
 }
 
+/**
+ * Hiển thị và in thời khóa biểu của lớp được máy chủ xác định.
+ * @returns {JSX.Element} Lịch tuần, bộ chọn học sinh khi là phụ huynh và thao tác in.
+ */
 export default function StudentSchedulePage() {
-  const [selectedWeek, setSelectedWeek] = useState('2024-11-11');
-  const [timetableSlots, setTimetableSlots] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const CLASS_ID = '10A1';
-  const printRef = useRef(null);
+  const { role, user } = useAuth();
+  const { startDate, endDate } = useSemester() ?? {};
+  const isParent = role === ROLES.PH;
+  const currentWeek = schoolWeekStart(schoolToday());
+  const weekOptions = useMemo(() => schoolWeekOptions(startDate, endDate, currentWeek),
+    [startDate, endDate, currentWeek]);
+  const [weekChoice, setWeekChoice] = useState('');
+  const [studentChoice, setStudentChoice] = useState('');
+  const [links, setLinks] = useState(null);
+  const [schedule, setSchedule] = useState(null);
+  const selectedWeek = weekOptions.some(({ value }) => value === weekChoice) ? weekChoice
+    : weekOptions.find(({ value }) => value === currentWeek)?.value ?? weekOptions[0]?.value ?? currentWeek;
+
+  const activeLinks = links?.userId === user?.id ? links : null;
+  const students = activeLinks?.students ?? [];
+  const studentCode = students.find((student) => student.studentCode === studentChoice)?.studentCode ?? students[0]?.studentCode;
+  const activeSchedule = schedule?.userId === user?.id && schedule?.week === selectedWeek
+    && schedule?.studentCode === studentCode ? schedule : null;
+  const error = activeLinks?.error || activeSchedule?.error;
+  const noStudent = isParent && activeLinks && !students.length;
+  const loading = !error && !noStudent && !activeSchedule;
+  const classId = activeSchedule?.data?.classId;
+  const weekLabel = weekOptions.find(({ value }) => value === selectedWeek)?.label ?? '';
 
   useEffect(() => {
-    setLoading(true);
-    fetchScheduleTemplates(CLASS_ID)
-      .then((templates) => {
-        // Map API shape → UI shape; weekStart comes from selectedWeek at render time
-        const mapped = (templates || []).map(slot => ({
-          classId: slot.classId ?? CLASS_ID,
-          dayOfWeek: slot.dayOfWeek,
-          period: slot.period,
-          subjectName: slot.subjectName,
-          teacherName: slot.teacherName,
-          room: slot.room,
-          // weekStart and timeRange computed in slotMap below
-        }));
-        setTimetableSlots(mapped);
-      })
-      .catch(() => setTimetableSlots([]))
-      .finally(() => setLoading(false));
-  }, []);
+    if (!isParent) return;
+    let active = true;
+    const userId = user?.id;
+    apiClient('/parents/me/students')
+      .then(({ data }) => { if (active) setLinks({ userId, students: data }); })
+      .catch((err) => { if (active) setLinks({ userId, error: err.message }); });
+    return () => { active = false; };
+  }, [isParent, user?.id]);
+
+  useEffect(() => {
+    if (isParent && !studentCode) return;
+    let active = true;
+    const request = { userId: user?.id, week: selectedWeek, studentCode };
+    fetchSchedulePageData('', selectedWeek, studentCode)
+      .then((data) => { if (active) setSchedule({ ...request, data }); })
+      .catch((err) => { if (active) setSchedule({ ...request, error: err.message }); });
+    return () => { active = false; };
+  }, [selectedWeek, studentCode, isParent, user?.id]);
 
   const slotMap = useMemo(() => {
     const map = {};
-    timetableSlots.forEach(s => {
-      // Templates don't have weekStart — match by dayOfWeek+period only
-      const key = `${s.dayOfWeek}_${s.period}`;
-      map[key] = {
-        ...s,
-        weekStart: selectedWeek,
-        timeRange: PERIOD_TIMES[s.period] ?? '',
+    for (const slot of activeSchedule?.data?.slots ?? []) {
+      const date = shiftSchoolDate(selectedWeek, slot.dayOfWeek - 1);
+      if ((startDate && date < startDate) || (endDate && date > endDate)) continue;
+      map[slot.dayOfWeek + '_' + slot.period] = {
+        ...slot,
+        timeRange: slot.timeRange || PERIOD_TIMES[slot.period] || '',
       };
-    });
+    }
     return map;
-  }, [timetableSlots, selectedWeek]);
+  }, [activeSchedule, selectedWeek, startDate, endDate]);
 
   const totalSlots = Object.keys(slotMap).length;
-  const weekLabel = WEEK_OPTIONS.find(w => w.value === selectedWeek)?.label ?? '';
+  const rooms = new Set(Object.values(slotMap).map((slot) => slot.room).filter(Boolean));
 
+  /**
+   * In lịch hiện tại với tiêu đề dùng đúng lớp và tuần.
+   * @returns {void}
+   */
   const handlePrint = () => {
     const prevTitle = document.title;
-    document.title = `Thời Khóa Biểu – Lớp ${CLASS_ID} – ${weekLabel}`;
+    document.title = 'Thời khóa biểu – Lớp ' + classId + ' – ' + weekLabel;
     window.print();
     document.title = prevTitle;
   };
@@ -119,14 +117,23 @@ export default function StudentSchedulePage() {
       <div className="flex items-start justify-between flex-wrap gap-3 no-print">
         <div>
           <h1 className="text-headline-md font-semibold text-[#0f172a]">Thời Khóa Biểu</h1>
-          <p className="text-body-sm text-[#64748b] mt-0.5">Lớp 10A1 · Phòng học cố định: P.302 (Tòa nhà B)</p>
+          <p className="text-body-sm text-[#64748b] mt-0.5">{classId ? 'Lớp ' + classId : 'Lịch học do nhà trường xếp theo tuần'}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <select value={selectedWeek} onChange={e => setSelectedWeek(e.target.value)}
+        <div className="flex flex-wrap items-center gap-2">
+          {isParent && students.length > 0 && (
+            <select aria-label="Học sinh đang xem" value={studentCode}
+              onChange={(event) => setStudentChoice(event.target.value)}
+              className="max-w-full min-w-0 rounded-lg border border-[#e2e8f0] bg-white px-3 py-2 text-body-sm">
+              {students.map((student) => (
+                <option key={student.studentCode} value={student.studentCode}>{student.studentName} · {student.className}</option>
+              ))}
+            </select>
+          )}
+          <select aria-label="Tuần học" value={selectedWeek} onChange={e => setWeekChoice(e.target.value)}
             className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-sm text-[#0f172a] bg-white focus:outline-none focus:border-[#004ac6]">
-            {WEEK_OPTIONS.map(w => <option key={w.value} value={w.value}>{w.label}</option>)}
+            {weekOptions.map(w => <option key={w.value} value={w.value}>{w.label}</option>)}
           </select>
-          <button type="button" onClick={handlePrint}
+          <button type="button" onClick={handlePrint} disabled={!classId}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#e2e8f0] bg-white text-body-sm font-medium text-[#0f172a] hover:bg-[#f8fafc] transition-colors">
             <span className="material-symbols-outlined text-[18px] text-[#004ac6]">print</span>
             In lịch biểu
@@ -140,7 +147,7 @@ export default function StudentSchedulePage() {
           { label: 'Tổng tiết tuần', value: totalSlots, icon: 'hourglass_top', sub: 'tiết học' },
           { label: 'Tiết sáng', value: Object.values(slotMap).filter(s => s.period <= 5).length, icon: 'wb_sunny', sub: 'tiết (1–5)' },
           { label: 'Tiết chiều', value: Object.values(slotMap).filter(s => s.period > 5).length, icon: 'wb_twilight', sub: 'tiết (6–10)' },
-          { label: 'Phòng học', value: 'P.302', icon: 'meeting_room', sub: 'Tòa nhà B' },
+          { label: 'Phòng học', value: rooms.size === 1 ? [...rooms][0] : rooms.size || '—', icon: 'meeting_room', sub: rooms.size > 1 ? 'phòng trong tuần' : '' },
         ].map(k => (
           <div key={k.label} className="bg-white rounded-xl border border-[#e2e8f0] shadow-elevation-1 p-4">
             <div className="flex items-center justify-between mb-2">
@@ -154,20 +161,26 @@ export default function StudentSchedulePage() {
       </div>
 
       {/* Timetable grid */}
-      <div ref={printRef} className="print-area bg-white rounded-xl border border-[#e2e8f0] shadow-elevation-1 overflow-hidden">
+      <div className="print-area bg-white rounded-xl border border-[#e2e8f0] shadow-elevation-1 overflow-hidden">
         {/* Print-only header */}
         <div className="hidden print:block px-6 py-4 border-b border-[#e2e8f0]">
-          <h2 className="text-lg font-bold text-[#0f172a]">THỜI KHÓA BIỂU – LỚP {CLASS_ID}</h2>
-          <p className="text-sm text-[#475569] mt-0.5">{weekLabel} · Phòng học cố định: P.302 (Tòa nhà B)</p>
+          <h2 className="text-lg font-bold text-[#0f172a]">THỜI KHÓA BIỂU – LỚP {classId}</h2>
+          <p className="text-sm text-[#475569] mt-0.5">{weekLabel}</p>
         </div>
 
-        {loading ? (
+        {error || noStudent ? (
+          <p role={error ? 'alert' : 'status'} className="px-5 py-8 text-center text-body-sm text-[#475569]">
+            {error || 'Tài khoản chưa có học sinh được cấp quyền xem thời khóa biểu.'}
+          </p>
+        ) : loading ? (
           /* Loading skeleton */
           <div className="p-6 space-y-3">
             {[...Array(5)].map((_, i) => (
               <div key={i} className="h-10 bg-[#f1f5f9] rounded animate-pulse" />
             ))}
           </div>
+        ) : !totalSlots ? (
+          <p role="status" className="px-5 py-8 text-center text-body-sm text-[#475569]">Không có tiết học nào trong tuần này.</p>
         ) : (
           <div className="overflow-auto print:overflow-visible" style={{ maxHeight: 'calc(100vh - 280px)' }}>
             <table className="w-full border-collapse text-body-sm" style={{ minWidth: '700px' }}>

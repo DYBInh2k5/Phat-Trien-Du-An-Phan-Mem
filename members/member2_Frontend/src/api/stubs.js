@@ -70,19 +70,19 @@ export const fetchGradeBook = async (studentCode, className, subjectName) => {
   return null;
 };
 
+/**
+ * Đọc điểm danh theo lớp, ngày và tiết. Mảng rỗng nghĩa là chưa ghi nhận điểm danh.
+ * @param {string} className - Tên lớp.
+ * @param {string} attDate - Ngày điểm danh dạng YYYY-MM-DD.
+ * @param {number} period - Tiết học hoặc 0 cho lượt đầu giờ.
+ * @returns {Promise<Object[]>} Dữ liệu đã lưu từ API.
+ * @throws {Error} Khi yêu cầu thất bại hoặc dữ liệu trả về sai định dạng.
+ */
 export const fetchAttendance = async (className, attDate, period) => {
-  try {
-    const qParts = [];
-    if (className) qParts.push(`className=${encodeURIComponent(className)}`);
-    if (attDate) qParts.push(`attDate=${encodeURIComponent(attDate)}`);
-    if (period != null && period !== '') qParts.push(`period=${encodeURIComponent(period)}`);
-    const qStr = qParts.length > 0 ? `?${qParts.join('&')}` : '';
-    const data = await apiClient(`/attendance${qStr}`);
-    if (Array.isArray(data) && data.length > 0) return data;
-  } catch {
-    console.info('[API Fallback] Không lấy được điểm danh từ PostgreSQL, dùng mockData.');
-  }
-  return null;
+  const params = new URLSearchParams({ className, attDate, period });
+  const data = await apiClient(`/attendance?${params}`);
+  if (!Array.isArray(data)) throw new Error('Dữ liệu điểm danh trả về không hợp lệ.');
+  return data;
 };
 
 /**
@@ -415,21 +415,36 @@ export const handleLoginSubmit = async ({ username, password, role }) => {
 };
 
 export const handleSaveGrades = createStub('handleSaveGrades', '/gradebook/save');
-export const handleSaveAttendance = createStub('handleSaveAttendance', '/attendance/save');
+/**
+ * Lưu điểm danh và chỉ xác nhận khi máy chủ báo đã lưu đủ số bản ghi.
+ * @param {Object} payload - Lớp, ngày, tiết và danh sách điểm danh.
+ * @returns {Promise<Object>} Kết quả lưu từ API.
+ * @throws {Error} Khi không lưu được hoặc máy chủ chưa xác nhận toàn bộ danh sách.
+ */
+export const handleSaveAttendance = async (payload) => {
+  const result = await apiClient('/attendance/save', { method: 'POST', body: payload });
+  if (!result?.success || result.count !== payload.entries.length) {
+    throw new Error('Máy chủ chưa xác nhận lưu đầy đủ điểm danh.');
+  }
+  return result;
+};
 export const handleSendNotification = createStub('handleSendNotification', '/notifications/send');
 export const handleExportReport = createStub('handleExportReport', '/reports/export');
 
 // ── Schedule API ─────────────────────────────────────────────────────────────
 
 /**
- * Lấy dữ liệu trang ScheduleAdmin: slots, allWeekSlots, classes, subjects, teacherNames.
- * @param {string} classId
+ * Lấy lịch tuần theo quyền của tài khoản đang đăng nhập.
+ * @param {string} classId - Lớp BGH chọn hoặc chuỗi rỗng cho phạm vi suy ra từ phiên.
  * @param {string} weekStart - YYYY-MM-DD
+ * @param {string} [studentCode] - Học sinh liên kết phụ huynh đang chọn.
+ * @returns {Promise<Object>} Các tiết trong tuần và danh mục nếu là BGH.
  */
-export const fetchSchedulePageData = async (classId, weekStart) => {
-  const data = await apiClient(
-    `/schedules?classId=${encodeURIComponent(classId)}&weekStart=${encodeURIComponent(weekStart)}`
-  );
+export const fetchSchedulePageData = async (classId, weekStart, studentCode) => {
+  const params = new URLSearchParams({ weekStart });
+  if (classId) params.set('classId', classId);
+  if (studentCode) params.set('studentCode', studentCode);
+  const data = await apiClient(`/schedules?${params}`);
   if (!data?.success) throw new Error(data?.message || 'Lỗi khi tải dữ liệu thời khóa biểu');
   return data;
 };

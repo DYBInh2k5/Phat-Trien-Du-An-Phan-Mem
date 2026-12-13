@@ -1,4 +1,4 @@
-/** Tầng nghiệp vụ ứng dụng. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
+/** Tầng nghiệp vụ ứng dụng. Chuẩn hóa trạng thái trước khi lưu điểm danh cả lớp, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -96,13 +96,12 @@ export class AttendanceService {
   }
 
   /**
-   * Chuẩn hóa và lưu một bản ghi điểm danh (tự động đưa lateMinutes về 0 nếu không phải LATE)
-   * @async
+   * Chuẩn hóa một bản ghi điểm danh, xóa số phút đi trễ khi không còn trạng thái LATE.
    * @param {Object} attendance - Dữ liệu điểm danh đầu vào
-   * @returns {Promise<Object>}
+   * @returns {Object} Bản ghi chuẩn hóa trước khi ghi PostgreSQL.
    * @throws {Error} Khi thiếu mã học sinh (studentCode)
    */
-  async saveAttendance(attendance) {
+  normalizeAttendance(attendance) {
     const normalized = {
       studentCode:  attendance.studentCode  || attendance.student_code,
       studentName:  attendance.studentName  || attendance.student_name  || '',
@@ -120,22 +119,26 @@ export class AttendanceService {
       throw new Error(`Thiếu studentCode. Dữ liệu nhận được: ${JSON.stringify(attendance)}`);
     }
     if (normalized.status !== 'LATE') normalized.lateMinutes = 0;
-
-    return await this.attendanceRepo.upsert(normalized);
+    return normalized;
   }
 
   /**
-   * Lưu đồng loạt danh sách điểm danh của cả lớp
+   * Lưu một bản ghi điểm danh theo ngày và tiết.
+   * @param {Object} attendance - Dữ liệu điểm danh đầu vào.
+   * @returns {Promise<Object>} Bản ghi đã lưu.
+   * @throws {Error} Khi dữ liệu không hợp lệ hoặc PostgreSQL từ chối ghi.
+   */
+  async saveAttendance(attendance) {
+    return this.attendanceRepo.upsert(this.normalizeAttendance(attendance));
+  }
+
+  /**
+   * Chuẩn hóa cả danh sách rồi lưu một lượt để xử lý lỗi trước khi ghi.
    * @async
    * @param {Array<Object>} attendanceList - Mảng bản ghi điểm danh
    * @returns {Promise<Array<Object>>}
    */
   async saveAllAttendance(attendanceList) {
-    const results = [];
-    for (const att of attendanceList) {
-      const saved = await this.saveAttendance(att);
-      results.push(saved);
-    }
-    return results;
+    return this.attendanceRepo.upsertAll(attendanceList.map((attendance) => this.normalizeAttendance(attendance)));
   }
 }

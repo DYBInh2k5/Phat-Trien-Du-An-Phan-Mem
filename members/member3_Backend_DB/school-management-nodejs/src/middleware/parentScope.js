@@ -1,7 +1,7 @@
 /** Tầng kiểm soát phạm vi HTTP. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * Ràng buộc đối tượng học sinh đối với phiên phụ huynh tại tầng HTTP.
- * Tác giả: Nhóm HTQLLH / Codex, 12/12/2026.
+ * Tác giả: Nhóm HTQLLH / Codex, cập nhật 13/12/2026 cho lịch tuần của học sinh liên kết.
  */
 const safe = new Set([
   'POST /api/auth/logout', 'GET /api/communication/students', 'GET /api/auth/me', 'PUT /api/auth/profile', 'POST /api/auth/change-password',
@@ -11,7 +11,7 @@ const safe = new Set([
 ]);
 const scoped = new Set([
   'GET /api/gradebook', 'GET /api/attendance/me', 'GET /api/attendance/warnings', 'GET /api/tuition', 'GET /api/conduct-records',
-  'GET /api/exams', 'GET /api/leave-requests', 'POST /api/leave-requests',
+  'GET /api/exams', 'GET /api/schedules', 'GET /api/leave-requests', 'POST /api/leave-requests',
   'GET /api/communication/messages', 'POST /api/communication/messages',
 ]);
 

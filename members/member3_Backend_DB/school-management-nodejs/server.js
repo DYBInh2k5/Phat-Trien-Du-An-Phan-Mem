@@ -607,7 +607,8 @@ app.patch('/api/dashboard/gvcn/leave-requests/:id', authenticateToken, homeroomW
 
 // 10. Schedule Routes
 app.get('/api/schedules/templates', authenticateToken, resolveGvcnClass, (req, res) => scheduleController.getTemplates(req, res));
-app.get('/api/schedules', authenticateToken, resolveGvcnClass, (req, res) => scheduleController.getSchedulePageData(req, res));
+// HS lấy lớp từ hồ sơ đã xác thực, PH lấy lớp từ liên kết do middleware quyền kiểm tra.
+app.get('/api/schedules', authenticateToken, resolveOwnStudent, resolveGvcnClass, (req, res) => scheduleController.getSchedulePageData(req, res));
 app.post('/api/schedules', authenticateToken, requireBGH, (req, res) => scheduleController.saveSlot(req, res));
 app.delete('/api/schedules', authenticateToken, requireBGH, (req, res) => scheduleController.deleteSlot(req, res));
 

@@ -16,6 +16,8 @@
  */
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useSemester } from '../../context/SemesterContext.jsx';
+import { schoolToday, schoolWeekStart as mondayOf, shiftSchoolDate as addDays } from '../../utils/schoolCalendar.js';
 import Modal from '../../components/shared/Modal.jsx';
 import {
   fetchSchedulePageData,
@@ -29,29 +31,13 @@ const DAY_LABELS = { 1: 'Thứ Hai', 2: 'Thứ Ba', 3: 'Thứ Tư', 4: 'Thứ N�
 const DAYS    = [1, 2, 3, 4, 5];
 const PERIODS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-/** Ngày thứ Hai của tuần hiện tại, format YYYY-MM-DD */
-function currentWeekStart() {
-  const d = new Date();
-  const day = d.getDay(); // 0=Sun
-  const diff = day === 0 ? -6 : 1 - day; // adjust to Monday
-  d.setDate(d.getDate() + diff);
-  return d.toISOString().slice(0, 10);
-}
-
 /** Format YYYY-MM-DD → DD/MM/YYYY */
 function fmtDate(iso) {
   const [y, m, d] = iso.split('-');
   return `${d}/${m}/${y}`;
 }
 
-/** Tính ngày cuối tuần (Sunday) từ weekStart */
-function weekEnd(weekStart) {
-  const d = new Date(weekStart);
-  d.setDate(d.getDate() + 6);
-  return d.toISOString().slice(0, 10);
-}
-
-const EMPTY_FORM = { subjectName: '', teacherName: '', room: '' };
+const EMPTY_FORM = { subjectName: '', teacherUserId: '', room: '' };
 
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
 
@@ -68,19 +54,35 @@ function SkeletonCell() {
  * @returns {JSX.Element} Lưới thời khóa biểu và biểu mẫu chỉnh tiết học.
  */
 export default function ScheduleAdminPage() {
-  const [weekStart, setWeekStart] = useState(currentWeekStart);
+  const { id, startDate, endDate } = useSemester() ?? {};
+  const [selectedClass, setSelectedClass] = useState('');
+  // Giữ lớp đang xem, đồng thời đóng biểu mẫu của kỳ trước khi đổi kỳ.
+  return <ScheduleWithinTerm selectedClass={selectedClass} setSelectedClass={setSelectedClass} key={`${id ?? ''}:${startDate ?? ''}:${endDate ?? ''}`} startDate={startDate} endDate={endDate} />;
+}
+
+/**
+ * Xếp lịch trong các tuần giao với kỳ học hiện được chọn.
+ * @param {Object} props - Ngày đầu và cuối kỳ, lớp đang xem và thao tác đổi lớp.
+ * @returns {JSX.Element} Lưới lịch và điều hướng tuần trong kỳ.
+ */
+function ScheduleWithinTerm({ startDate, endDate, selectedClass, setSelectedClass }) {
+  const today = schoolToday();
+  const firstWeek = startDate ? mondayOf(startDate) : null;
+  const lastWeek = endDate ? mondayOf(endDate) : null;
+  const todayWeek = mondayOf(today);
+  const [weekStart, setWeekStart] = useState(() => {
+    if (firstWeek && (todayWeek < firstWeek || (lastWeek && todayWeek > lastWeek))) return firstWeek;
+    return todayWeek;
+  });
 
   // Master state từ API
   const [slots,        setSlots]        = useState([]);   // slots của class đang chọn
   const [allWeekSlots, setAllWeekSlots] = useState([]);   // tất cả slots trong tuần (conflict detection)
   const [classes,      setClasses]      = useState([]);
   const [subjects,     setSubjects]     = useState([]);
-  const [teacherNames, setTeacherNames] = useState([]);
+  const [teachers, setTeachers] = useState([]);
   const [loading,      setLoading]      = useState(true);
   const [error,        setError]        = useState(null);
-
-  // Chờ classes load xong mới set selectedClass
-  const [selectedClass, setSelectedClass] = useState('');
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -118,14 +120,21 @@ export default function ScheduleAdminPage() {
 
   // ── Fetch danh mục (1 lần) ────────────────────────────────────────────────
   useEffect(() => {
+    let cancelled = false;
+
+    /**
+     * Tải dữ liệu chọn lớp, môn, giáo viên cho màn hình và bỏ phản hồi từ kỳ cũ.
+     * @returns {Promise<void>} Danh mục được cập nhật nếu màn hình vẫn còn mở.
+     */
     async function loadMeta() {
       try {
         // Dùng class đầu tiên nếu chưa có; chỉ cần lấy meta, slot sẽ load sau
         const tmpClass = selectedClass || '__meta__';
         const data = await fetchSchedulePageData(tmpClass, weekStart);
+        if (cancelled) return;
         setClasses(data.classes ?? []);
         setSubjects(data.subjects ?? []);
-        setTeacherNames(data.teacherNames ?? []);
+        setTeachers(data.teachers ?? []);
         // Set class mặc định là class đầu tiên
         if (!selectedClass && data.classes?.length > 0) {
           setSelectedClass(data.classes[0].id);
@@ -135,7 +144,8 @@ export default function ScheduleAdminPage() {
       }
     }
     loadMeta();
-    // chỉ chạy 1 lần khi mount
+    return () => { cancelled = true; };
+    // Chỉ tải danh mục một lần khi mở kỳ học.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -162,7 +172,7 @@ export default function ScheduleAdminPage() {
       // Mỗi lý do chỉ rõ lớp đối chiếu để BGH xác minh ngay trên ô tiết.
       const reasons = sameCell.flatMap((other) => {
         const shared = [];
-        if (other.teacherName && other.teacherName === slot.teacherName) shared.push('giáo viên');
+        if (other.teacherUserId && other.teacherUserId === slot.teacherUserId) shared.push('giáo viên');
         if (other.room && other.room === slot.room) shared.push('phòng');
         return shared.length ? [other.classId + ': trùng ' + shared.join(' và ')] : [];
       });
@@ -181,7 +191,8 @@ export default function ScheduleAdminPage() {
       setEditingSlot(existing);
       setModalForm({
         subjectName: existing.subjectName,
-        teacherName: existing.teacherName,
+        teacherUserId: teachers.some((teacher) => teacher.id === existing.teacherUserId)
+          ? String(existing.teacherUserId) : '',
         room:        existing.room,
       });
     } else {
@@ -189,7 +200,7 @@ export default function ScheduleAdminPage() {
       setModalForm(EMPTY_FORM);
     }
     setIsModalOpen(true);
-  }, [slotMap, selectedClass]);
+  }, [slotMap, selectedClass, teachers]);
 
   const closeModal = useCallback(() => {
     setIsModalOpen(false);
@@ -214,7 +225,7 @@ export default function ScheduleAdminPage() {
       dayOfWeek:   clickedCell.dayOfWeek,
       period:      clickedCell.period,
       subjectName: modalForm.subjectName,
-      teacherName: modalForm.teacherName,
+      teacherUserId: Number(modalForm.teacherUserId),
       room:        modalForm.room,
       timeRange:   '',
     };
@@ -267,10 +278,17 @@ export default function ScheduleAdminPage() {
   };
 
   // ── Navigation tuần ───────────────────────────────────────────────────────
+  /**
+   * Chuyển tuần trong phạm vi kỳ, kể cả khi người dùng thao tác liên tiếp.
+   * @param {number} delta - Số tuần dịch từ tuần đang xem.
+   * @returns {void}
+   */
   const shiftWeek = (delta) => {
-    const d = new Date(weekStart);
-    d.setDate(d.getDate() + delta * 7);
-    setWeekStart(d.toISOString().slice(0, 10));
+    setWeekStart((current) => {
+      const next = addDays(current, delta * 7);
+      if ((firstWeek && next < firstWeek) || (lastWeek && next > lastWeek)) return current;
+      return next;
+    });
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -292,6 +310,7 @@ export default function ScheduleAdminPage() {
           <button
             type="button"
             onClick={() => shiftWeek(-1)}
+            disabled={Boolean(firstWeek && weekStart <= firstWeek)}
             className="p-1.5 rounded-lg border border-[#e2e8f0] hover:bg-[#f8fafc] transition-colors"
             aria-label="Tuần trước"
           >
@@ -299,11 +318,12 @@ export default function ScheduleAdminPage() {
           </button>
           <span className="flex items-center gap-1.5 text-label-sm text-[#64748b] bg-[#f8fafc] border border-[#e2e8f0] px-3 py-1.5 rounded-lg">
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">calendar_today</span>
-            Tuần {fmtDate(weekStart)} – {fmtDate(weekEnd(weekStart))}
+            Tuần {fmtDate(weekStart)} – {fmtDate(addDays(weekStart, 6))}
           </span>
           <button
             type="button"
             onClick={() => shiftWeek(1)}
+            disabled={Boolean(lastWeek && weekStart >= lastWeek)}
             className="p-1.5 rounded-lg border border-[#e2e8f0] hover:bg-[#f8fafc] transition-colors"
             aria-label="Tuần sau"
           >
@@ -387,6 +407,10 @@ export default function ScheduleAdminPage() {
                 </td>
 
                 {DAYS.map((day) => {
+                  const date = addDays(weekStart, day - 1);
+                  if ((startDate && date < startDate) || (endDate && date > endDate)) {
+                    return <td key={day} className="bg-[#f8fafc] px-2 py-2 text-center text-xs text-[#64748b]">Ngoài học kỳ</td>;
+                  }
                   const key  = `${day}-${period}`;
                   const slot = slotMap[key];
                   const hasConflict = conflictKeys.has(key);
@@ -509,20 +533,24 @@ export default function ScheduleAdminPage() {
 
           {/* Teacher */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-label-sm font-medium text-[#434655]">
-              Giáo viên <span className="text-[#ef4444]">*</span>
+            <label htmlFor="schedule-teacher" className="text-label-sm font-medium text-[#434655]">
+              Tài khoản giáo viên <span className="text-[#ef4444]">*</span>
             </label>
             <select
-              value={modalForm.teacherName}
-              onChange={(e) => handleFormChange('teacherName', e.target.value)}
+              id="schedule-teacher"
+              value={modalForm.teacherUserId}
+              onChange={(e) => handleFormChange('teacherUserId', e.target.value)}
               required
               className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition-all"
             >
-              <option value="">Chọn giáo viên...</option>
-              {teacherNames.map((name) => (
-                <option key={name} value={name}>{name}</option>
+              <option value="">Chọn tài khoản giáo viên...</option>
+              {teachers.map((teacher) => (
+                <option key={teacher.id} value={teacher.id}>{teacher.full_name} · {teacher.username}</option>
               ))}
             </select>
+            {editingSlot && !modalForm.teacherUserId && editingSlot.teacherName && (
+              <p className="text-label-sm text-[#64748b]">Lịch cũ ghi {editingSlot.teacherName}. Chọn tài khoản nhận tiết để cập nhật phân công.</p>
+            )}
           </div>
 
           {/* Room */}

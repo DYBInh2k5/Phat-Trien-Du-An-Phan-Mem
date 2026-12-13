@@ -1,4 +1,4 @@
-/** Tầng truy cập dữ liệu PostgreSQL. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
+/** Tầng truy cập dữ liệu PostgreSQL. Cập nhật lưu điểm danh theo giao dịch, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -10,30 +10,11 @@
  *   - period 1..10 = GVBM điểm danh theo tiết
  *   - UNIQUE (student_code, class_name, att_date, period) — 2 cấp không ghi đè nhau
  *   - Thêm: subject_name, recorded_by, late_minutes
- *   - In-memory fallback hoàn chỉnh cho môi trường dev/demo
+ *   - Ghi điểm danh qua PostgreSQL, trả lỗi nếu giao dịch không được lưu.
  * ==============================================================================
  */
 
-import { querySafe as query } from '../config/db.js';
-
-/**
- * Kho lưu trữ điểm danh in-memory dùng khi DB offline.
- * @type {Array<Object>}
- */
-const memAttendances = [];
-let _nextId = 1;
-
-/**
- * Tìm index trong memAttendances theo UNIQUE key (student_code, class_name, att_date, period).
- */
-function findMemIdx(studentCode, className, attDate, period) {
-  return memAttendances.findIndex(
-    a => a.student_code === studentCode &&
-         a.class_name  === className   &&
-         a.att_date    === attDate      &&
-         Number(a.period) === Number(period)
-  );
-}
+import { query, querySafe, withTransaction } from '../config/db.js';
 
 /**
  * Truy cập bản ghi chuyên cần, phân biệt lượt đầu giờ và lượt theo tiết.
@@ -45,7 +26,7 @@ export class AttendanceRepository {
    * @returns {Promise<Object[]>} Học sinh vượt 45 buổi.
    */
   async findAnnualWarnings({ schoolYear, className, studentCode }) {
-    const result = await query(`WITH year_bounds AS (
+    const result = await querySafe(`WITH year_bounds AS (
       SELECT min(start_date)::text AS first_day, max(end_date)::text AS last_day
       FROM academic_terms WHERE school_year = COALESCE($1, (SELECT school_year FROM academic_terms WHERE is_current))
     )
@@ -82,24 +63,17 @@ export class AttendanceRepository {
          AND ($5::text[] IS NULL OR class_name = ANY($5))
        ORDER BY att_date DESC, period, student_code`, values,
     );
-    return result?.rows ?? memAttendances.filter((row) =>
-      (values[0] == null || row.class_name === values[0]) &&
-      (values[1] == null || row.att_date === values[1]) &&
-      (values[2] == null || row.student_code === values[2]) &&
-      (values[3] == null || row.period === values[3]) &&
-      (values[4] == null || values[4].includes(row.class_name)));
+    return result.rows;
   }
 
   async findAll() {
     const res = await query('SELECT * FROM attendances');
-    if (res && res.rows) return res.rows;
-    return memAttendances;
+    return res.rows;
   }
 
   async findByStudentCode(studentCode) {
     const res = await query('SELECT * FROM attendances WHERE student_code = $1', [studentCode]);
-    if (res && res.rows) return res.rows;
-    return memAttendances.filter(a => a.student_code === studentCode);
+    return res.rows;
   }
 
   /**
@@ -110,8 +84,7 @@ export class AttendanceRepository {
       'SELECT * FROM attendances WHERE class_name = $1 AND att_date = $2 ORDER BY period ASC, student_code ASC',
       [className, attDate]
     );
-    if (res && res.rows) return res.rows;
-    return memAttendances.filter(a => a.class_name === className && a.att_date === attDate);
+    return res.rows;
   }
 
   /**
@@ -130,12 +103,7 @@ export class AttendanceRepository {
        ORDER BY student_code ASC`,
       [className, attDate, Number(period)]
     );
-    if (res && res.rows) return res.rows;
-    return memAttendances.filter(
-      a => a.class_name === className &&
-           a.att_date   === attDate   &&
-           Number(a.period) === Number(period)
-    );
+    return res.rows;
   }
 
   /**
@@ -155,7 +123,7 @@ export class AttendanceRepository {
 
     const whereClause = `WHERE ${conditions.join(' AND ')}`;
     // Tính thêm số học sinh thực tế dưới ngưỡng 80% chuyên cần theo từng lớp (tránh đếm nhầm số lượt)
-    const res = await query(
+    const res = await querySafe(
       `WITH per_student AS (
          SELECT
            a.class_name,
@@ -195,7 +163,7 @@ export class AttendanceRepository {
   }
 
   async getDistinctClassNames() {
-    const res = await query(`SELECT DISTINCT class_name FROM attendances ORDER BY class_name ASC`);
+    const res = await querySafe(`SELECT DISTINCT class_name FROM attendances ORDER BY class_name ASC`);
     if (!res) return [];
     return res.rows.map(r => r.class_name);
   }
@@ -216,9 +184,11 @@ export class AttendanceRepository {
    * @param {number}  [att.lateMinutes=0]
    * @param {string}  att.status        - PRESENT|LATE|ABSENT
    * @param {string}  [att.note]
+   * @param {Function} [run=query] - Truy vấn trên cùng kết nối khi lưu cả lớp.
    * @returns {Promise<Object>}
+   * @throws {Error} Khi PostgreSQL từ chối ghi bản ghi.
    */
-  async upsert(att) {
+  async upsert(att, run = query) {
     const period      = att.period      != null ? Number(att.period) : 0;
     const lateMinutes = att.lateMinutes != null ? Number(att.lateMinutes) : 0;
     const subjectName = att.subjectName || att.subject_name || null;
@@ -227,12 +197,12 @@ export class AttendanceRepository {
     // Tìm student_id nếu chưa có
     let studentId = att.studentId ?? null;
     if (!studentId && att.studentCode) {
-      const stRes = await query('SELECT id FROM students WHERE student_code = $1 LIMIT 1', [att.studentCode]);
+      const stRes = await run('SELECT id FROM students WHERE student_code = $1 LIMIT 1', [att.studentCode]);
       studentId = stRes?.rows[0]?.id ?? null;
     }
 
     // ── PostgreSQL upsert với UNIQUE (student_code, class_name, att_date, period) ──
-    const res = await query(
+    const { rows } = await run(
       `INSERT INTO attendances
          (student_id, student_code, student_name, class_name, att_date,
           period, subject_name, recorded_by, late_minutes, status, note)
@@ -243,7 +213,8 @@ export class AttendanceRepository {
          ) THEN 'EXCUSED' ELSE $10::varchar END,$11)
        ON CONFLICT (student_code, class_name, att_date, period)
        DO UPDATE SET
-         status       = CASE WHEN attendances.status='EXCUSED' AND EXCLUDED.status IN ('ABSENT','UNEXCUSED')
+         status       = CASE WHEN attendances.status IN ('EXCUSED','ABSENT_PERMISSION','ABSENT_EXCUSED')
+                             AND EXCLUDED.status IN ('ABSENT','UNEXCUSED')
                              THEN 'EXCUSED' ELSE EXCLUDED.status END,
          note         = EXCLUDED.note,
          student_name = EXCLUDED.student_name,
@@ -254,27 +225,22 @@ export class AttendanceRepository {
       [studentId, att.studentCode, att.studentName, att.className, att.attDate,
        period, subjectName, recordedBy, lateMinutes, att.status, att.note ?? null]
     );
-    if (res && res.rows && res.rows.length > 0) return res.rows[0];
+    return rows[0];
+  }
 
-    // ── Fallback in-memory ──
-    const idx = findMemIdx(att.studentCode, att.className, att.attDate, period);
-    const record = {
-      id:           idx >= 0 ? memAttendances[idx].id : _nextId++,
-      student_id:   studentId,
-      student_code: att.studentCode,
-      student_name: att.studentName,
-      class_name:   att.className,
-      att_date:     att.attDate,
-      period,
-      subject_name: subjectName,
-      recorded_by:  recordedBy,
-      late_minutes: lateMinutes,
-      status:       att.status,
-      note:         att.note ?? null,
-    };
-    if (idx >= 0) memAttendances[idx] = record;
-    else memAttendances.push(record);
-    return record;
+  /**
+   * Lưu cả lớp trong một giao dịch, hoàn tác toàn bộ nếu một bản ghi thất bại.
+   * @param {Object[]} records - Danh sách điểm danh đã chuẩn hóa.
+   * @returns {Promise<Object[]>} Bản ghi đã được PostgreSQL xác nhận.
+   * @throws {Error} Khi giao dịch bị hoàn tác.
+   */
+  async upsertAll(records) {
+    return withTransaction(async (client) => {
+      const run = client.query.bind(client);
+      const saved = [];
+      for (const record of records) saved.push(await this.upsert(record, run));
+      return saved;
+    });
   }
 
   /** Legacy save (giữ tương thích ngược) */
@@ -284,10 +250,7 @@ export class AttendanceRepository {
         'UPDATE attendances SET status = $1, note = $2 WHERE id = $3 RETURNING *',
         [att.status, att.note, att.id]
       );
-      if (res && res.rows) return res.rows[0];
-      const idx = memAttendances.findIndex(a => a.id === att.id);
-      if (idx >= 0) { memAttendances[idx] = { ...memAttendances[idx], status: att.status, note: att.note }; return memAttendances[idx]; }
-      return att;
+      return res.rows[0];
     }
     return this.upsert(att);
   }

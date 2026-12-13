@@ -12,7 +12,7 @@
  * Mô tả:
  *   - Hiển thị 4 thẻ KPI: Lớp đang dạy, Tổng học sinh, Buổi học tuần này, Tỉ lệ chuyên cần.
  *   - Lấy dữ liệu sổ điểm từ PostgreSQL (chuẩn Thông tư 22) hiển thị 8 điểm số gần nhất.
- *   - Lấy lịch dạy tuần này từ PostgreSQL (Schedule Templates/Slots).
+ *   - Lấy các tiết đã được xếp cho tài khoản trong tuần hiện tại.
  *   - KAN-171: Event Calendar mini, Today's Timeline, Quick Actions (Điểm danh + Nhập điểm).
  *   - Tuyệt đối không dùng dữ liệu cứng mockData — tích hợp 100% CSDL.
  * ==============================================================================
@@ -20,6 +20,7 @@
 
 import DashboardAnalytics from '../../components/DashboardAnalytics.jsx';
 import { useSemester } from '../../context/SemesterContext.jsx';
+import { schoolToday, schoolWeekStart, shiftSchoolDate } from '../../utils/schoolCalendar.js';
 import { apiClient } from '../../api/client.js';
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -27,7 +28,7 @@ import KpiCard from '../../components/shared/KpiCard.jsx';
 import DataTable from '../../components/shared/DataTable.jsx';
 import {
   fetchGradebookPageData,
-  fetchScheduleTemplates,
+  fetchSchedulePageData,
 } from '../../api/stubs.js';
 // Hằng số đường dẫn thật của dự án (src/constants/routes.js) — Quick Actions
 // bắt buộc dùng ROUTES.* để khớp <Route path={ROUTES.*}> trong src/routes/AppRouter.jsx.
@@ -355,7 +356,7 @@ function TodayTimeline({ items }) {
                   </span>
                 </div>
                 <p className="text-[11px] text-[#64748b] mt-0.5 truncate">
-                  {slot.className || slot.class_name || ''}
+                  {slot.classId || slot.className || slot.class_name || ''}
                   {slot.timeRange ? ` · ${slot.timeRange}` : ''}
                 </p>
               </div>
@@ -493,7 +494,8 @@ const gradeColumns = [
  * @returns {JSX.Element} Dashboard dành cho giáo viên bộ môn.
  */
 export default function GVDashboardPage() {
-  const { semester, schoolYear } = useSemester() ?? {};
+  const { semester, schoolYear, startDate, endDate } = useSemester() ?? {};
+  const currentWeek = schoolWeekStart(schoolToday());
   const [loading, setLoading] = useState(true);
   const [classList, setClassList] = useState([]);
   const [recentGrades, setRecentGrades] = useState([]);
@@ -517,7 +519,7 @@ export default function GVDashboardPage() {
         // Chỉ nạp lớp đã được phân công và dùng kỳ được chọn trong Header.
         const [classesRes, scheduleRes, attRes] = await Promise.allSettled([
           apiClient('/classes/teaching'),
-          fetchScheduleTemplates(),
+          fetchSchedulePageData('', currentWeek),
           apiClient('/dashboard/gv' + (semester && schoolYear ? '?' + new URLSearchParams({ semester, schoolYear }) : '')),
         ]);
         const assigned = classesRes.status === 'fulfilled' && Array.isArray(classesRes.value) ? classesRes.value : [];
@@ -557,10 +559,12 @@ export default function GVDashboardPage() {
           setRecentGrades(flattened.slice(0, 8));
         }
 
-        // 3. Thời khóa biểu thực tế từ PostgreSQL
-        if (scheduleRes.status === 'fulfilled' && Array.isArray(scheduleRes.value)) {
-          setScheduleSlots(scheduleRes.value);
-        }
+        // Chỉ giữ tiết thực tế của tuần đang chạy, trong giới hạn kỳ đã chọn.
+        const weeklySlots = scheduleRes.status === 'fulfilled' ? scheduleRes.value.slots ?? [] : [];
+        setScheduleSlots(weeklySlots.filter((slot) => {
+          const date = shiftSchoolDate(currentWeek, slot.dayOfWeek - 1);
+          return (!startDate || date >= startDate) && (!endDate || date <= endDate);
+        }));
 
         // 4. Chuyên cần
         const trend = attRes.status === 'fulfilled' ? attRes.value?.data?.attendanceTrend ?? [] : [];
@@ -577,7 +581,7 @@ export default function GVDashboardPage() {
     return () => {
       isMounted = false;
     };
-  }, [semester, schoolYear]);
+  }, [semester, schoolYear, currentWeek, startDate, endDate]);
 
   // Nhóm lịch dạy theo ngày trong tuần
   const scheduleByDay = useMemo(() => {
@@ -595,9 +599,9 @@ export default function GVDashboardPage() {
         ...slot,
         dayOfWeek: day,
         period: slot.period,
-        subjectName: slot.subjectName || slot.subject_name || 'Toán',
-        teacherName: slot.teacherName || slot.teacher_name || 'Thầy Nguyễn Văn An',
-        room: slot.room || 'P.302',
+        subjectName: slot.subjectName,
+        teacherName: slot.teacherName,
+        room: slot.room,
         timeRange: slot.timeRange || (slot.period <= 5 ? `Tiết ${slot.period} Sáng` : `Tiết ${slot.period} Chiều`),
       });
     }
@@ -650,7 +654,7 @@ export default function GVDashboardPage() {
             icon="groups"
           />
           <KpiCard
-            label="Tiết dạy trong lịch mẫu"
+            label="Tiết dạy trong tuần"
             value={String(scheduleSlots.length)}
             icon="calendar_month"
           />

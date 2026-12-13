@@ -115,9 +115,9 @@ export default function AppRouter() {
             <Route path={ROUTES.GRADEBOOK} element={<GradebookPage />} />
           </Route>
 
-          {/* GV / GVCN / PH / HS */}
-          <Route element={<ProtectedRoute roles={[ROLES.GV, ROLES.GVCN, ROLES.PH, ROLES.HS]} />}>
-            <Route path={ROUTES.SCHEDULE} element={<TimetablePage />} />
+          {/* Giữ đường dẫn cũ cho mỗi vai trò và dùng lịch học sinh đã xác minh cho HS/PH. */}
+          <Route element={<ProtectedRoute roles={[ROLES.GV, ROLES.GVCN, ROLES.HS, ROLES.PH]} />}>
+            <Route path={ROUTES.SCHEDULE} element={role === ROLES.HS || role === ROLES.PH ? <StudentSchedulePage /> : <TimetablePage />} />
           </Route>
 
           {/* GVCN / BGH / PH */}

@@ -259,6 +259,14 @@ ALTER TABLE attendances
   ADD COLUMN IF NOT EXISTS late_minutes INT DEFAULT 0,
   DROP CONSTRAINT IF EXISTS uq_attendances_student_class_date,
   DROP CONSTRAINT IF EXISTS uq_attendance_student_date;
+
+-- Đồng bộ mã vắng của API với PostgreSQL, giữ nguyên các bản ghi vắng đã lưu theo mã cũ.
+ALTER TABLE public.attendances
+  DROP CONSTRAINT IF EXISTS attendances_status_check,
+  ADD CONSTRAINT attendances_status_check
+    CHECK (status IN ('PRESENT', 'LATE', 'ABSENT', 'EXCUSED', 'UNEXCUSED',
+      'ABSENT_PERMISSION', 'ABSENT_NO_PERMISSION', 'ABSENT_EXCUSED', 'ABSENT_UNEXCUSED')) NOT VALID;
+
 DO $attendance_key$
 BEGIN
   IF NOT EXISTS (
@@ -408,9 +416,16 @@ CREATE TABLE IF NOT EXISTS schedule_templates (
 -- Liên kết tài khoản học sinh có username khác mã hồ sơ để tra chuyên cần.
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS student_profile_code VARCHAR(30)
   REFERENCES public.students(student_code) ON DELETE SET NULL;
--- Phân quyền GVBM theo tài khoản tại thời điểm phân công, chỉ nhận tên khớp duy nhất.
+-- Giữ ID tài khoản do BGH chọn, kể cả khi có nhiều giáo viên trùng họ tên.
+-- Dữ liệu cũ chỉ ghi tên tiếp tục được gắn khi khớp duy nhất.
 CREATE OR REPLACE FUNCTION public.bind_schedule_teacher() RETURNS trigger LANGUAGE plpgsql AS $bind$
 BEGIN
+  IF NEW.teacher_user_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.users WHERE id = NEW.teacher_user_id AND role IN ('GV','GVCN')
+      AND full_name = NEW.teacher_name
+  ) THEN
+    RETURN NEW;
+  END IF;
   SELECT CASE WHEN count(*) = 1 THEN min(id) END INTO NEW.teacher_user_id
     FROM public.users WHERE role IN ('GV','GVCN') AND lower(trim(full_name)) = lower(trim(NEW.teacher_name));
   RETURN NEW;
@@ -759,15 +774,20 @@ SELECT school_year, semester, term_name, start_date, end_date,
 FROM sample_terms CROSS JOIN current_term
 ON CONFLICT (school_year, semester) DO NOTHING;
 
--- KAN-226, Nhóm HTQLLH / Codex, 13/12/2026: dịch mẫu seed cũ đúng một lần.
--- Chỉ di chuyển nhóm đủ 25 tiết khớp mẫu 2..6 và không có hàng ở đích Thứ Hai.
--- Lịch đã chỉnh sửa, lớp khác và các tuần khác được giữ để đối soát thủ công.
+-- KAN-226, Nhóm HTQLLH / Codex, 13/12/2026: chuẩn hóa từng dãy tiết của mẫu cũ 2..6.
+-- So khớp môn, giáo viên, phòng và thời lượng mẫu trước khi di chuyển hoặc bỏ bản trùng.
+-- Ô đã sửa ở Thứ Hai và dữ liệu ngoài phạm vi seed được giữ nguyên.
 DO $schedule_seed_migration$
 DECLARE
   table_name text;
   week_filter text;
   affected_class text;
   weekday integer;
+  slot_period integer;
+  legacy_matches integer;
+  canonical_matches integer;
+  monday_exists boolean;
+  seed_filter text;
 BEGIN
   LOCK TABLE public.schedule_templates, public.schedules IN SHARE ROW EXCLUSIVE MODE;
   CREATE TEMP TABLE legacy_seed_slots (day_of_week integer, period integer,
@@ -799,39 +819,54 @@ BEGIN
     (6,4,'Toán','P.101','Nguyễn Văn An'),
     (6,5,'Sinh hoạt lớp','P.101','Lê Minh Châu');
   FOREACH table_name IN ARRAY ARRAY['schedule_templates','schedules'] LOOP
-    week_filter := CASE WHEN table_name = 'schedules' THEN 'AND week_start = ''2026-11-16''' ELSE '' END;
+    week_filter := CASE WHEN table_name = 'schedules' THEN 'AND s.week_start = ''2026-11-16''' ELSE '' END;
+    seed_filter := CASE WHEN table_name = 'schedules' THEN 'AND s.time_range = ''Tiết '' || s.period' ELSE '' END;
     FOR affected_class IN SELECT unnest(ARRAY['10A1','10A2','11B1','12A1','12A2']) LOOP
-      IF (SELECT count(*) FROM legacy_seed_slots) = 25 THEN
+      FOR slot_period IN 1..5 LOOP
         EXECUTE format(
-          'SELECT count(*) FROM public.%I WHERE class_id=$1 AND day_of_week BETWEEN 1 AND 6
-            AND period BETWEEN 1 AND 5 %s', table_name, week_filter)
-          INTO weekday USING affected_class;
-        IF weekday <> 25 THEN CONTINUE; END IF;
-        EXECUTE format(
-          'SELECT count(*) FROM public.%I r JOIN legacy_seed_slots t
-             USING (day_of_week, period, subject_name, room, teacher_name)
-           WHERE r.class_id=$1 %s', table_name, week_filter)
-          INTO weekday USING affected_class;
-        IF weekday <> 25 THEN CONTINUE; END IF;
-        FOR weekday IN 2..6 LOOP
-          -- Cập nhật theo ngày tăng dần để khóa UNIQUE không gặp ô nguồn chưa dịch.
+          'SELECT count(*) FILTER (WHERE s.day_of_week=t.day_of_week),
+                  count(*) FILTER (WHERE s.day_of_week=t.day_of_week-1 AND s.day_of_week BETWEEN 2 AND 5)
+           FROM public.%I s JOIN legacy_seed_slots t USING (period, subject_name, room, teacher_name)
+           WHERE s.class_id=$1 AND s.period=$2 %s %s', table_name, week_filter, seed_filter)
+          INTO legacy_matches, canonical_matches USING affected_class, slot_period;
+
+        IF legacy_matches = 5 THEN
           EXECUTE format(
-            'UPDATE public.%I SET day_of_week=day_of_week-1
-             WHERE class_id=$1 AND day_of_week=$2 AND period BETWEEN 1 AND 5 %s',
-            table_name, week_filter) USING affected_class, weekday;
-        END LOOP;
-      END IF;
+            'SELECT EXISTS (SELECT 1 FROM public.%I s WHERE s.class_id=$1 AND s.period=$2
+              AND s.day_of_week=1 %s)', table_name, week_filter)
+            INTO monday_exists USING affected_class, slot_period;
+
+          -- Nếu ô Thứ Hai đã có, giữ ô đó và bỏ đúng hàng seed cũ đang trùng đích.
+          IF monday_exists THEN
+            EXECUTE format('DELETE FROM public.%I s WHERE s.class_id=$1 AND s.period=$2
+              AND s.day_of_week=2 %s', table_name, week_filter) USING affected_class, slot_period;
+          END IF;
+
+          -- Dịch theo thứ tăng dần để không va chạm khóa duy nhất của từng ô.
+          FOR weekday IN (CASE WHEN monday_exists THEN 3 ELSE 2 END)..6 LOOP
+            EXECUTE format('UPDATE public.%I s SET day_of_week=day_of_week-1
+              WHERE s.class_id=$1 AND s.period=$2 AND s.day_of_week=$3 %s',
+              table_name, week_filter) USING affected_class, slot_period, weekday;
+          END LOOP;
+        ELSIF canonical_matches = 4 THEN
+          -- Có đủ mẫu Thứ Ba đến Thứ Sáu theo chuẩn mới, chỉ bỏ Thứ Bảy nếu đúng bản sao seed của Thứ Sáu.
+          EXECUTE format('DELETE FROM public.%I s USING legacy_seed_slots t
+            WHERE s.class_id=$1 AND s.period=$2 AND s.day_of_week=6 AND t.day_of_week=6
+              AND (s.period,s.subject_name,s.room,s.teacher_name)=(t.period,t.subject_name,t.room,t.teacher_name)
+              %s %s', table_name, week_filter, seed_filter) USING affected_class, slot_period;
+        END IF;
+      END LOOP;
     END LOOP;
   END LOOP;
 END
 $schedule_seed_migration$;
 
--- Bổ sung các ô lịch mẫu còn thiếu từ tuần gần nhất, giữ ô đã được chỉnh sửa.
+-- Bổ sung các ô lịch mẫu ngày học còn thiếu từ tuần gần nhất, giữ ô đã được chỉnh sửa.
 INSERT INTO schedule_templates (class_id, day_of_week, period, subject_name, teacher_name, room)
 SELECT DISTINCT ON (class_id, day_of_week, period)
   class_id, day_of_week, period, subject_name, teacher_name, room
 FROM schedules
-WHERE subject_name IS NOT NULL
+WHERE subject_name IS NOT NULL AND day_of_week BETWEEN 1 AND 5
 ORDER BY class_id, day_of_week, period, week_start DESC
 ON CONFLICT (class_id, day_of_week, period) DO NOTHING;
 
