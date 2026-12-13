@@ -1,4 +1,4 @@
-/** GradeBookRepository.js — Cập nhật sổ điểm học kỳ, nhóm HTQLLH / Codex, 10/12/2026. */
+/** Tầng dữ liệu sổ điểm học kỳ, phạm vi phân công và nguồn gốc đầu điểm. Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -43,6 +43,29 @@ const name = (value) => `COALESCE((SELECT s.name FROM subjects s
 const populated = `(num_nonnulls(score_oral, score_oral_2, score_15m, score_15m_2,
   score_1hour, score_mid_term, score_final_term) > 0 OR COALESCE(grade_letter IN ('Đ', 'CĐ', 'Đạt', 'Chưa đạt'), false))`;
 
+// So ngày diễn ra tiết với kỳ học, kể cả tuần giao giữa hai kỳ.
+const teachingScope = `FROM public.schedules lesson
+  JOIN public.academic_terms term
+    ON lesson.week_start BETWEEN (term.start_date - (lesson.day_of_week - 1))::text
+                             AND (term.end_date - (lesson.day_of_week - 1))::text`;
+
+/**
+ * Tạo điều kiện SQL cùng khóa môn, lớp và kỳ cho truy vấn đọc và ghi của GVBM.
+ * @param {string} teacher - Tham số SQL đã đánh số cho ID tài khoản.
+ * @param {Object} fields - Biểu thức SQL nội bộ cho lớp, môn, kỳ và năm.
+ * @returns {string} Điều kiện phân công với các giá trị đầu vào được bind riêng.
+ */
+function teachingCondition(teacher, { className, subject, semester, year }) {
+  return `lesson.teacher_user_id = ${teacher} AND lesson.class_id = ${className}
+    AND ${key(name('lesson.subject_name'))} = ${key(name(subject))}
+    AND term.semester = ${semester} AND term.school_year = ${year}`;
+}
+
+const gradeScopeFields = {
+  className: 'grade_books.class_name', subject: 'grade_books.subject_name',
+  semester: 'grade_books.semester', year: 'grade_books.school_year',
+};
+
 /**
  * Chọn một dòng có dữ liệu cho mỗi học sinh, môn, lớp, kỳ và năm.
  * @param {string} where - Điều kiện nội bộ, dữ liệu đầu vào được bind riêng.
@@ -61,6 +84,23 @@ function grades(where = 'TRUE') {
 
 /** Kho dữ liệu sổ điểm PostgreSQL. */
 export class GradeBookRepository {
+  /**
+   * Đọc cặp lớp và môn được giao cho tài khoản trong học kỳ đã chọn.
+   * @param {number} teacherUserId - ID tài khoản từ phiên xác thực.
+   * @param {string} semester - Mã học kỳ.
+   * @param {string} schoolYear - Năm học.
+   * @returns {Promise<Object[]>} Các lớp và môn trong phân công.
+   * @throws {Error} Nếu không đọc được phân công từ PostgreSQL.
+   */
+  async findTeachingAssignments(teacherUserId, semester, schoolYear) {
+    const { rows } = await queryStrict(
+      `SELECT DISTINCT lesson.class_id, ${name('lesson.subject_name')} AS subject_name
+       ${teachingScope} WHERE lesson.teacher_user_id = $1 AND term.semester = $2 AND term.school_year = $3
+       AND NULLIF(trim(lesson.subject_name), '') IS NOT NULL`, [teacherUserId, semester, schoolYear],
+    );
+    return rows;
+  }
+
   /**
    * Lấy toàn bộ các bản ghi điểm môn học trong hệ thống
    * @async
@@ -86,11 +126,12 @@ export class GradeBookRepository {
    * @param {string}  [opts.semester='']    - Lọc theo học kỳ
    * @param {string}  [opts.schoolYear='']  - Lọc theo năm học
    * @param {string}  [opts.studentCode=''] - Lọc theo mã học sinh
+   * @param {number}  [opts.teacherUserId] - Chỉ trả điểm theo phân công của tài khoản GVBM
    * @returns {Promise<{ data: Array, total: number, page: number, totalPages: number }>}
    */
   async findPaginated({
     page = 1, limit = 0, search = '',
-    className = '', subjectName = '', semester = '', schoolYear = '', studentCode = ''
+    className = '', subjectName = '', semester = '', schoolYear = '', studentCode = '', teacherUserId
   } = {}) {
     // ── PostgreSQL ────────────────────────────────────────────────────────────
     const params = [];
@@ -106,10 +147,16 @@ export class GradeBookRepository {
       const p = params.length;
       conditions.push(`(student_name ILIKE $${p} OR student_code ILIKE $${p})`);
     }
+    const scoped = teacherUserId != null;
+    const run = scoped ? queryStrict : query;
+    if (scoped) {
+      params.push(teacherUserId);
+      conditions.push(`EXISTS (SELECT 1 ${teachingScope} WHERE ${teachingCondition('$' + params.length, gradeScopeFields)})`);
+    }
 
     const cte = grades(conditions.join(' AND ') || 'TRUE');
 
-    const countRes = await query(
+    const countRes = await run(
       `${cte} SELECT COUNT(*) AS total FROM grades`, params
     );
 
@@ -123,7 +170,7 @@ export class GradeBookRepository {
         dataParams.push((page - 1) * limit);
         dataQuery += ` OFFSET $${dataParams.length}`;
       }
-      const dataRes = await query(dataQuery, dataParams);
+      const dataRes = await run(dataQuery, dataParams);
       if (dataRes && dataRes.rows) {
         const totalPages = limit > 0 ? Math.ceil(total / limit) : 1;
         return { data: dataRes.rows, total, page, totalPages };
@@ -159,9 +206,13 @@ export class GradeBookRepository {
    * @param {string} className
    * @param {string} [semester]
    * @param {string} [schoolYear]
+   * @param {number} [teacherUserId] - ID tài khoản GVBM khi cần giới hạn phân công.
    * @returns {Promise<Array<Object>>}
    */
-  async findByClassNameAndSemester(className, semester, schoolYear) {
+  async findByClassNameAndSemester(className, semester, schoolYear, teacherUserId) {
+    if (teacherUserId != null) {
+      return (await this.findPaginated({ className, semester, schoolYear, teacherUserId })).data;
+    }
     const params = [className];
     const conditions = ['class_name = $1'];
     if (semester) { params.push(semester); conditions.push(`semester = $${params.length}`); }
@@ -263,7 +314,7 @@ export class GradeBookRepository {
    * Lưu điểm theo khóa nghiệp vụ, nhận diện cả mã và tên môn cũ.
    * @param {Object} gb - Điểm đã tính trung bình.
    * @param {Object|null} uow - Giao dịch bảng tính.
-   * @param {Object|null} userContext - Vai trò và lớp được phép cập nhật.
+   * @param {Object|null} userContext - ID tài khoản xác thực, vai trò và lớp được phép cập nhật.
    * @returns {Promise<Object|null>} Dòng đã lưu hoặc null nếu dòng mới còn trống.
    * @throws {Error} Nếu sổ học kỳ hoặc sổ môn đã khóa.
    */
@@ -282,6 +333,27 @@ export class GradeBookRepository {
       throw Object.assign(new Error('GVCN chỉ được nhập điểm lớp chủ nhiệm của mình.'), { statusCode: 403 });
     }
     const year = gb.schoolYear || '2024-2025';
+    if (userContext?.role === 'GV') {
+      // Khóa tiết phân công tới cuối giao dịch để BGH không thể đổi chủ tiết giữa lúc ghi điểm.
+      const { rows } = await run(
+        `SELECT 1 ${teachingScope} WHERE ${teachingCondition('$1', {
+          className: '$2', subject: '$3::text', semester: '$4', year: '$5',
+        })} LIMIT 1 FOR SHARE OF lesson, term`,
+        [userContext.id, gb.className, gb.subjectName, gb.semester, year],
+      );
+      if (!rows.length) {
+        throw Object.assign(new Error('Bạn chỉ được nhập điểm môn và lớp đã được phân công trong học kỳ này.'),
+          { statusCode: 403, code: 'GRADE_TEACHING_SCOPE' });
+      }
+      if (!gb.id) {
+        const { rows: [student] } = await run(
+          'SELECT id, full_name FROM students WHERE student_code = $1 AND class_name = $2 AND deleted_at IS NULL FOR SHARE',
+          [gb.studentCode, gb.className],
+        );
+        if (!student) throw Object.assign(new Error('Học sinh không thuộc lớp được nhập điểm.'), { statusCode: 403 });
+        gb = { ...gb, studentId: student.id, studentName: student.full_name };
+      }
+    }
     const closure = await run(
       `SELECT 1 FROM grade_book_closures
        WHERE (class_id = $1 OR class_name = $1) AND semester = $2 AND school_year = $3
@@ -302,6 +374,10 @@ export class GradeBookRepository {
     if (!existing.rows.length && gb.averageScore == null && (!gb.gradeLetter || gb.gradeLetter === 'Chưa xếp loại')) return null;
 
     const canonical = await run(`SELECT ${name('$1::text')} AS name`, [gb.subjectName]);
+    if (uow?.client) {
+      // Trigger nhận tài khoản từ giao dịch hiện tại, tách biệt với dữ liệu người dùng gửi trong form.
+      await run("SELECT set_config('htqllh.grade_author_id', $1, true)", [String(userContext?.id ?? '')]);
+    }
     const saved = await this.save({ ...gb, id: gb.id ?? existing.rows[0]?.id, subjectName: canonical.rows[0].name }, uow);
     // Xóa mềm các bản ghi bí danh còn lại khi lưu dòng để giữ lịch sử đối soát.
     if (existing.rows.length > 1) {

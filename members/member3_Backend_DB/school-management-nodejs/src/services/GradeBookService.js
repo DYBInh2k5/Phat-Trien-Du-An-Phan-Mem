@@ -20,6 +20,7 @@
  */
 
 import { GradeBook } from '../entities/GradeBook.js';
+import { normalizeSubjectKey as normalizeAssignedSubject } from '../domain/gradeIdentity.js';
 
 /**
  * Lớp GradeBookService - Điều phối toàn bộ nghiệp vụ sổ điểm môn học, phúc khảo và gửi phiếu điểm
@@ -117,17 +118,28 @@ export class GradeBookService {
    * @param {string} className - Tên lớp học
    * @param {string} semester - Học kỳ ('HK1' | 'HK2')
    * @param {string} schoolYear - Năm học
+   * @param {number} [teacherUserId] - Giới hạn trang theo phân công của tài khoản GVBM.
    * @returns {Promise<{ classes: Array, subjects: Array, students: Array, gradeRows: Array }>}
    */
-  async getGradebookPageData(className, semester, schoolYear) {
+  async getGradebookPageData(className, semester, schoolYear, teacherUserId) {
+    const isTeacher = teacherUserId != null;
+    const assignments = isTeacher ? await this.gradeBookRepo.findTeachingAssignments(teacherUserId, semester, schoolYear) : [];
+    const assignedClasses = new Set(assignments.map((item) => item.class_id));
+    const allowedSubjects = new Set(assignments.filter((item) => item.class_id === className)
+      .map((item) => normalizeAssignedSubject(item.subject_name)));
+    if (isTeacher && className !== '__meta__' && !assignedClasses.has(className)) {
+      throw Object.assign(new Error('Bạn chưa được phân công nhập điểm lớp này trong học kỳ đã chọn.'),
+        { statusCode: 403, code: 'GRADE_TEACHING_SCOPE' });
+    }
+    const loadGrades = className !== '__meta__';
     const [rawClasses, rawSubjects, rawStudents, rawGrades] = await Promise.all([
       this.classRepo.findAll(),
       this.subjectRepo.findAll(),
-      this.studentRepo.findByClassName(className),
-      this.gradeBookRepo.findByClassNameAndSemester(className, semester, schoolYear),
+      loadGrades ? this.studentRepo.findByClassName(className) : [],
+      loadGrades ? this.gradeBookRepo.findByClassNameAndSemester(className, semester, schoolYear, teacherUserId) : [],
     ]);
 
-    const classes = rawClasses.map((c) => ({
+    const classes = rawClasses.filter((c) => !isTeacher || assignedClasses.has(c.class_name)).map((c) => ({
       id: c.class_name,
       name: c.class_name,
     }));
@@ -150,7 +162,7 @@ export class GradeBookService {
       }
     }
 
-    const subjects = Array.from(subjectMap.values()).map((s) => ({
+    const subjects = Array.from(subjectMap.values()).filter((s) => !isTeacher || allowedSubjects.has(normalizeAssignedSubject(s.name))).map((s) => ({
       id: s.code || s.name,
       name: s.name,
       evaluationMode: s.evaluation_mode || s.evaluationMode || 'SCORE',
@@ -803,12 +815,13 @@ export class GradeBookService {
    * @async
    * @param {string} className - Tên lớp học
    * @param {string} [schoolYear='2024-2025'] - Năm học
+   * @param {number} [teacherUserId] - Phạm vi phân công nếu người xem là GVBM.
    * @returns {Promise<Array<Object>>}
    */
-  async getAnnualSummary(className, schoolYear = '2024-2025') {
+  async getAnnualSummary(className, schoolYear = '2024-2025', teacherUserId) {
     const [hk1Rows, hk2Rows] = await Promise.all([
-      this.gradeBookRepo.findByClassNameAndSemester(className, 'HK1', schoolYear),
-      this.gradeBookRepo.findByClassNameAndSemester(className, 'HK2', schoolYear),
+      this.gradeBookRepo.findByClassNameAndSemester(className, 'HK1', schoolYear, teacherUserId),
+      this.gradeBookRepo.findByClassNameAndSemester(className, 'HK2', schoolYear, teacherUserId),
     ]);
 
     const byStudent = new Map();

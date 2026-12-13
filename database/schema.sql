@@ -180,6 +180,46 @@ ALTER TABLE grade_books
   ALTER COLUMN score_mid_term DROP DEFAULT,
   ALTER COLUMN score_final_term DROP DEFAULT;
 
+-- Tầng dữ liệu sổ điểm, Nhóm HTQLLH / Codex, 13/12/2026.
+-- Giữ mã và tên tài khoản tại thời điểm nhập đầu điểm, kể cả khi tài khoản đổi tên hoặc bị xóa.
+CREATE TABLE IF NOT EXISTS grade_score_origins (
+  grade_id INTEGER NOT NULL REFERENCES grade_books(id) ON DELETE CASCADE,
+  score_field VARCHAR(30) NOT NULL CHECK (score_field IN (
+    'score_oral', 'score_oral_2', 'score_15m', 'score_15m_2',
+    'score_1hour', 'score_mid_term', 'score_final_term'
+  )),
+  grader_user_id INTEGER,
+  grader_name VARCHAR(100),
+  grader_username VARCHAR(50),
+  PRIMARY KEY (grade_id, score_field)
+);
+
+-- Ghi nguồn gốc từng ô trong cùng giao dịch lưu điểm. Giá trị rỗng biểu thị điểm cũ hoặc điểm nhập ngoài luồng xác thực.
+CREATE OR REPLACE FUNCTION public.record_grade_score_origin() RETURNS trigger LANGUAGE plpgsql AS $origin$
+DECLARE
+  previous_scores jsonb := '{}';
+  saved_scores jsonb := to_jsonb(NEW);
+  author_id integer := NULLIF(current_setting('htqllh.grade_author_id', true), '')::integer;
+BEGIN
+  IF TG_OP = 'UPDATE' THEN previous_scores := to_jsonb(OLD); END IF;
+
+  -- Ô cũ đã có giá trị được ghi nhận là chưa xác định khi gặp lần đầu, kể cả khi thao tác hiện tại xóa điểm.
+  INSERT INTO public.grade_score_origins (grade_id, score_field, grader_user_id, grader_name, grader_username)
+  SELECT NEW.id, field, u.id, u.full_name, u.username
+  FROM unnest(ARRAY['score_oral', 'score_oral_2', 'score_15m', 'score_15m_2',
+    'score_1hour', 'score_mid_term', 'score_final_term']) AS fields(field)
+  LEFT JOIN public.users u ON u.id = author_id AND u.is_active AND u.role IN ('BGH','GV','GVCN')
+    AND previous_scores ->> field IS NULL
+  WHERE previous_scores ->> field IS NOT NULL OR saved_scores ->> field IS NOT NULL
+  ON CONFLICT (grade_id, score_field) DO NOTHING;
+  RETURN NEW;
+END;
+$origin$;
+
+CREATE OR REPLACE TRIGGER grade_score_origin_after_save
+AFTER INSERT OR UPDATE OF score_oral, score_oral_2, score_15m, score_15m_2, score_1hour, score_mid_term, score_final_term
+ON public.grade_books FOR EACH ROW EXECUTE FUNCTION public.record_grade_score_origin();
+
 -- 6b. Bảng Đơn Phúc Khảo Điểm (grade_review_requests) - KAN-163 / PBI-46
 CREATE TABLE IF NOT EXISTS grade_review_requests (
   id SERIAL PRIMARY KEY,
@@ -219,6 +259,7 @@ ALTER TABLE grade_review_requests
   ADD COLUMN IF NOT EXISTS workflow_state VARCHAR(24),
   ADD COLUMN IF NOT EXISTS grader_id INTEGER,
   ADD COLUMN IF NOT EXISTS original_grader_id INTEGER,
+  ADD COLUMN IF NOT EXISTS reviewer_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS anonymized_work TEXT,
   ADD COLUMN IF NOT EXISTS grading_note TEXT;
 

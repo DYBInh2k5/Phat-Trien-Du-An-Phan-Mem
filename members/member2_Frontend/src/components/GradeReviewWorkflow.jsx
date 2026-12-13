@@ -1,6 +1,6 @@
 /**
  * Giao diện quản lý đợt, chấm lại và theo dõi phúc khảo.
- * Tác giả: Nhóm HTQLLH / Codex. Cập nhật 12/12/2026.
+ * Tác giả: Nhóm HTQLLH / Codex. Cập nhật 13/12/2026.
  */
 import React, { useEffect, useState } from 'react';
 import { gradeReviewApi, scoreFields } from '../api/gradeReviews.js';
@@ -37,9 +37,9 @@ function schoolDate(timestamp) {
 export default function GradeReviewWorkflow({ role, revision = 0, semester = 'HK1', schoolYear = '2024-2025', onRefresh }) {
   const admin = role === 'BGH';
   const student = role === 'HS';
-  const [data, setData] = useState({ requests: [], campaigns: [], graders: [], subjects: [] });
+  const [data, setData] = useState({});
+  const [readErrors, setReadErrors] = useState({});
   const [busy, setBusy] = useState(true);
-  const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [tab, setTab] = useState('requests');
@@ -49,21 +49,23 @@ export default function GradeReviewWorkflow({ role, revision = 0, semester = 'HK
 
   useEffect(() => {
     let active = true;
-    setReady(false);
     setBusy(true);
     setError('');
-    Promise.all([
-      gradeReviewApi('/requests'),
-      admin ? gradeReviewApi('/campaigns') : [],
-      admin ? gradeReviewApi('/graders') : [],
-      admin ? gradeReviewApi('/subjects') : [],
-    ]).then(([requests, campaigns, graders, subjects]) => {
-      if (active) {
-        setData({ requests, campaigns, graders, subjects });
-        setReady(true);
-      }
-    }).catch((err) => { if (active) setError(err.message); })
-      .finally(() => { if (active) setBusy(false); });
+    const resources = admin ? ['requests', 'campaigns', 'graders', 'subjects'] : ['requests'];
+    // Mỗi danh sách có kết quả riêng để lỗi ở một API không làm mất dữ liệu từ API khác.
+    Promise.allSettled(resources.map((resource) => gradeReviewApi(`/${resource}`))).then((results) => {
+      if (!active) return;
+      const nextData = {};
+      const nextErrors = {};
+      results.forEach((result, index) => {
+        const resource = resources[index];
+        if (result.status === 'fulfilled') nextData[resource] = result.value;
+        else nextErrors[resource] = result.reason.message;
+      });
+      setData(nextData);
+      setReadErrors(nextErrors);
+      setBusy(false);
+    });
     return () => { active = false; };
   }, [admin, refresh, revision]);
 
@@ -113,15 +115,19 @@ export default function GradeReviewWorkflow({ role, revision = 0, semester = 'HK
 
   const start = schoolDate(Date.now());
   const end = schoolDate(Date.now() + 3 * 86400_000);
-  const visible = data.requests.filter((row) => !status || (row.workflow_state || row.display_state) === status);
+  const visible = data.requests?.filter((row) => !status || (row.workflow_state || row.display_state) === status);
   const isCampaigns = admin && tab === 'campaigns';
+  const readMessages = isCampaigns
+    ? [['campaigns', 'Danh sách đợt'], ['subjects', 'Danh mục môn']]
+    : [['requests', 'Danh sách đơn'], ['graders', 'Danh sách giáo viên']];
+  const alertClass = 'rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-sm leading-relaxed text-[#991b1b]';
 
   return (
     <section className={student ? 'space-y-4 rounded-xl border border-[#dce5ef] bg-white p-5 shadow-elevation-1' : 'space-y-4'}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         {admin ? <nav aria-label="Quản lý phúc khảo" className="flex flex-wrap gap-1 rounded-lg bg-[#f1f5f9] p-1">
           {[['requests', 'Danh sách đơn'], ['campaigns', 'Đợt phúc khảo']].map(([value, title]) => (
-            <button type="button" key={value} aria-pressed={tab === value} onClick={() => setTab(value)}
+            <button type="button" key={value} aria-pressed={tab === value} onClick={() => { setTab(value); setError(''); }}
               className={`rounded-md px-3 py-2 text-sm font-semibold ${tab === value ? 'bg-white text-[#004ac6] shadow-sm' : 'text-[#475569] hover:text-[#004ac6]'}`}>{title}</button>
           ))}
         </nav> : <h2 className="text-headline-sm font-semibold text-[#0b1c30]">{student ? 'Đơn phúc khảo của tôi' : 'Bài phúc khảo được giao'}</h2>}
@@ -130,15 +136,18 @@ export default function GradeReviewWorkflow({ role, revision = 0, semester = 'HK
         </button>
       </div>
       {busy && <p role="status" className="text-sm text-[#475569]">Đang tải phúc khảo…</p>}
-      {error && <p role="alert" className="rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-sm leading-relaxed text-[#991b1b]">{error}</p>}
-      {isCampaigns && ready && (
+      {error && <p role="alert" className={alertClass}>{error}</p>}
+      {readMessages.map(([resource, label]) => readErrors[resource] && (
+        <p key={resource} role="alert" className={alertClass}>{label}: {readErrors[resource]}</p>
+      ))}
+      {isCampaigns && (
         <>
-          <div className="flex justify-end">
-            <button type="button" onClick={() => setCreating(!creating)} aria-expanded={creating} className={creating ? secondary : button}>
+          {data.subjects && <div className="flex justify-end">
+            <button type="button" disabled={busy} onClick={() => setCreating(!creating)} aria-expanded={creating} className={creating ? secondary : button}>
               {creating ? 'Hủy tạo đợt' : 'Mở đợt phúc khảo'}
             </button>
-          </div>
-          {creating && (
+          </div>}
+          {creating && data.subjects && (
             <form onSubmit={createCampaign} className="grid gap-4 rounded-xl border border-[#dce5ef] bg-[#f8fafc] p-4 text-sm font-medium text-[#334155] sm:grid-cols-2">
               <label className="sm:col-span-2">Tên đợt<input className={input} name="title" maxLength={120} required /></label>
               <label>Học kỳ<select className={input} name="semester" defaultValue={semester}><option>HK1</option><option>HK2</option></select></label>
@@ -167,7 +176,7 @@ export default function GradeReviewWorkflow({ role, revision = 0, semester = 'HK
             </form>
           )}
           <ul className="space-y-2">
-            {data.campaigns.map((campaign) => {
+            {data.campaigns?.map((campaign) => {
               const now = Date.now();
               const ended = campaign.closed_at || Date.parse(campaign.closes_at) < now;
               return <li key={campaign.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#dce5ef] p-3 text-sm">
@@ -184,10 +193,10 @@ export default function GradeReviewWorkflow({ role, revision = 0, semester = 'HK
               </li>;
             })}
           </ul>
-          {!data.campaigns.length && !creating && <p className="rounded-lg bg-[#f8fafc] p-5 text-center text-sm text-[#475569]">Chưa có đợt phúc khảo.</p>}
+          {data.campaigns?.length === 0 && !creating && <p className="rounded-lg bg-[#f8fafc] p-5 text-center text-sm text-[#475569]">Chưa có đợt phúc khảo.</p>}
         </>
       )}
-      {!isCampaigns && ready && (
+      {!isCampaigns && visible && (
         <>
           {admin && <label className="block max-w-xs text-sm font-medium text-[#334155]">Trạng thái
             <select value={status} onChange={(e) => setStatus(e.target.value)} className={input}>
@@ -196,7 +205,7 @@ export default function GradeReviewWorkflow({ role, revision = 0, semester = 'HK
           </label>}
           {!visible.length && <p className="rounded-lg bg-[#f8fafc] p-5 text-center text-sm text-[#475569]">Chưa có đơn phúc khảo.</p>}
           {visible.map((row) => (
-            <ReviewCard key={row.id} row={row} admin={admin} student={student} graders={data.graders} busy={busy}
+            <ReviewCard key={row.id} row={row} admin={admin} student={student} graders={data.graders ?? []} busy={busy}
               save={(body) => save(`/requests/${row.id}`, 'PATCH', body)} />
           ))}
         </>
@@ -212,7 +221,8 @@ export default function GradeReviewWorkflow({ role, revision = 0, semester = 'HK
  */
 function ReviewCard({ row, admin, student, graders, busy, save }) {
   const state = row.workflow_state || row.display_state;
-
+  const originalGrader = row.original_grader_id != null;
+  const eligibleGraders = graders.filter((grader) => Number(grader.id) !== Number(row.original_grader_id));
 
   /**
    * Thu thập dữ liệu của đúng nút thao tác được chọn.
@@ -238,37 +248,44 @@ function ReviewCard({ row, admin, student, graders, busy, save }) {
       {row.final_score != null && <p>Điểm công bố: {row.final_score}</p>}
       {row.proposed_score != null && (!student || state === 'COMPLETED') && <p>Điểm chấm lại: {row.proposed_score}</p>}
       {row.grading_note && (!student || state === 'COMPLETED') && <p>Giải thích chấm lại: {row.grading_note}</p>}
-      {row.reviewer_note && <p>Phản hồi BGH: {row.reviewer_note}</p>}
+      {row.reviewer_note && <p>Ghi chú quyết định: {row.reviewer_note}</p>}
       {row.anonymized_work && <a href={row.anonymized_work} target="_blank" rel="noreferrer" className="text-[#004ac6] underline">Mở bài thi đã ẩn danh</a>}
+      {admin && row.campaign_id && (
+        <dl className="space-y-1 rounded-lg bg-[#f8fafc] px-3 py-2">
+          <dt className="font-semibold text-[#0b1c30]">Người chấm ban đầu</dt>
+          <dd>{originalGrader ? `${row.original_grader_name} (${row.original_grader_username})` : 'Chưa xác định'}</dd>
+        </dl>
+      )}
       {admin && state === 'PENDING' && row.campaign_id && (
         <>
-          <form onSubmit={submit} className="grid gap-2 sm:grid-cols-2">
-            <label>Người chấm ban đầu<select name="originalGraderId" className={input} required>
-              <option value="">Chọn giáo viên</option>{graders.map((g) => <option key={g.id} value={g.id}>{g.full_name} ({g.username})</option>)}
-            </select></label>
+          {originalGrader ? <form onSubmit={submit} className="grid gap-2 sm:grid-cols-2">
             <label>Người chấm lại<select name="graderId" className={input} required>
-              <option value="">Chọn giáo viên</option>{graders.map((g) => <option key={g.id} value={g.id}>{g.full_name} ({g.username})</option>)}
+              <option value="">Chọn giáo viên</option>{eligibleGraders.map((g) => <option key={g.id} value={g.id}>{g.full_name} ({g.username})</option>)}
             </select></label>
-            <label>Liên kết bài thi đã ẩn danh<input name="anonymizedWork" className={input} type="url" required /></label>
+            <label>Giáo viên duyệt độc lập<select name="reviewerId" className={input}>
+              <option value="">BGH duyệt</option>{eligibleGraders.map((g) => <option key={g.id} value={g.id}>{g.full_name} ({g.username})</option>)}
+            </select></label>
+            <label className="sm:col-span-2">Liên kết bài thi đã ẩn danh<input name="anonymizedWork" className={input} type="url" required /></label>
             <button type="submit" value="assign" disabled={busy} className={button}>Tiếp nhận và giao chấm</button>
-          </form>
+          </form> : <p className="text-sm text-[#9a3412]">Chưa thể giao chấm lại vì đầu điểm này thiếu thông tin người nhập ban đầu.</p>}
           <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
             <label>Lý do từ chối<input name="note" className={input} required /></label>
             <button type="submit" value="reject" disabled={busy} className={button}>Từ chối tiếp nhận</button>
           </form>
         </>
       )}
-      {!student && !admin && state === 'ASSIGNED' && (
+      {!student && row.canGrade && state === 'ASSIGNED' && (
         <form onSubmit={submit} className="grid gap-2 sm:grid-cols-2">
           <label>Điểm chấm lại<input type="number" name="proposedScore" min="0" max="10" step="0.1" className={input} required /></label>
           <label>Giải thích kết quả<input name="note" className={input} maxLength={2000} required /></label>
           <button type="submit" value="grade" disabled={busy} className={button}>Gửi kết quả chấm lại</button>
         </form>
       )}
-      {admin && state === 'GRADED' && (
+      {(admin || row.canDecide) && state === 'GRADED' && (
         <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-          <label>Phản hồi BGH<input name="note" className={input} maxLength={2000} /></label>
+          <label>Ghi chú quyết định<input name="note" className={input} maxLength={2000} required={!admin} /></label>
           <button type="submit" value="publish" disabled={busy} className={button}>Duyệt và công bố</button>
+          <button type="submit" value="reject" disabled={busy} className={button}>Từ chối kết quả</button>
         </form>
       )}
     </article>
