@@ -743,6 +743,21 @@ export const updateStudentConduct = async (studentId, { conductRank, schoolYear,
 // ── Grade Review Request API (UC-GVBM-09) ────────────────────────────────────
 
 /**
+ * Lấy danh sách đơn phúc khảo điểm đang chờ duyệt (PENDING) từ backend.
+ * GET /api/gradebook/review-requests?subjectName=...
+ * @async
+ * @param {string} [subjectName] - Tên môn học cần lọc (tùy chọn)
+ * @returns {Promise<Array<Object>>} Danh sách đơn phúc khảo điểm đang chờ xử lý
+ * @throws {Error} Khi API lỗi hoặc mất kết nối
+ */
+export const fetchGradeReviewRequests = async (subjectName = '') => {
+  const qs = subjectName ? `?subjectName=${encodeURIComponent(subjectName)}` : '';
+  const data = await apiClient(`/gradebook/review-requests${qs}`);
+  if (!data?.success) throw new Error(data?.message || 'Không thể tải danh sách đơn phúc khảo');
+  return data.data ?? [];
+};
+
+/**
  * Học sinh nộp đơn yêu cầu phúc khảo điểm.
  * @param {{ studentCode, subjectName, semester, schoolYear, reason, currentScore }} payload
  * @returns {{ id, status }}
