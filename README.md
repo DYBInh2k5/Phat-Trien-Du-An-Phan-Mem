@@ -122,7 +122,7 @@ MỐC TỔNG KẾT GHI TRONG TÀI LIỆU: 30/11/2026 (TUẦN 15 / TỔNG KẾT &
 - [BrainStorm/Week10.md](BrainStorm/Week10.md): Tuần 10 - Tích hợp Toàn Hệ Thống, Kiểm thử Bảo mật & Phòng thủ Lỗ hổng OWASP Top 10 (Security Hardening, Rate Limiting, Helmet Headers, Chống SQLi & BOLA, 400/400 Tests PASS 100%). *(Đã hoàn thành xuất sắc)*
 - [BrainStorm/Week11.md](BrainStorm/Week11.md): Tuần 11 - Tối ưu hóa Hiệu năng, Đóng học phí VietQR Phụ huynh, Kiểm toán RBAC 5 Roles, Cổng đăng nhập Enterprise SSO, Triển khai Vercel Live & Neon DB 100% dữ liệu. *(Đã hoàn thành xuất sắc)*
 - [BrainStorm/Week12.md](BrainStorm/Week12.md): Tuần 12 - Đóng gói Docker, Docker Compose & Tự động hóa CI/CD GitHub Actions.
-- Báo cáo Tuần 13 gồm nghiệm thu UAT và đối chiếu local ngày 13/12/2026 về dashboard BGH, GVCN, GVBM, học kỳ, thời khóa biểu và phân trang. [BrainStorm/Week13.md](BrainStorm/Week13.md)
+- Báo cáo Tuần 13 ghi kết quả đối chiếu mã nguồn và Jira ngày 13/12/2026. Sau rà soát 17 task của Huỳnh Trung Tính, 14 task ở In Review và 3 task ở In Progress. [BrainStorm/Week13.md](BrainStorm/Week13.md#kết-quả-rà-soát-jira-và-chuẩn-bị-pull-request)
 - [BrainStorm/Week14.md](BrainStorm/Week14.md): Tuần 14 - Đóng gói Bản phát hành Release v1.0.0 & Cẩm nang Hướng dẫn Sử dụng.
 - [BrainStorm/Week15.md](BrainStorm/Week15.md): Tuần 15 - Tổng kết Toàn diện Dự án, Kịch bản Thuyết trình Đồ án & Đánh giá KPI 5 Thành viên.
   - PBI-75 (KAN-192) đã hoàn tất refactor Clean Architecture ở backend, bao gồm lịch thi, nhật ký rèn luyện và kiểm thử hồi quy qua Dependency Injection.

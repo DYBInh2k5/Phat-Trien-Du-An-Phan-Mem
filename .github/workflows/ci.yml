@@ -200,8 +200,12 @@ jobs:
           echo "Frontend build : ${{ needs.frontend-build.result }}"
           echo "Playwright E2E : ${{ needs.e2e-playwright.result }}"
           echo "Docker build   : ${{ needs.docker-build.result }}"
-          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "true" ]; then
-            echo "❌ Đường ống CI thất bại — chặn hợp nhất vào nhánh main."
-            exit 1
-          fi
+          # Chỉ bật cổng nghiệm thu khi mọi job bắt buộc đều hoàn thành thành công.
+          for result in "${{ needs.backend-tests.result }}" "${{ needs.qa-automation-suite.result }}" \
+            "${{ needs.frontend-build.result }}" "${{ needs.e2e-playwright.result }}" "${{ needs.docker-build.result }}"; do
+            if [ "$result" != "success" ]; then
+              echo "❌ Có bước chưa đạt — chặn hợp nhất vào nhánh main."
+              exit 1
+            fi
+          done
           echo "✅ Toàn bộ đường ống CI đạt — sẵn sàng nghiệm thu."

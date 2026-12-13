@@ -1,6 +1,6 @@
 # Đóng gói backend Node.js và lược đồ PostgreSQL chuẩn từ thư mục gốc dự án.
 # Nhóm HTQLLH / Codex, cập nhật 13/12/2026.
-FROM node:18-alpine
+FROM node:22-bookworm-slim
 
 WORKDIR /app
 
