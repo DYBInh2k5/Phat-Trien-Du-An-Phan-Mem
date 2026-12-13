@@ -21,8 +21,8 @@ import { useState, useEffect, useRef } from 'react';
 import { claimTuitionPayment, fetchPaymentStatus, simulatePaymentSuccess } from '../api/stubs.js';
 
 export default function VietQrPaymentModal({ isOpen, onClose, checkoutData, onSuccess }) {
-  if (!isOpen || !checkoutData) return null;
-
+  // Khai báo toàn bộ React Hooks trước điều kiện return sớm để tuân thủ Rules of Hooks
+  const safeData = checkoutData || {};
   const {
     orderCode,
     amount,
@@ -33,13 +33,13 @@ export default function VietQrPaymentModal({ isOpen, onClose, checkoutData, onSu
     sandboxScanUrl,
     sandboxQrImageUrl,
     bankInfo = {}
-  } = checkoutData;
+  } = safeData;
 
   // Mặc định hiển thị mã SePay QR (qr.sepay.vn); chỉ chuyển sang QR Demo Sandbox khi người dùng chủ động chọn
   const [qrMode, setQrMode] = useState('sepay');
   const [timeLeft, setTimeLeft] = useState(15 * 60);
-  const [isClaimed, setIsClaimed] = useState(checkoutData.status === 'PENDING');
-  const [isPaid, setIsPaid] = useState(checkoutData.status === 'PAID');
+  const [isClaimed, setIsClaimed] = useState(safeData.status === 'PENDING');
+  const [isPaid, setIsPaid] = useState(safeData.status === 'PAID');
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [simulating, setSimulating] = useState(false);
@@ -48,7 +48,7 @@ export default function VietQrPaymentModal({ isOpen, onClose, checkoutData, onSu
 
   // 1. Đồng hồ đếm ngược thời gian thực (Countdown Timer)
   useEffect(() => {
-    if (!expiresAt) return;
+    if (!isOpen || !checkoutData || !expiresAt) return;
     const calculateSeconds = () => {
       const diff = Math.floor((new Date(expiresAt).getTime() - Date.now()) / 1000);
       return diff > 0 ? diff : 0;
@@ -64,11 +64,11 @@ export default function VietQrPaymentModal({ isOpen, onClose, checkoutData, onSu
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [expiresAt]);
+  }, [isOpen, checkoutData, expiresAt]);
 
   // 2. Cơ chế Polling tự động kiểm tra giao dịch đã thanh toán hay chưa (mỗi 3 giây)
   useEffect(() => {
-    if (isPaid || timeLeft <= 0) return;
+    if (!isOpen || !checkoutData || !orderCode || isPaid || timeLeft <= 0) return;
 
     pollTimerRef.current = setInterval(async () => {
       try {
@@ -87,7 +87,9 @@ export default function VietQrPaymentModal({ isOpen, onClose, checkoutData, onSu
     }, 3000);
 
     return () => clearInterval(pollTimerRef.current);
-  }, [orderCode, isPaid, timeLeft, onSuccess]);
+  }, [isOpen, checkoutData, orderCode, isPaid, timeLeft, onSuccess]);
+
+  if (!isOpen || !checkoutData) return null;
 
   // 3. Phụ huynh bấm "Tôi đã nộp tiền"
   const handleClaim = async () => {
