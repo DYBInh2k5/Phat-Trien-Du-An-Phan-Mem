@@ -48,6 +48,8 @@ Ngày 07/12/2026, hoàn tất triển khai **KAN-160 (PBI-43)** (CRUD khoản th
 
 Ngày 12/12/2026, đồng bộ và gộp xung đột nhánh đóng góp Frontend (`pr/my-contributions`) vào `upstream/main` (`BGHTuitionPage.jsx`, `StudentGradebookPage.jsx`, `exportEngine.js`, `package-lock.json`, `stubs.js`, `ClassesSubjectsTab.jsx`); chuẩn hóa thống nhất logic trạng thái thanh toán học phí qua `getTuitionAmounts()` và `isTuitionPaid()` cho KPI, bộ lọc, bảng, `exportTuitionExcel`, `Demo VietQR` và `handleApprove` (G13), hiển thị lỗi thực tế ở `DeleteConfirmModal` và khóa xóa khoản đã thanh toán. Kiểm tra `vite build` (696 modules) và **13/13** Frontend Vitest PASS.
 
+Ngày 13/12/2026, hợp nhất trên `pr/my-contributions`: hoàn thiện BGH duyệt/từ chối thanh toán học phí thủ công G13 (`BGHTuitionPage.jsx`, `stubs.js`, `BGHTuitionPage.test.jsx`), kết nối UI Tổng kết cả năm TT22 & Đơn phúc khảo (`GradebookPage.jsx`), nút Tính lại GPA & Modal Kết chuyển lên lớp BGH (`StudentListPage.jsx`, `StudentListPage.test.jsx`), cấu hình ESLint 9 React/Vite `[PBI-79]` và sửa 12 lỗi lint (`VietQrPaymentModal.jsx`, `ProfilePage.jsx`), đồng thời khôi phục `package.json`/`package-lock.json` về đúng phiên bản `upstream/main` (`autoprefixer ^10.6.1`, `recharts ^3.11.2`, `vite ^6.3.5`). Kết quả: `eslint` **0 errors**, **19/19** Vitest PASS, `vite build` PASS.
+
 1. **Tuần 1 (Phân tích Yêu cầu SRS)**: 43 Use Cases, RBAC 5 Roles, RTM Matrix & Legal Rules.
 2. **Tuần 2 (Thiết kế UX/UI & Frontend SPA)**: Web Portal SPA trên React.js 18 + Vite (Chuyên đề 1).
 3. **Tuần 3 (Cơ sở Dữ liệu PostgreSQL & REST API)**: PostgreSQL 8 Tables DDL & Schema (Chuyên đề 2).

@@ -272,4 +272,25 @@ Trong buổi rà soát cùng Member 3 và Leader, nhóm đã tiến hành đối
    - `vite build` (`members/member2_Frontend`): **PASS** (`696 modules transformed`).
    - `vitest run` (`members/member2_Frontend`): **13/13 PASS** (3/3 test files).
 
+---
+
+## X. Cập Nhật Hoàn Thiện Frontend, ESLint PBI-79 & Đồng Bộ Phiên Bản Dependencies Ngày 13/12/2026
+
+1. **Hoàn thiện giao diện BGH duyệt & từ chối thanh toán học phí thủ công (G13)** (`BGHTuitionPage.jsx`, `stubs.js`, `BGHTuitionPage.test.jsx`):
+   - Tách hàm `loadPendingPayments()` và tải ngay khi mount để badge tab **Chờ duyệt** và nút cảnh báo header hiển thị tức thì.
+   - Sau khi **Duyệt** / **Từ chối**, cập nhật ngay trạng thái `PAID` trên UI và đồng bộ lại cả `loadRecords()` + `loadPendingPayments()` từ backend; sửa nút **Làm mới** hiển thị lỗi qua `pendingError` và fallback `order_code` (`snake_case`).
+   - Hoàn thiện JSDoc tiếng Việt cho `fetchPendingPayments()`, `approveTuitionPayment()`, `rejectTuitionPayment()` và thêm 3 unit test Vitest (`BGHTuitionPage.test.jsx`).
+2. **Kết nối UI Tổng kết cả năm TT22, Đơn phúc khảo điểm, Tính lại GPA & Kết chuyển lên lớp BGH**:
+   - `GradebookPage.jsx` & `stubs.js`: thêm helper `fetchGradeReviewRequests()` (`GET /api/gradebook/review-requests`) và 3 tab (**Bảng điểm học kỳ**, **Tổng kết cả năm (TT22)** qua `GET /api/gradebooks/annual-summary`, **Đơn phúc khảo**).
+   - `StudentListPage.jsx` & `StudentListPage.test.jsx`: thêm nút **Tính lại GPA** (`POST /api/students/:id/calculate-gpa`) cập nhật ngay trên card học sinh, nút **Kết chuyển lên lớp** (chỉ `BGH`) kèm `PromoteModal` (`POST /api/students/promote`), và 3 unit test Vitest.
+3. **[PBI-79] Cấu hình ESLint 9 chuẩn React 18 + Vite 6**:
+   - Cài đặt `eslint@^9`, `@eslint/js@^9`, `globals`, `eslint-plugin-react-hooks@^5`, `eslint-plugin-react-refresh@^0.4` vào `devDependencies` của `members/member2_Frontend` và tạo `eslint.config.js` có chú thích tiếng Việt đầy đủ.
+   - Sửa 12 lỗi lint thực tế được phát hiện: di chuyển điều kiện return sớm xuống sau toàn bộ Hooks trong `VietQrPaymentModal.jsx` (11 lỗi `rules-of-hooks`) và bỏ escape thừa `\-` trong `ProfilePage.jsx` (1 lỗi `no-useless-escape`).
+4. **Đồng bộ lại đúng phiên bản `package.json` & `package-lock.json` theo `upstream/main`**:
+   - Khôi phục `autoprefixer` (`^10.6.1`), `recharts` (`^3.11.2`), `vite` (`^6.3.5`) khớp đúng phiên bản của nhóm trên `upstream/main` để tránh xung đột với các thành viên chưa nâng cấp; chỉ bổ sung các `devDependencies` phục vụ ESLint (`PBI-79`).
+5. **Kiểm chứng tổng thể**:
+   - `npm run lint --prefix members/member2_Frontend`: **PASS (exit code 0, 0 errors)**.
+   - `npm test --prefix members/member2_Frontend`: **19/19 PASS** (5/5 test files).
+   - `npm run build --prefix members/member2_Frontend`: **PASS** (`696 modules transformed`).
+
 
