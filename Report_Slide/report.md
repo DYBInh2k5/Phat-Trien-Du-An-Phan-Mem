@@ -16,8 +16,8 @@
 ### BÁO CÁO ĐỒ ÁN MÔN HỌC
 **MÔN HỌC: PHÁT TRIỂN DỰ ÁN PHẦN MỀM (SW320DV01 — 3 TÍN CHỈ)**
 
-# ĐỀ TÀI: HỆ THỐNG QUẢN LÝ LỚP HỌC & HỌC VỤ THPT THEO THÔNG TƯ 22/2021/TT-BGDĐT
-### (EDUMANAGE PRO / MÃ DỰ ÁN: HTQLLH)
+# ĐỀ TÀI: XÂY DỰNG HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC
+### Tên hệ thống: Hệ thống Quản lý Lớp học & Học vụ THPT theo Thông tư 22/2021/TT-BGDĐT (EduManage Pro / HTQLLH)
 
 ---
 
@@ -36,7 +36,8 @@
 
 ## BÌA PHỤ & THÔNG TIN NHÓM THỰC HIỆN
 
-- **Tên đề tài**: Xây dựng Hệ thống Quản lý Lớp học & Học vụ THPT theo Thông tư 22/2021/TT-BGDĐT (**HTQLLH / EduManage Pro**).
+- **Tên đề tài**: **Xây dựng hệ thống quản lý trường học**.
+- **Tên hệ thống**: Hệ thống Quản lý Lớp học & Học vụ THPT theo Thông tư 22/2021/TT-BGDĐT (**HTQLLH / EduManage Pro**).
 - **Ngành đào tạo**: Kỹ thuật Phần mềm — Khoa Công nghệ Thông tin, Trường Đại học Hoa Sen (HSU).
 - **Danh sách 5 thành viên nhóm phát triển (Phân bổ đóng góp cân bằng 20.0% / thành viên)**:
 
@@ -203,7 +204,7 @@ We developed the capstone project **"High School Classroom & Academic Management
 ### 1.1 Bối Cảnh Bài Toán & Căn Cứ Pháp Lý (Thông tư 22/2021/TT-BGDĐT)
 Trong bối cảnh chuyển đổi số ngành giáo dục phổ thông, nhiều trường THPT vẫn gặp khó khăn với việc quản lý rời rạc giữa sổ điểm Excel thủ công, điểm danh giấy, tra cứu thời khóa biểu tĩnh và thu học phí thủ công thiếu đối soát tự động. Những bất cập phổ biến gồm: sai sót tính điểm trung bình môn khi áp dụng quy chế mới, nguy cơ sửa điểm thiếu dấu vết kiểm toán; xung đột lịch dạy/phòng học khi xếp thời khóa biểu bằng tay; và phụ huynh khó theo dõi tình hình chuyên cần, rèn luyện cũng như nộp học phí trực tuyến minh bạch.
 
-Xuất phát từ thực tế đó, chúng tôi thực hiện đề tài **"Hệ thống Quản lý Lớp học & Học vụ THPT theo Thông tư 22/2021/TT-BGDĐT (EduManage Pro / HTQLLH)"** nhằm thống nhất toàn bộ nghiệp vụ nhà trường trên một nền tảng Web duy nhất, tuân thủ quy chế pháp lý hiện hành:
+Xuất phát từ thực tế đó, chúng tôi thực hiện đề tài **"Xây dựng hệ thống quản lý trường học"** với sản phẩm là **"Hệ thống Quản lý Lớp học & Học vụ THPT theo Thông tư 22/2021/TT-BGDĐT (EduManage Pro / HTQLLH)"** nhằm thống nhất toàn bộ nghiệp vụ nhà trường trên một nền tảng Web duy nhất, tuân thủ quy chế pháp lý hiện hành:
 - Công thức tính Điểm trung bình môn học kỳ (**ĐTBmhk**) chia theo trọng số chính xác (Đánh giá thường xuyên hệ số 1, Giữa kỳ hệ số 2, Cuối kỳ hệ số 3), hỗ trợ môn nhận xét (`Đ` / `CĐ`) và tổng kết cả năm.
 - Xếp loại Kết quả học tập và Rèn luyện theo **4 mức chuẩn**: **Tốt, Khá, Đạt, Chưa đạt**.
 - Kết hợp nhật ký rèn luyện (Khen thưởng / Vi phạm) và quy trình khóa sổ điểm 4 bước minh bạch.
@@ -230,13 +231,18 @@ Nhóm áp dụng quy trình **Agile / Scrum** kéo dài 16 tuần qua **6 Sprint
 ![Lộ trình triển khai Agile/Scrum 6 Sprints](diagrams/01_Sprint_Roadmap.png)
 *Hình 1.1 – Lộ trình triển khai Agile/Scrum 6 Sprints của nhóm Group 2*
 
-**Bảng 1.1 – Tổng hợp lộ trình 6 Sprints và đồng bộ quản trị 3 nền tảng**
+**Bảng 1.1 – Tổng hợp lộ trình lựa chọn công nghệ theo tuần (Sprint 1 & Sprint 2)**
 
-| Giai đoạn | Thời gian | Nội dung trọng tâm | Công cụ đồng bộ |
-| :--- | :--- | :--- | :--- |
-| **Sprint 1 – 2** | Tuần 1 – 5 | Khảo sát, SRS 43 UC, ERD `schema.sql`, Auth JWT/RBAC, CRUD HS/Lớp/Môn/TKB | Jira (`KAN`), ClickUp, Trello |
-| **Sprint 3 – 4** | Tuần 6 – 10 | Sổ điểm TT22, `UnitOfWork`, Điểm danh 2 cấp UAT-06, Cổng PH, Audit Trail | Jira (`KAN`), ClickUp, Trello |
-| **Sprint 5 – 6** | Tuần 11 – 16 | Export Excel/PDF, SePay QR (`PBI-76`), DI (`PBI-75`), CI/CD (`PBI-77`), QA/E2E | GitHub, Vercel, Neon Cloud |
+| Sprint | Tuần | Chuyên Đề / Hạng Mục | Công Nghệ Hệ Thống Chọn Áp Dụng |
+| :--- | :---: | :--- | :--- |
+| **Sprint 1** | **Tuần 2** | UI / UX | **Web** (React 18 + Vite 6 + Tailwind CSS v3 SPA) |
+| **Sprint 1** | **Tuần 3** | Database | **PostgreSQL** (Neon PG 18 Cloud / Docker PG 16) |
+| **Sprint 1** | **Tuần 4** | Architecture | **Clean Architecture** (4 tầng đồng tâm) |
+| **Sprint 1** | **Tuần 5** | Pattern | **Repository Pattern**, **Unit of Work**, **Dependency Injection**, **Dependency Inversion** |
+| **Sprint 2** | **Tuần 10** | Export | **Excel**, **PDF**, **CSV** |
+| **Sprint 2** | **Tuần 11** | Authentication / Authorization | **JWT**, **CORS**, **CSRF** *(miễn nhiễm qua Stateless Bearer JWT)* |
+| **Sprint 2** | **Tuần 12** | Logging | **Logging** (`AuditLogger.js` + `audit_logs` bất biến) |
+| **Sprint 2** | **Tuần 13** | Testing | **Unit Test** (kèm Integration & Playwright E2E) |
 
 ---
 
@@ -261,29 +267,37 @@ Hệ thống tuân thủ nghiêm ngặt nguyên lý phụ thuộc một chiều 
 
 ### 2.4 Bảng Tổng Hợp Đối Chiếu Công Nghệ, Kiến Trúc, Mẫu Thiết Kế & Bảo Mật
 
-**Bảng 2.1 – Tổng hợp đối chiếu Công nghệ, Kiến trúc, Mẫu thiết kế & Bảo mật áp dụng**
+**Bảng 2.1 – Tổng hợp lựa chọn Công nghệ, Kiến trúc, Mẫu thiết kế & Bảo mật theo từng Tuần / Sprint**
 
-| Nhóm Hạng Mục | Công Nghệ / Mô Hình | Trạng Thái Trong Hệ Thống | Giải Thích Chi Tiết & Vị Trí Cài Đặt Thực Tế |
-| :--- | :--- | :---: | :--- |
-| **Nền tảng (Platform)** | **Web** | ✅ **Có sử dụng** | **React 18 SPA** (Vite 6 + Tailwind CSS v3 + React Router v6) chạy responsive trên cả trình duyệt PC và trình duyệt di động (`members/member2_Frontend/`). |
-| **Nền tảng (Platform)** | WinForms / Mobile (Native) | ❌ Không sử dụng | Hệ thống phát triển theo hướng Web SPA đa thiết bị, không xây dựng ứng dụng desktop WinForms hay app Mobile native riêng. |
-| **Cơ sở dữ liệu (Database)** | **PostgreSQL** | ✅ **Có sử dụng** | **PostgreSQL 18 Serverless (Neon Cloud)** và **PostgreSQL 16 (Docker local)**, quản lý tập trung tại [`database/schema.sql`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/database/schema.sql) (`public` 20 bảng + `v2_enterprise` 26 bảng), kèm In-Memory Fallback. |
-| **Cơ sở dữ liệu (Database)** | SQL Server / MySQL / MariaDB / Supabase / MongoDB | ❌ Không sử dụng | Không sử dụng các hệ CSDL này; toàn bộ dữ liệu quan hệ chuẩn 3NF chạy thuần trên **PostgreSQL**. |
-| **Kiến trúc (Architecture)** | **Clean Architecture** | ✅ **Có sử dụng (Chính)** | **4 tầng đồng tâm (Onion Architecture)**: Entities (`src/entities/`) $\leftarrow$ Services/Use Cases (`src/services/`) $\leftarrow$ Interface Adapters (`src/controllers/`, `src/repositories/`, `src/middlewares/`) $\leftarrow$ Composition Root (`server.js`). |
-| **Kiến trúc (Architecture)** | 3-Layer / N-Layer / Event-Driven / Microservice | ⚠️ Tham khảo tư duy phân tầng / ❌ Không dùng | Kế thừa tư duy tách tầng của N-Layer nhưng đảo chiều phụ thuộc theo Clean Architecture. Hệ thống tổ chức dạng **Modular Monolith** (không chia Microservices hay Event-Driven thuần; chỉ dùng Webhook callback bất đồng bộ cho SePay QR). |
-| **Mẫu thiết kế & Nguyên lý** | **Repository Pattern** | ✅ **Có sử dụng** | 20 lớp Repository đóng gói 100% SQL tham số hóa `$1, $2` + In-Memory Fallback. |
-| **Mẫu thiết kế & Nguyên lý** | **Unit of Work** | ✅ **Có sử dụng** | [`UnitOfWork.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/UnitOfWork.js) quản lý giao dịch ACID (`BEGIN / COMMIT / ROLLBACK`) cho sổ điểm và thanh toán học phí SePay QR. |
-| **Mẫu thiết kế & Nguyên lý** | **Dependency Injection (DI)** | ✅ **Có sử dụng** | **Constructor DI** toàn diện (`PBI-75`): mọi Controller và Service nhận phụ thuộc qua `constructor({ ... })`, lắp ráp duy nhất tại Composition Root [`server.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/server.js). |
-| **Mẫu thiết kế & Nguyên lý** | **Dependency Inversion (DIP)** | ✅ **Có sử dụng** | Tầng Use Cases (`src/services/`) không `import` trực tiếp `pg` hay Express, mà nhận abstraction (`repo`, `unitOfWorkFactory`, `emailGateway`) từ ngoài vào. |
-| **Mẫu thiết kế & Nguyên lý** | MVC / MVVM | ❌ Không dùng thuần | Backend áp dụng Clean Architecture (Controllers là Interface Adapters mỏng, không phải MVC cổ điển); Frontend dùng React Component + Context (`AuthContext`, `SemesterContext`) + Hooks. |
-| **Định dạng xuất / nhập** | **Excel (`.xlsx`)** | ✅ **Có sử dụng** | Thư viện `xlsx` / `xlsx-js-style` (`exportEngine.js`): Xuất & Import bảng điểm, danh sách học sinh, lịch thi, báo cáo rèn luyện, điểm danh chuyên cần BGH/GVCN. |
-| **Định dạng xuất / nhập** | **PDF (`.pdf`)** | ✅ **Có sử dụng** | Thư viện `jsPDF` + Print CSS A4: Xuất Phiếu báo điểm / Học bạ Thông tư 22 và Biên lai thu học phí điện tử SePay QR. |
-| **Định dạng xuất / nhập** | **CSV (`.csv`)** | ✅ **Có sử dụng** | Quản lý & đồng bộ Product Backlog (`docs/jira_import_product_backlog.csv`) phục vụ import chuẩn hóa vào Jira Cloud. |
-| **Bảo mật & Kiểm thử** | **JWT (JSON Web Token)** | ✅ **Có sử dụng** | `jsonwebtoken` (HS256, 24h) + `token_version` vô hiệu hóa token khi đổi mật khẩu/đăng xuất + RBAC 5 vai trò. |
-| **Bảo mật & Kiểm thử** | **CORS** | ✅ **Có sử dụng** | Middleware `cors` trên Express giới hạn nguồn gốc truy cập hợp lệ theo biến môi trường `FRONTEND_URL`. |
-| **Bảo mật & Kiểm thử** | **CSRF (Phòng chống)** | ✅ **Có áp dụng cơ chế phòng vệ** | API sử dụng **Stateless Bearer JWT** trong Header `Authorization` (không lưu session cookie tự gửi) nên miễn nhiễm CSRF truyền thống; Webhook SePay QR xác thực bằng **HMAC-SHA256** (`crypto.timingSafeEqual`). |
-| **Bảo mật & Kiểm thử** | **Logging (Audit Trail)** | ✅ **Có sử dụng** | [`AuditLogger.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/AuditLogger.js) ghi vết mọi thao tác nhạy cảm vào bảng `audit_logs` bất biến (Trigger PostgreSQL chặn `UPDATE`/`DELETE`/`TRUNCATE`). |
-| **Bảo mật & Kiểm thử** | **Unit Test (& E2E)** | ✅ **Có sử dụng** | Node.js `node --test` (**119/119 Backend**, **94/94 Security**, **261/261 QA Suite**), Vitest (**13/13 Frontend**) và Playwright E2E (**23/23 Chrome**). |
+| STT | Sprint | Tuần | Nhóm Hạng Mục | Công Nghệ / Mô Hình | Lựa Chọn Của Hệ Thống | Giải Thích Chi Tiết & Vị Trí Cài Đặt Thực Tế |
+| :---: | :---: | :---: | :--- | :--- | :---: | :--- |
+| 1 | Sprint 1 | Tuần 2 | **UI / UX** | WinForms | ❌ Không sử dụng | Không xây dựng ứng dụng desktop WinForms. |
+| 2 | Sprint 1 | Tuần 2 | **UI / UX** | **Web** | ✅ **Có sử dụng** | **React 18 SPA** (Vite 6 + Tailwind CSS v3 + React Router v6) chạy responsive trên PC & Mobile (`members/member2_Frontend/`). |
+| 3 | Sprint 1 | Tuần 2 | **UI / UX** | Mobile (Native) | ❌ Không sử dụng | Không xây dựng app Mobile native riêng. |
+| 5 | Sprint 1 | Tuần 3 | **Database** | SQL Server | ❌ Không sử dụng | Không sử dụng SQL Server. |
+| 6 | Sprint 1 | Tuần 3 | **Database** | **PostgreSQL** | ✅ **Có sử dụng** | **PostgreSQL 18 Serverless (Neon Cloud)** & **PostgreSQL 16 (Docker)**, quản lý tập trung tại [`database/schema.sql`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/database/schema.sql). |
+| 7 | Sprint 1 | Tuần 3 | **Database** | MySQL / MariaDB | ❌ Không sử dụng | Không sử dụng. |
+| 8 | Sprint 1 | Tuần 3 | **Database** | Supabase | ❌ Không sử dụng | Không sử dụng. |
+| 9 | Sprint 1 | Tuần 3 | **Database** | MongoDB | ❌ Không sử dụng | Không sử dụng. |
+| 10 | Sprint 1 | Tuần 4 | **Architecture** | 3-Layer Architecture | ❌ Không dùng thuần | Kế thừa tư duy phân tầng nhưng đảo chiều phụ thuộc theo Clean Architecture. |
+| 11 | Sprint 1 | Tuần 4 | **Architecture** | N-Layer Architecture | ❌ Không dùng thuần | Không dùng N-Layer truyền thống phụ thuộc xuống DB. |
+| 12 | Sprint 1 | Tuần 4 | **Architecture** | **Clean Architecture** | ✅ **Có sử dụng (Chính)** | **4 tầng đồng tâm**: Entities (`src/entities/`) ← Services (`src/services/`) ← Adapters (`src/controllers/`, `src/repositories/`, `src/middleware/`) ← Composition Root (`server.js`). |
+| 13 | Sprint 1 | Tuần 4 | **Architecture** | Event-Driven Architecture | ❌ Không dùng thuần | Chỉ dùng Webhook callback bất đồng bộ cho SePay QR. |
+| 14 | Sprint 1 | Tuần 4 | **Architecture** | Microservice | ❌ Không sử dụng | Tổ chức dạng **Modular Monolith**. |
+| 15 | Sprint 1 | Tuần 5 | **Pattern** | **Repository Pattern** | ✅ **Có sử dụng** | 20 lớp Repository cô lập hoàn toàn SQL tham số hóa `$1, $2` + In-Memory Fallback. |
+| 16 | Sprint 1 | Tuần 5 | **Pattern** | MVVM | ❌ Không sử dụng | Frontend dùng React Component + Context (`AuthContext`, `SemesterContext`) + Hooks. |
+| 17 | Sprint 1 | Tuần 5 | **Pattern** | MVC | ❌ Không dùng thuần | Backend áp dụng Clean Architecture (Controllers là Interface Adapters mỏng). |
+| 18 | Sprint 1 | Tuần 5 | **Pattern** | **Unit of Work** | ✅ **Có sử dụng** | [`UnitOfWork.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/UnitOfWork.js) bảo đảm giao dịch ACID (`BEGIN/COMMIT/ROLLBACK`). |
+| 19 | Sprint 1 | Tuần 5 | **Pattern** | **Dependency Injection** | ✅ **Có sử dụng** | **Constructor DI** toàn diện (`PBI-75`), lắp ráp duy nhất tại Composition Root [`server.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/server.js). |
+| 20 | Sprint 1 | Tuần 5 | **Pattern** | **Dependency Inversion** | ✅ **Có sử dụng** | Tầng Use Cases (`src/services/`) không `import` trực tiếp `pg` hay Express. |
+| 21 | Sprint 2 | Tuần 10 | **Export** | **Excel** | ✅ **Có sử dụng** | `xlsx` / `xlsx-js-style` (`exportEngine.js`): Xuất & Import bảng điểm, học sinh, lịch thi, rèn luyện, chuyên cần. |
+| 22 | Sprint 2 | Tuần 10 | **Export** | **PDF** | ✅ **Có sử dụng** | `jsPDF` + Print CSS A4: Xuất Phiếu báo điểm TT22 và Biên lai học phí điện tử SePay QR. |
+| 23 | Sprint 2 | Tuần 10 | **Export** | **CSV** | ✅ **Có sử dụng** | Đồng bộ Product Backlog chuẩn hóa Jira (`docs/jira_import_product_backlog.csv`). |
+| 24 | Sprint 2 | Tuần 11 | **Auth / Authz** | **JWT** | ✅ **Có sử dụng** | `jsonwebtoken` (HS256, 24h) + `token_version` vô hiệu hóa token + RBAC 5 vai trò. |
+| 25 | Sprint 2 | Tuần 11 | **Auth / Authz** | **CORS** | ✅ **Có sử dụng** | Middleware `cors` giới hạn nguồn gốc hợp lệ (`localhost`, `*.vercel.app`, `FRONTEND_URL`). |
+| 26 | Sprint 2 | Tuần 11 | **Auth / Authz** | **CSRF** | ✅ **Áp dụng phòng vệ** | API dùng **Stateless Bearer JWT** trong Header `Authorization` (không lưu cookie phiên tự gửi) nên miễn nhiễm CSRF truyền thống; Webhook SePay QR xác thực **HMAC-SHA256**. |
+| 27 | Sprint 2 | Tuần 12 | **Logging** | **Logging** | ✅ **Có sử dụng** | [`AuditLogger.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/AuditLogger.js) ghi vết bất biến vào `audit_logs` (PostgreSQL Trigger chặn `UPDATE`/`DELETE`/`TRUNCATE`). |
+| 28 | Sprint 2 | Tuần 13 | **Testing** | **Unit Test** | ✅ **Có sử dụng** | `node --test` (**135/135 pass Backend**), Vitest (**132/132 Security**, **18/18 Frontend**), QA Suite (**261/261**), Playwright E2E (**23/23 Chrome**). |
 
 ---
 
@@ -310,17 +324,25 @@ Toàn bộ yêu cầu nghiệp vụ được đặc tả chuẩn IEEE 830 tại 
 
 #### Bộ 5 Sơ Đồ Use Case Theo Từng Tác Nhân (`USECASE_DIAGRAM/`)
 
-| Vai trò BGH | Vai trò GVCN |
-| :---: | :---: |
-| ![Use Case BGH](../USECASE_DIAGRAM/usecase_diagram-BGH.png) | ![Use Case GVCN](../USECASE_DIAGRAM/usecase_diagram-GVCN.png) |
+##### 1. Sơ đồ Use Case vai trò Ban Giám Hiệu (`BGH`)
+![Use Case BGH](../USECASE_DIAGRAM/usecase_diagram-BGH.png)
+*Hình 3.1 – Sơ đồ Use Case vai trò Ban Giám Hiệu (`BGH`)*
 
-*Hình 3.1 – 3.2 – Sơ đồ Use Case vai trò Ban Giám Hiệu (`BGH`) và Giáo viên Chủ nhiệm (`GVCN`)*
+##### 2. Sơ đồ Use Case vai trò Giáo viên Chủ nhiệm (`GVCN`)
+![Use Case GVCN](../USECASE_DIAGRAM/usecase_diagram-GVCN.png)
+*Hình 3.2 – Sơ đồ Use Case vai trò Giáo viên Chủ nhiệm (`GVCN`)*
 
-| Vai trò GVBM | Vai trò Học Sinh (`HS`) | Vai trò Phụ Huynh (`PH`) |
-| :---: | :---: | :---: |
-| ![Use Case GVBM](../USECASE_DIAGRAM/usecase_diagram-GVBM.png) | ![Use Case HS](../USECASE_DIAGRAM/usecase_diagram-HS.png) | ![Use Case PH](../USECASE_DIAGRAM/usecase_diagram-PH.png) |
+##### 3. Sơ đồ Use Case vai trò Giáo viên Bộ môn (`GVBM`)
+![Use Case GVBM](../USECASE_DIAGRAM/usecase_diagram-GVBM.png)
+*Hình 3.3 – Sơ đồ Use Case vai trò Giáo viên Bộ môn (`GVBM`)*
 
-*Hình 3.3 – 3.5 – Sơ đồ Use Case vai trò Giáo viên Bộ môn (`GVBM`), Học sinh (`HS`) và Phụ huynh (`PH`)*
+##### 4. Sơ đồ Use Case vai trò Học sinh (`HS`)
+![Use Case HS](../USECASE_DIAGRAM/usecase_diagram-HS.png)
+*Hình 3.4 – Sơ đồ Use Case vai trò Học sinh (`HS`)*
+
+##### 5. Sơ đồ Use Case vai trò Phụ huynh (`PH`)
+![Use Case PH](../USECASE_DIAGRAM/usecase_diagram-PH.png)
+*Hình 3.5 – Sơ đồ Use Case vai trò Phụ huynh (`PH`)*
 
 ### 3.2 Đặc Tả Chi Tiết Các Use Case Tiêu Biểu (6 Use Cases Trọng Tâm)
 Dưới đây là đặc tả chi tiết 6 Use Case đại diện cho 5 nhóm tác nhân theo chuẩn biểu mẫu phân tích thiết kế hệ thống:
@@ -511,47 +533,57 @@ Ví dụ Payload mẫu cho **Optimistic Locking (`PUT /api/students/:id`)** và 
 
 ### 4.4 Minh Họa Giao Diện Thực Tế Hệ Thống (5 Vai Trò & Bảo Vệ RBAC)
 
-| Màn hình Đăng nhập (1-Click 5 Roles) | Tổng quan Ban Giám Hiệu (BGH Dashboard) |
-| :---: | :---: |
-| ![Đăng nhập](../Images/01_Dang_Nhap.png) | ![BGH Dashboard](../Images/02_BGH_Dashboard.png) |
+#### 4.4.1 Màn hình Đăng nhập (1-Click 5 Vai trò)
+![Đăng nhập](../Images/01_Dang_Nhap.png)
+*Hình 4.1 – Giao diện Đăng nhập HSU Split-Screen (hỗ trợ 1-Click Demo 5 vai trò)*
 
-*Hình 4.1 – 4.2 – Giao diện Đăng nhập HSU Split-Screen và Tổng quan Ban Giám Hiệu (`BGH`)*
+#### 4.4.2 Cổng Ban Giám Hiệu (`BGH`)
+![BGH Dashboard](../Images/02_BGH_Dashboard.png)
+*Hình 4.2 – Tổng quan Ban Giám Hiệu (`BGH Dashboard`)*
 
-| Sổ điểm Điện tử TT22 (BGH/GV) | Hồ sơ Học sinh (Phân trang & Soft Delete) |
-| :---: | :---: |
-| ![Sổ điểm BGH](../Images/03_BGH_So_Diem.png) | ![Hồ sơ Học sinh](../Images/04_BGH_Hoc_Sinh.png) |
+![Sổ điểm BGH](../Images/03_BGH_So_Diem.png)
+*Hình 4.3 – Sổ điểm điện tử Thông tư 22 (`BGH`)*
 
-*Hình 4.3 – 4.4 – Sổ điểm điện tử Thông tư 22 và Hồ sơ Học sinh (`BGH`)*
+![Hồ sơ Học sinh](../Images/04_BGH_Hoc_Sinh.png)
+*Hình 4.4 – Quản lý Hồ sơ Học sinh (Phân trang & Soft Delete)*
 
-| Giám sát Chuyên cần Toàn trường | Xếp Thời khóa biểu Chống trùng tiết |
-| :---: | :---: |
-| ![Giám sát chuyên cần](../Images/05_BGH_Diem_Danh.png) | ![Thời khóa biểu](../Images/06_BGH_Thoi_Khoa_Bieu.png) |
+![Giám sát chuyên cần](../Images/05_BGH_Diem_Danh.png)
+*Hình 4.5 – Giám sát chuyên cần toàn trường & Xuất Excel*
 
-*Hình 4.5 – 4.6 – Giám sát chuyên cần toàn trường và Xếp Thời khóa biểu (`BGH`)*
+![Thời khóa biểu](../Images/06_BGH_Thoi_Khoa_Bieu.png)
+*Hình 4.6 – Xếp Thời khóa biểu chống xung đột tiết (`409 Conflict`)*
 
-| Trung tâm Báo cáo & Xét danh hiệu | Cài đặt Hệ thống & Quản trị Lớp/Môn/RBAC |
-| :---: | :---: |
-| ![Báo cáo BGH](../Images/07_BGH_Bao_Cao.png) | ![Cài đặt hệ thống](../Images/08_BGH_Cai_Dat_He_Thong.png) |
+![Báo cáo BGH](../Images/07_BGH_Bao_Cao.png)
+*Hình 4.7 – Trung tâm Báo cáo & Xét danh hiệu Thông tư 22*
 
-*Hình 4.7 – 4.8 – Trung tâm Báo cáo và Cài đặt Lớp/Môn/RBAC (`BGH`)*
+![Cài đặt hệ thống](../Images/08_BGH_Cai_Dat_He_Thong.png)
+*Hình 4.8 – Cài đặt Hệ thống, Quản trị Lớp/Môn & Phân quyền RBAC*
 
-| Dashboard GVCN (Rèn luyện & Điểm danh) | Điểm danh Đầu giờ GVCN (`period = 0`) |
-| :---: | :---: |
-| ![Dashboard GVCN](../Images/10_GVCN_Dashboard.png) | ![Điểm danh GVCN](../Images/11_GVCN_Diem_Danh.png) |
+#### 4.4.3 Cổng Giáo viên Chủ nhiệm (`GVCN`) & Giáo viên Bộ môn (`GVBM`)
+![Dashboard GVCN](../Images/10_GVCN_Dashboard.png)
+*Hình 4.9 – Dashboard Giáo viên Chủ nhiệm (`GVCN` — Rèn luyện & Tổng quan lớp)*
 
-*Hình 4.9 – 4.10 – Dashboard và Điểm danh đầu giờ vai trò Giáo viên Chủ nhiệm (`GVCN`)*
+![Điểm danh GVCN](../Images/11_GVCN_Diem_Danh.png)
+*Hình 4.10 – Điểm danh đầu giờ vai trò Giáo viên Chủ nhiệm (`period = 0`)*
 
-| Nhập điểm Lưới Spreadsheet (`GVBM`) | Bảng điểm & GPA Học sinh (`HS`) | Thời khóa biểu Học sinh (`HS`) |
-| :---: | :---: | :---: |
-| ![Sổ điểm GVBM](../Images/17_GV_So_Diem.png) | ![Bảng điểm HS](../Images/20_HS_Bang_Diem.png) | ![TKB HS](../Images/21_HS_Thoi_Khoa_Bieu.png) |
+![Sổ điểm GVBM](../Images/17_GV_So_Diem.png)
+*Hình 4.11 – Giao diện nhập điểm lưới Spreadsheet vai trò Giáo viên Bộ môn (`GVBM`)*
 
-*Hình 4.11 – 4.13 – Giao diện nhập điểm `GVBM` và Cổng Học sinh (`HS`)*
+#### 4.4.4 Cổng Học sinh (`HS`), Cổng Phụ huynh (`PH`) & Bảo vệ phân quyền RBAC
+![Bảng điểm HS](../Images/20_HS_Bang_Diem.png)
+*Hình 4.12 – Bảng điểm chi tiết & GPA học kỳ vai trò Học sinh (`HS`)*
 
-| Cổng Phụ huynh (Học phí VietQR) | Gửi Đơn xin nghỉ phép Online (`PH`) | Chặn truy cập trái phép (`403 RBAC`) |
-| :---: | :---: | :---: |
-| ![Cổng Phụ huynh](../Images/24_PH_Cong_Phu_Huynh.png) | ![Đơn xin nghỉ phép](../Images/25_PH_Don_Xin_Nghi_Hoc.png) | ![Chặn quyền RBAC](../Images/27_Khong_Co_Quyen.png) |
+![TKB HS](../Images/21_HS_Thoi_Khoa_Bieu.png)
+*Hình 4.13 – Thời khóa biểu học tập cá nhân vai trò Học sinh (`HS`)*
 
-*Hình 4.14 – 4.16 – Cổng Phụ huynh (`PH`), Đơn xin nghỉ phép và Trang bảo vệ phân quyền RBAC*
+![Cổng Phụ huynh](../Images/24_PH_Cong_Phu_Huynh.png)
+*Hình 4.14 – Cổng Phụ huynh (`PH` — Theo dõi học vụ & Thanh toán học phí SePay QR)*
+
+![Đơn xin nghỉ phép](../Images/25_PH_Don_Xin_Nghi_Hoc.png)
+*Hình 4.15 – Giao diện gửi Đơn xin nghỉ phép online của Phụ huynh (`PH`)*
+
+![Chặn quyền RBAC](../Images/27_Khong_Co_Quyen.png)
+*Hình 4.16 – Màn hình chặn truy cập trái phép (`403 Forbidden` — Bảo vệ RBAC)*
 
 ### 4.5 An Toàn, Bảo Mật Thông Tin & Quy Trình CI/CD
 - **Stateless JWT + `token_version`**: Token HS256 kèm cơ chế vô hiệu hóa phiên khi đổi mật khẩu.
@@ -587,11 +619,14 @@ Ví dụ Payload mẫu cho **Optimistic Locking (`PUT /api/students/:id`)** và 
 
 #### Ảnh Chụp Minh Chứng Kiểm Thử Tự Động Playwright E2E
 
-| Sổ điểm & Import Excel (`KAN-159`) | Giám sát Chuyên cần BGH (`KAN-171`) | Nhật ký Rèn luyện GVCN (`KAN-177`) |
-| :---: | :---: | :---: |
-| ![E2E Gradebook](../members/member5_Modules_QA/testing-screenshots/03-sổ-điểm-và-import-excel/03-gradebook-import--luoi-diem-nhan-du-lieu-tu-api-page-data.png) | ![E2E Attendance](../members/member5_Modules_QA/testing-screenshots/05-giám-sát-chuyên-cần/05-bgh-attendance--hien-thi-4-khoi-kpi-chuyen-can-kan-171.png) | ![E2E Conduct](../members/member5_Modules_QA/testing-screenshots/06-nhật-ký-rèn-luyện/06-conduct-record--gvcn-mo-duoc-dashboard-chu-nhiem-chua-tab-ren-luyen.png) |
+![E2E Gradebook](../members/member5_Modules_QA/testing-screenshots/03-sổ-điểm-và-import-excel/03-gradebook-import--luoi-diem-nhan-du-lieu-tu-api-page-data.png)
+*Hình 4.17 – Kiểm thử tự động Playwright E2E: Sổ điểm & Import Excel (`KAN-159`)*
 
-*Hình 4.17 – 4.19 – Ảnh chụp chạy thực tế kiểm thử tự động Playwright E2E trên trình duyệt Chrome*
+![E2E Attendance](../members/member5_Modules_QA/testing-screenshots/05-giám-sát-chuyên-cần/05-bgh-attendance--hien-thi-4-khoi-kpi-chuyen-can-kan-171.png)
+*Hình 4.18 – Kiểm thử tự động Playwright E2E: Giám sát Chuyên cần BGH (`KAN-171`)*
+
+![E2E Conduct](../members/member5_Modules_QA/testing-screenshots/06-nhật-ký-rèn-luyện/06-conduct-record--gvcn-mo-duoc-dashboard-chu-nhiem-chua-tab-ren-luyen.png)
+*Hình 4.19 – Kiểm thử tự động Playwright E2E: Nhật ký Rèn luyện GVCN (`KAN-177`)*
 
 ### 4.7 Kết Quả Triển Khai Thực Tế
 - **Frontend Production (Vercel)**: [https://htqllh-frontend.vercel.app](https://htqllh-frontend.vercel.app)
