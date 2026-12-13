@@ -15,8 +15,10 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { ROLES } from '../../constants/roles.js';
+import { ROUTES } from '../../constants/routes.js';
 import StatusBadge from '../../components/shared/StatusBadge.jsx';
 import Modal from '../../components/shared/Modal.jsx';
 import {
@@ -265,6 +267,7 @@ function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit })
   const [form, setForm] = useState({
     studentCode: '', fullName: '', gender: 'Nam', dob: '',
     className: '', parentName: '', parentPhone: '', status: 'active',
+    email: '', phone: '', address: '', citizenId: '', admissionDate: '',
   });
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState(null);
@@ -282,10 +285,18 @@ function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit })
         parentName:  student.parentName  || '',
         parentPhone: student.parentPhone || '',
         status:      student.status || 'active',
+        email:       student.email || '',
+        phone:       student.phone || '',
+        address:     student.address || '',
+        citizenId:   student.citizenId || student.citizen_id || '',
+        admissionDate: student.admissionDate || student.admission_date || '',
       });
     } else {
-      setForm({ studentCode: '', fullName: '', gender: 'Nam', dob: '',
-        className: classes[0]?.name || '', parentName: '', parentPhone: '', status: 'active' });
+      setForm({
+        studentCode: '', fullName: '', gender: 'Nam', dob: '',
+        className: classes[0]?.name || '', parentName: '', parentPhone: '', status: 'active',
+        email: '', phone: '', address: '', citizenId: '', admissionDate: '',
+      });
     }
   }, [isOpen, mode, student, classes]);
 
@@ -299,6 +310,10 @@ function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit })
       return 'Số điện thoại phụ huynh không hợp lệ.';
     if (form.dob && !/^\d{4}-\d{2}-\d{2}$/.test(form.dob))
       return 'Ngày sinh phải đúng định dạng YYYY-MM-DD.';
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))
+      return 'Email học sinh không hợp lệ.';
+    if (form.phone && !/^[0-9+\s-]{8,15}$/.test(form.phone.trim()))
+      return 'SĐT học sinh không hợp lệ (8–15 chữ số).';
     return null;
   }
 
@@ -311,6 +326,11 @@ function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit })
         studentCode: form.studentCode.trim(), fullName: form.fullName.trim(),
         gender: form.gender, dob: form.dob, className: form.className,
         parentName: form.parentName.trim(), parentPhone: form.parentPhone.trim(), status: form.status,
+        email: form.email.trim() || null,
+        phone: form.phone.trim() || null,
+        address: form.address.trim() || null,
+        citizenId: form.citizenId.trim() || null,
+        admissionDate: form.admissionDate || null,
         ...(mode === 'edit' && student?.version != null ? { version: student.version } : {}),
       });
       onClose();
@@ -379,6 +399,32 @@ function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit })
             <label htmlFor="parentPhone" className="block text-label-sm font-medium text-[#334155] mb-1">SĐT phụ huynh</label>
             <input id="parentPhone" name="parentPhone" type="tel" value={form.parentPhone}
               onChange={handleChange} placeholder="VD: 0912345678" className={inputCls} />
+          </div>
+          {/* Thông tin hồ sơ mở rộng (PBI-105) */}
+          <div>
+            <label htmlFor="studentEmail" className="block text-label-sm font-medium text-[#334155] mb-1">Email học sinh</label>
+            <input id="studentEmail" name="email" type="email" value={form.email}
+              onChange={handleChange} placeholder="hs@student.hsu.edu.vn" className={inputCls} />
+          </div>
+          <div>
+            <label htmlFor="studentPhone" className="block text-label-sm font-medium text-[#334155] mb-1">SĐT học sinh</label>
+            <input id="studentPhone" name="phone" type="tel" value={form.phone}
+              onChange={handleChange} placeholder="VD: 0901234567" className={inputCls} />
+          </div>
+          <div>
+            <label htmlFor="citizenId" className="block text-label-sm font-medium text-[#334155] mb-1">Số CCCD / Định danh</label>
+            <input id="citizenId" name="citizenId" type="text" value={form.citizenId}
+              onChange={handleChange} placeholder="12 chữ số CCCD" className={inputCls} />
+          </div>
+          <div>
+            <label htmlFor="admissionDate" className="block text-label-sm font-medium text-[#334155] mb-1">Ngày nhập học</label>
+            <input id="admissionDate" name="admissionDate" type="date" value={form.admissionDate}
+              onChange={handleChange} className={inputCls} />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="studentAddress" className="block text-label-sm font-medium text-[#334155] mb-1">Địa chỉ thường trú</label>
+            <input id="studentAddress" name="address" type="text" value={form.address}
+              onChange={handleChange} placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" className={inputCls} />
           </div>
         </div>
         <div className="flex justify-end gap-2 pt-2 border-t border-[#e2e8f0]">
@@ -810,6 +856,11 @@ export default function StudentListPage() {
     dob:          s.dob           || '',
     parentName:   s.parent_name   || s.parentName   || '',
     parentPhone:  s.parent_phone  || s.parentPhone  || '',
+    email:        s.email         || '',
+    phone:        s.phone         || '',
+    address:      s.address       || '',
+    citizenId:    s.citizen_id    || s.citizenId    || '',
+    admissionDate: s.admission_date || s.admissionDate || '',
     gpa:          s.gpa           != null ? parseFloat(s.gpa) : null,
     academicRank: s.academic_rank || s.academicRank || '',
     conductRank:  s.conduct_rank  || s.conductRank  || '',
@@ -984,12 +1035,22 @@ export default function StudentListPage() {
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {role === ROLES.BGH && (
-            <button type="button"
-              onClick={() => setPromoteOpen(true)}
-              disabled={initialLoading || students.length === 0}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-label-sm font-semibold text-white bg-[#15803d] hover:bg-[#166534] transition-colors shadow-sm disabled:opacity-50">
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">upgrade</span>Kết chuyển lên lớp
-            </button>
+            <>
+              {/* Liên kết nhanh sang trang Cài đặt Hệ thống nơi chứa CRUD Lớp học & Môn học */}
+              <Link
+                to={ROUTES.BGH_SETTINGS}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-label-sm font-semibold text-[#334155] bg-white border border-[#cbd5e1] hover:bg-[#f8fafc] transition-colors shadow-sm"
+              >
+                <span className="material-symbols-outlined text-[18px] text-[#004ac6]" aria-hidden="true">class</span>
+                Quản lý Lớp &amp; Môn
+              </Link>
+              <button type="button"
+                onClick={() => setPromoteOpen(true)}
+                disabled={initialLoading || students.length === 0}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-label-sm font-semibold text-white bg-[#15803d] hover:bg-[#166534] transition-colors shadow-sm disabled:opacity-50">
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">upgrade</span>Kết chuyển lên lớp
+              </button>
+            </>
           )}
           <button type="button"
             onClick={() => setFormModal({ open: true, mode: 'create', student: null })}

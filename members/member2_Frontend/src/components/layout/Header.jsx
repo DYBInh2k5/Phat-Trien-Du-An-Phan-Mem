@@ -499,8 +499,8 @@ function UserMenu({ user, role, onLogout }) {
       >
         <div className="relative">
           <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#2563eb] to-[#4f46e5] flex items-center justify-center text-white font-bold text-sm shadow-sm overflow-hidden">
-            {user?.avatar
-              ? <img src={user.avatar} alt={displayName} className="w-full h-full object-cover" />
+            {(user?.avatarUrl || user?.avatar)
+              ? <img src={user.avatarUrl || user.avatar} alt={displayName} className="w-full h-full object-cover" />
               : avatarLetter}
           </div>
           <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#22c55e] border-2 border-white" />

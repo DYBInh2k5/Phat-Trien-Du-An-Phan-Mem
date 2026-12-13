@@ -34,7 +34,9 @@ CREATE TABLE IF NOT EXISTS school_classes (
   class_name VARCHAR(30) UNIQUE NOT NULL,
   grade_level INT NOT NULL,
   gvcn_name VARCHAR(100),
-  homeroom_teacher_id INT
+  homeroom_teacher_id INT,
+  room VARCHAR(50),
+  max_students INT DEFAULT 45
 );
 
 -- 3. Bảng Tài khoản Người dùng (users)
@@ -45,9 +47,14 @@ CREATE TABLE IF NOT EXISTS users (
   full_name VARCHAR(100) NOT NULL,
   role VARCHAR(30) NOT NULL,
   email VARCHAR(255),
+  phone VARCHAR(30),
+  avatar_url TEXT,
+  address TEXT,
+  bio TEXT,
   token_version INT NOT NULL DEFAULT 0,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique_idx
@@ -77,6 +84,11 @@ CREATE TABLE IF NOT EXISTS students (
   academic_rank VARCHAR(30),
   conduct_rank VARCHAR(30) DEFAULT 'Tốt',
   avatar VARCHAR(255),
+  email VARCHAR(255),
+  phone VARCHAR(30),
+  address TEXT,
+  citizen_id VARCHAR(30),
+  admission_date VARCHAR(20),
   status VARCHAR(20) DEFAULT 'ACTIVE',
   -- PBI-36: Cột Xóa mềm (Soft Delete) & Khóa lạc quan (Optimistic Locking)
   deleted_at TIMESTAMPTZ DEFAULT NULL,
@@ -365,6 +377,23 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   new_value TEXT,
   ip_address VARCHAR(45)
 );
+
+-- 19. Bảng Phân Công Giảng Dạy Liên Thông (teaching_assignments - PBI-95)
+-- Đồng bộ giữa Cài đặt Hệ thống (BGH), Sổ điểm, Điểm danh theo tiết và TKB GVBM.
+CREATE TABLE IF NOT EXISTS teaching_assignments (
+  id SERIAL PRIMARY KEY,
+  teacher_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  teacher_name VARCHAR(100) NOT NULL,
+  class_name VARCHAR(30) NOT NULL,
+  subject_name VARCHAR(50) NOT NULL,
+  semester VARCHAR(10) NOT NULL DEFAULT 'HK1',
+  school_year VARCHAR(20) NOT NULL DEFAULT '2024-2025',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (class_name, subject_name, semester, school_year)
+);
+CREATE INDEX IF NOT EXISTS idx_teaching_assignments_teacher_id ON teaching_assignments(teacher_id);
+CREATE INDEX IF NOT EXISTS idx_teaching_assignments_class_subject ON teaching_assignments(class_name, subject_name);
 
 -- =============================================================================
 -- INDEXES TỐI ƯU HÓA HIỆU NĂNG TRUY VẤN

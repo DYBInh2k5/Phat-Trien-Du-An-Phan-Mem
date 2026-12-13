@@ -46,21 +46,7 @@ const CHART_COLORS = {
   weak: '#dc2626',
 };
 
-// ─── Mock dữ liệu sparkline (5 điểm đơn giản cho mini chart) ─────────────────
-
-/**
- * Tạo mảng 5 điểm sparkline từ giá trị hiện tại + nhiễu ngẫu nhiên nhỏ.
- * Chỉ dùng cho visual KPI card — không phải dữ liệu thống kê chính xác.
- * @param {number} current - Giá trị hiện tại
- * @param {number} [variance=3] - Biên độ dao động
- * @returns {Array<{v: number}>}
- */
-function makeSparkData(current, variance = 3) {
-  if (current == null) return [];
-  return Array.from({ length: 5 }, (_, i) => ({
-    v: Math.max(0, Math.min(100, current + (i === 4 ? 0 : (Math.random() - 0.5) * variance * 2))),
-  }));
-}
+// ─── Sparkline lấy trực tiếp từ Backend API (bỏ dữ liệu giả Math.random — PBI-107) ───
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -195,29 +181,7 @@ function AlertItem({ icon, iconColor, iconBg, title, description, severity }) {
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-
-/**
- * Tạo dữ liệu giả cho BarChart học lực từ danh sách HS học lực yếu (và một số mock).
- * Trong production, backend cần trả về phân bố đầy đủ.
- * @param {Array} lowGpaStudents - HS học lực yếu từ API
- * @param {number} totalStudents - Tổng học sinh
- * @returns {Array<{name, Xuất sắc, Giỏi, Khá, 'Trung bình', Yếu}>}
- */
-function buildAcademicData(lowGpaStudents = [], totalStudents = 0) {
-  const weak  = lowGpaStudents.length;
-  const rest  = Math.max(0, totalStudents - weak);
-  // Phân bổ ước tính: 15% XS, 25% Giỏi, 35% Khá, 25% TB, còn lại Yếu
-  const xs    = Math.round(rest * 0.15);
-  const gioi  = Math.round(rest * 0.25);
-  const kha   = Math.round(rest * 0.35);
-  const tb    = Math.max(0, rest - xs - gioi - kha);
-  // Trả về 2 học kỳ để BarChart grouped có 2 nhóm
-  return [
-    { name: 'HK1 2023-24', 'Xuất sắc': Math.round(xs * 0.9), 'Giỏi': Math.round(gioi * 0.9), 'Khá': Math.round(kha * 0.95), 'Trung bình': Math.round(tb * 1.1), 'Yếu': Math.round(weak * 1.2) },
-    { name: 'HK2 2023-24', 'Xuất sắc': Math.round(xs * 0.95), 'Giỏi': Math.round(gioi * 0.95), 'Khá': Math.round(kha * 1.0), 'Trung bình': Math.round(tb * 1.05), 'Yếu': Math.round(weak * 1.1) },
-    { name: 'HK1 2024-25', 'Xuất sắc': xs, 'Giỏi': gioi, 'Khá': kha, 'Trung bình': tb, 'Yếu': weak },
-  ];
-}
+// Dữ liệu học lực và sparkline được tính toán thật từ DashboardService.getBGHSummary() (PBI-107)
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
@@ -259,15 +223,17 @@ export default function BGHDashboardPage() {
   const today          = new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const displayName    = user?.name || user?.fullName || user?.username || 'Thầy/Cô';
 
-  // Dữ liệu cho các chart
-  const trendData      = data?.attendanceTrend ?? [];
-  const academicData   = buildAcademicData(data?.lowGpaStudents, data?.totalStudents);
+  // Dữ liệu thật cho các chart từ GET /api/dashboard/bgh (PBI-107)
+  const trendData      = Array.isArray(data?.attendanceTrend) ? data.attendanceTrend : [];
+  const academicData   = Array.isArray(data?.academicDistribution) ? data.academicDistribution : [];
 
-  // Sparkline data cho từng KPI
-  const sparkStudents  = makeSparkData(data?.totalStudents ?? 0, 5);
-  const sparkTeachers  = makeSparkData(data?.totalTeachers ?? 0, 2);
-  const sparkAtt       = makeSparkData(data?.attendanceRate, 2);
-  const sparkPass      = makeSparkData(data?.passingRate, 3);
+  // Sparkline thật từ backend (nếu rỗng thì KpiCardSparkline tự ẩn biểu đồ mini)
+  const sparkStudents  = Array.isArray(data?.sparklines?.students) ? data.sparklines.students : [];
+  const sparkTeachers  = Array.isArray(data?.sparklines?.teachers) ? data.sparklines.teachers : [];
+  const sparkAtt       = Array.isArray(data?.sparklines?.attendance)
+    ? data.sparklines.attendance
+    : trendData.map((t) => ({ v: t.rate }));
+  const sparkPass      = Array.isArray(data?.sparklines?.passing) ? data.sparklines.passing : [];
 
   // ─── Render ──────────────────────────────────────────────────────────────────
   return (

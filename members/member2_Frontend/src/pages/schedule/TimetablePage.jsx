@@ -13,7 +13,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { ROLES } from '../../constants/roles.js';
-import { fetchScheduleTemplates, fetchClasses } from '../../api/stubs.js';
+import { fetchScheduleTemplates, fetchClasses, fetchExams } from '../../api/stubs.js';
+import { buildExamSlotMap } from '../../utils/examScheduleHelper.js';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -88,8 +89,9 @@ function getDateLabel(weekStart, dayOfWeek) {
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function SlotCell({ slot, isTeacherView = false }) {
-  if (!slot) {
+function SlotCell({ slot, exams = [], isTeacherView = false }) {
+  const hasExams = Array.isArray(exams) && exams.length > 0;
+  if (!slot && !hasExams) {
     return (
       <div className="h-full bg-[#f8fafc] rounded flex items-center justify-center min-h-[80px]">
         <span className="text-[#cbd5e1] text-[11px]">—</span>
@@ -98,21 +100,45 @@ function SlotCell({ slot, isTeacherView = false }) {
   }
 
   return (
-    <div className="h-full bg-[#eff4ff] border border-[#bfdbfe] rounded p-2 flex flex-col gap-1 min-h-[80px]">
-      <p className="text-label-sm font-semibold text-[#1e40af] leading-tight line-clamp-2">
-        {slot.subjectName}
-      </p>
-      <p className="text-[11px] font-medium text-[#334155] leading-tight line-clamp-1">
-        {isTeacherView && slot.classId ? `Lớp ${slot.classId}` : slot.teacherName}
-      </p>
-      <div className="flex items-center gap-1 mt-auto flex-wrap">
-        <span className="inline-block text-[10px] font-medium bg-white text-[#334155] border border-[#e2e8f0] px-1.5 py-0.5 rounded leading-none">
-          {slot.room}
-        </span>
-        <span className="text-[10px] text-[#64748b] leading-none">
-          {slot.timeRange}
-        </span>
-      </div>
+    <div className="h-full flex flex-col gap-1.5 min-h-[80px]">
+      {slot && (
+        <div className="bg-[#eff4ff] border border-[#bfdbfe] rounded p-2 flex flex-col gap-1 flex-1">
+          <p className="text-label-sm font-semibold text-[#1e40af] leading-tight line-clamp-2">
+            {slot.subjectName}
+          </p>
+          <p className="text-[11px] font-medium text-[#334155] leading-tight line-clamp-1">
+            {isTeacherView && slot.classId ? `Lớp ${slot.classId}` : slot.teacherName}
+          </p>
+          <div className="flex items-center gap-1 mt-auto flex-wrap">
+            <span className="inline-block text-[10px] font-medium bg-white text-[#334155] border border-[#e2e8f0] px-1.5 py-0.5 rounded leading-none">
+              {slot.room}
+            </span>
+            <span className="text-[10px] text-[#64748b] leading-none">
+              {slot.timeRange}
+            </span>
+          </div>
+        </div>
+      )}
+      {hasExams && exams.map((exam) => (
+        <div
+          key={exam.id ?? `${exam.subject_name}-${exam.exam_date}`}
+          className="bg-[#fef2f2] border border-[#fca5a5] rounded p-2 flex flex-col gap-0.5"
+        >
+          <span className="text-[10px] font-bold uppercase text-[#b91c1c] leading-none">
+            {exam.exam_type || exam.examType || 'Kiểm tra / Thi'}
+          </span>
+          <p className="text-label-sm font-semibold text-[#991b1b] leading-tight line-clamp-2">
+            {exam.subject_name || exam.subjectName}
+          </p>
+          <div className="flex items-center gap-1 flex-wrap text-[10px] text-[#7f1d1d]">
+            {(exam.class_name || exam.className) && isTeacherView && (
+              <span className="font-semibold">Lớp {exam.class_name || exam.className} ·</span>
+            )}
+            <span>{String(exam.start_time || exam.startTime || '').slice(0, 5)}</span>
+            {exam.room && <span>· {exam.room}</span>}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -131,6 +157,7 @@ export default function TimetablePage() {
   const [selectedWeek, setSelectedWeek]   = useState(defaultWeek);
   const [classes, setClasses]             = useState([]);
   const [slotMap, setSlotMap]             = useState({});
+  const [exams, setExams]                 = useState([]);
   const [isLoading, setIsLoading]         = useState(false);
   const [error, setError]                 = useState(null);
 
@@ -151,8 +178,12 @@ export default function TimetablePage() {
     setIsLoading(true);
     setError(null);
 
-    fetchScheduleTemplates(classId)
-      .then((templates) => {
+    Promise.all([
+      fetchScheduleTemplates(classId),
+      // Nạp đồng thời lịch kiểm tra & thi để hiển thị trực tiếp lên lưới TKB tuần
+      fetchExams({ className: classId || undefined }).catch(() => []),
+    ])
+      .then(([templates, examList]) => {
         if (cancelled) return;
         const map = {};
         (Array.isArray(templates) ? templates : []).forEach((s) => {
@@ -165,6 +196,7 @@ export default function TimetablePage() {
           };
         });
         setSlotMap(map);
+        setExams(Array.isArray(examList) ? examList : []);
       })
       .catch((err) => {
         if (!cancelled) setError(err.message || 'Lỗi khi tải thời khóa biểu');
@@ -193,6 +225,7 @@ export default function TimetablePage() {
   }, [isGVCN, isGV]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const displayClass = isGVCN ? (user?.className ?? selectedClass) : selectedClass;
+  const examSlotMap = useMemo(() => buildExamSlotMap(exams, selectedWeek), [exams, selectedWeek]);
 
   return (
     <div className="space-y-5">
@@ -348,13 +381,15 @@ export default function TimetablePage() {
                       </div>
                     </td>
                     {DAYS.map((day) => {
-                      const slot = slotMap[`${day.dayOfWeek}_${period}`] ?? null;
+                      const key = `${day.dayOfWeek}_${period}`;
+                      const slot = slotMap[key] ?? null;
+                      const cellExams = examSlotMap[key] ?? [];
                       return (
                         <td
                           key={day.dayOfWeek}
                           className="px-2 py-2 border-r border-[#f1f5f9] last:border-r-0 align-top"
                         >
-                          <SlotCell slot={slot} isTeacherView={isGV} />
+                          <SlotCell slot={slot} exams={cellExams} isTeacherView={isGV} />
                         </td>
                       );
                     })}
@@ -373,10 +408,14 @@ export default function TimetablePage() {
       </div>
 
       {/* ── Legend ───────────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-4 text-label-sm text-[#64748b]">
+      <div className="flex items-center gap-4 text-label-sm text-[#64748b] flex-wrap">
         <div className="flex items-center gap-1.5">
           <div className="w-4 h-4 rounded bg-[#eff4ff] border border-[#bfdbfe]" />
           <span>Có tiết học</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="w-4 h-4 rounded bg-[#fef2f2] border border-[#fca5a5]" />
+          <span>Lịch kiểm tra / Thi</span>
         </div>
         <div className="flex items-center gap-1.5">
           <div className="w-4 h-4 rounded bg-[#f8fafc] border border-[#e2e8f0]" />

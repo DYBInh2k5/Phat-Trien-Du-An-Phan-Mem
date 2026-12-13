@@ -62,9 +62,16 @@ export class ClassRepository {
   }
 
   async create(sc) {
+    const maxStudents = sc.maxStudents ?? sc.max_students;
     const res = await query(
-      'INSERT INTO school_classes (class_name, grade_level, gvcn_name) VALUES ($1, $2, $3) RETURNING *',
-      [sc.className, sc.gradeLevel, sc.gvcnName]
+      'INSERT INTO school_classes (class_name, grade_level, gvcn_name, room, max_students) VALUES ($1, $2, $3, $4, $5) RETURNING *',
+      [
+        sc.className,
+        sc.gradeLevel,
+        sc.gvcnName,
+        sc.room || null,
+        maxStudents != null && maxStudents !== '' ? Number(maxStudents) : 45,
+      ]
     );
     return res.rows[0];
   }
@@ -144,13 +151,23 @@ export class ClassRepository {
   async update(id, sc) {
     const isNumeric = /^\d+$/.test(String(id));
     const whereCol = isNumeric ? 'id' : 'class_name';
+    const maxStudents = sc.maxStudents ?? sc.max_students;
     const res = await querySafe(
       `UPDATE school_classes
        SET class_name = COALESCE($1, class_name),
            grade_level = COALESCE($2, grade_level),
-           gvcn_name = COALESCE($3, gvcn_name)
-       WHERE ${whereCol} = $4 RETURNING *`,
-      [sc.className || sc.class_name || null, sc.gradeLevel || sc.grade_level || null, sc.gvcnName ?? sc.gvcn_name ?? null, id]
+           gvcn_name = COALESCE($3, gvcn_name),
+           room = COALESCE($4, room),
+           max_students = COALESCE($5, max_students)
+       WHERE ${whereCol} = $6 RETURNING *`,
+      [
+        sc.className || sc.class_name || null,
+        sc.gradeLevel || sc.grade_level || null,
+        sc.gvcnName ?? sc.gvcn_name ?? null,
+        sc.room ?? null,
+        maxStudents != null && maxStudents !== '' ? Number(maxStudents) : null,
+        id,
+      ]
     );
     if (res && res.rows) return res.rows[0] ?? null;
 
@@ -164,6 +181,8 @@ export class ClassRepository {
       className: sc.className || sc.class_name || memClasses[idx].className,
       grade_level: sc.gradeLevel || sc.grade_level || memClasses[idx].grade_level,
       gvcn_name: sc.gvcnName ?? sc.gvcn_name ?? memClasses[idx].gvcn_name,
+      room: sc.room ?? memClasses[idx].room ?? null,
+      max_students: maxStudents != null && maxStudents !== '' ? Number(maxStudents) : (memClasses[idx].max_students ?? 45),
     };
     return memClasses[idx];
   }

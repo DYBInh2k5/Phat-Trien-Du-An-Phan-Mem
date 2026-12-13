@@ -22,6 +22,7 @@ export const ROUTES = {
   STUDENT_ATTENDANCE: '/student/attendance',
   STUDENT_SCHEDULE: '/student/schedule',
   STUDENT_EXAMS: '/student/exams',
+  EXAMS_MANAGE: '/exams/manage',
   NOTIFICATIONS: '/notifications',
   BGH_TUITION: '/bgh/tuition',
   BGH_AUDIT_LOGS: '/bgh/audit-logs',

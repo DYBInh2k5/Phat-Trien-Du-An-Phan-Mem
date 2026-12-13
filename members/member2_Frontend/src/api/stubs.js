@@ -1318,3 +1318,69 @@ export const deleteParentStudentLink = async (id) => {
   if (!data?.success) throw new Error(data?.message || 'Xóa liên kết thất bại');
   return data;
 };
+
+// ── PBI-95: Phân công giảng dạy (Teaching Assignments) ───────────────────────
+
+/**
+ * Lấy danh sách phân công giảng dạy từ Backend (GET /api/teaching-assignments).
+ * @param {{ teacherId?: number|string, className?: string, subjectName?: string, semester?: string, schoolYear?: string }} [params={}]
+ * @returns {Promise<Array<Object>>} Mảng các bản ghi phân công giảng dạy
+ */
+export const fetchTeachingAssignments = async (params = {}) => {
+  const qs = new URLSearchParams();
+  if (params.teacherId) qs.set('teacherId', String(params.teacherId));
+  if (params.className) qs.set('className', params.className);
+  if (params.subjectName) qs.set('subjectName', params.subjectName);
+  if (params.semester) qs.set('semester', params.semester);
+  if (params.schoolYear) qs.set('schoolYear', params.schoolYear);
+  const suffix = qs.toString();
+  const data = await apiClient(`/teaching-assignments${suffix ? `?${suffix}` : ''}`);
+  if (!data?.success) throw new Error(data?.message || 'Không tải được danh sách phân công giảng dạy');
+  return Array.isArray(data.data) ? data.data : [];
+};
+
+/**
+ * Lấy phạm vi lớp & môn được phân công của tài khoản GV/GVCN đang đăng nhập (GET /api/teaching-assignments/me).
+ * @param {{ semester?: string, schoolYear?: string }} [params={}]
+ * @returns {Promise<{ assignments: Array<Object>, classNames: Array<string>, subjectsByClass: Record<string, Array<string>> }>}
+ */
+export const fetchMyTeachingAssignments = async (params = {}) => {
+  const qs = new URLSearchParams();
+  if (params.semester) qs.set('semester', params.semester);
+  if (params.schoolYear) qs.set('schoolYear', params.schoolYear);
+  const suffix = qs.toString();
+  const data = await apiClient(`/teaching-assignments/me${suffix ? `?${suffix}` : ''}`);
+  if (!data?.success) throw new Error(data?.message || 'Không tải được phạm vi giảng dạy của giáo viên');
+  return {
+    assignments: Array.isArray(data.assignments) ? data.assignments : [],
+    classNames: Array.isArray(data.classNames) ? data.classNames : [],
+    subjectsByClass: data.subjectsByClass && typeof data.subjectsByClass === 'object' ? data.subjectsByClass : {},
+  };
+};
+
+/**
+ * BGH thêm mới hoặc cập nhật phân công giảng dạy (POST /api/teaching-assignments).
+ * @param {{ teacherId: number|string, teacherName?: string, className: string, subjectName: string, semester?: string, schoolYear?: string }} payload
+ * @returns {Promise<Object>} Bản ghi phân công đã lưu
+ */
+export const createTeachingAssignment = async (payload) => {
+  const data = await apiClient('/teaching-assignments', {
+    method: 'POST',
+    body: payload,
+  });
+  if (!data?.success) throw new Error(data?.message || 'Lưu phân công giảng dạy thất bại');
+  return data.data ?? data;
+};
+
+/**
+ * BGH hủy một phân công giảng dạy (DELETE /api/teaching-assignments/:id).
+ * @param {number|string} id - ID bản ghi phân công cần hủy
+ * @returns {Promise<boolean>} true nếu hủy thành công
+ */
+export const deleteTeachingAssignment = async (id) => {
+  const data = await apiClient(`/teaching-assignments/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  if (!data?.success) throw new Error(data?.message || 'Hủy phân công giảng dạy thất bại');
+  return true;
+};

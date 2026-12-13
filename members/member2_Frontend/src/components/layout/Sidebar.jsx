@@ -20,7 +20,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth, hasPermission } from '../../context/AuthContext.jsx';
 import { ROLES, ROLE_LABELS } from '../../constants/roles.js';
 import { ROUTES } from '../../constants/routes.js';
-import { fetchUnreadCount, fetchNotifications } from '../../api/stubs.js';
+import { fetchNotifications } from '../../api/stubs.js';
 
 // ─── Navigation tree ─────────────────────────────────────────────────────────
 
@@ -35,10 +35,12 @@ const ROLE_NAV_GROUPS = {
     {
       title: 'HỌC VỤ & ĐÀO TẠO',
       items: [
-        { label: 'Hồ sơ Học sinh & Lớp',    icon: 'groups',          path: ROUTES.STUDENTS },
+        // StudentListPage chỉ quản lý hồ sơ học sinh; CRUD Lớp & Môn nằm tại /bgh/settings
+        { label: 'Hồ sơ học sinh',           icon: 'groups',          path: ROUTES.STUDENTS },
         { label: 'Sổ điểm điện tử',         icon: 'grade',           path: ROUTES.GRADEBOOK,          moduleId: 'gradebook' },
         { label: 'Giám sát chuyên cần',      icon: 'monitoring',      path: ROUTES.BGH_ATTENDANCE,     moduleId: 'attendance' },
         { label: 'Xếp thời khóa biểu',      icon: 'edit_calendar',   path: ROUTES.BGH_SCHEDULE_ADMIN, moduleId: 'schedule' },
+        { label: 'Quản lý Lịch thi',        icon: 'assignment',      path: ROUTES.EXAMS_MANAGE },
         { label: 'Trung tâm Báo cáo',        icon: 'assessment',      path: ROUTES.BGH_REPORTS,        moduleId: 'reports' },
       ]
     },
@@ -54,7 +56,7 @@ const ROLE_NAV_GROUPS = {
       title: 'HỆ THỐNG',
       items: [
         { label: 'Nhật ký Kiểm toán',        icon: 'policy',          path: ROUTES.BGH_AUDIT_LOGS },
-        { label: 'Cài đặt & Phân quyền',     icon: 'settings',        path: ROUTES.BGH_SETTINGS,       moduleId: 'settings' },
+        { label: 'Cài đặt, Lớp/Môn & Quyền', icon: 'settings',        path: ROUTES.BGH_SETTINGS,       moduleId: 'settings' },
       ]
     }
   ],
@@ -73,6 +75,7 @@ const ROLE_NAV_GROUPS = {
         { label: 'Sổ điểm điện tử',          icon: 'grade',           path: ROUTES.GRADEBOOK,          moduleId: 'gradebook' },
         { label: 'Điểm danh học sinh',       icon: 'how_to_reg',      path: ROUTES.ATTENDANCE,         moduleId: 'attendance' },
         { label: 'Thời khóa biểu lớp',       icon: 'calendar_month',  path: ROUTES.SCHEDULE,           moduleId: 'schedule' },
+        { label: 'Quản lý Lịch thi',         icon: 'assignment',      path: ROUTES.EXAMS_MANAGE },
       ]
     },
     {
@@ -98,6 +101,7 @@ const ROLE_NAV_GROUPS = {
         { label: 'Sổ điểm bộ môn',            icon: 'grade',           path: ROUTES.GRADEBOOK,          moduleId: 'gradebook' },
         { label: 'Điểm danh tiết học',        icon: 'how_to_reg',      path: ROUTES.ATTENDANCE,         moduleId: 'attendance' },
         { label: 'Thời khóa biểu giảng dạy',  icon: 'calendar_month',  path: ROUTES.SCHEDULE,           moduleId: 'schedule' },
+        { label: 'Quản lý Lịch thi',          icon: 'assignment',      path: ROUTES.EXAMS_MANAGE },
       ]
     },
     {
@@ -150,7 +154,9 @@ const ROLE_NAV_GROUPS = {
     {
       title: 'TƯƠNG TÁC & HỌC PHÍ',
       items: [
-        { label: 'Sổ liên lạc & Học phí',    icon: 'contact_mail',    path: ROUTES.PARENT_COMMUNICATION },
+        // Học phí & VietQR nằm trên ParentPortalPage (ROUTES.PARENT_DASHBOARD), không nằm ở ParentCommunicationPage
+        { label: 'Học phí & VietQR',          icon: 'payments',        path: ROUTES.PARENT_DASHBOARD },
+        { label: 'Sổ liên lạc & Xin phép',    icon: 'contact_mail',    path: ROUTES.PARENT_COMMUNICATION },
         { label: 'Thông báo nhà trường',      icon: 'notifications',   path: ROUTES.NOTIFICATIONS },
       ]
     }
@@ -382,8 +388,10 @@ export default function Sidebar({ isCollapsed, onToggle }) {
           <div className="mx-3 mt-3 mb-2 rounded-xl p-3 flex items-center gap-2.5"
             style={{ background: 'rgba(255,255,255,0.08)' }}>
             {/* Avatar */}
-            <div className="flex-none w-8 h-8 rounded-full bg-gradient-to-br from-[#60a5fa] to-[#2563eb] flex items-center justify-center text-white font-bold text-sm shadow">
-              {avatarLetter}
+            <div className="flex-none w-8 h-8 rounded-full bg-gradient-to-br from-[#60a5fa] to-[#2563eb] flex items-center justify-center text-white font-bold text-sm shadow overflow-hidden">
+              {(user?.avatarUrl || user?.avatar)
+                ? <img src={user.avatarUrl || user.avatar} alt={displayName} className="w-full h-full object-cover" />
+                : avatarLetter}
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-white text-[12px] font-semibold truncate leading-tight">{displayName}</p>
@@ -397,12 +405,32 @@ export default function Sidebar({ isCollapsed, onToggle }) {
         {/* Avatar nhỏ khi collapsed */}
         {isCollapsed && (
           <div className="flex justify-center py-2">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#60a5fa] to-[#2563eb] flex items-center justify-center text-white font-bold text-sm shadow"
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#60a5fa] to-[#2563eb] flex items-center justify-center text-white font-bold text-sm shadow overflow-hidden"
               title={displayName}>
-              {avatarLetter}
+              {(user?.avatarUrl || user?.avatar)
+                ? <img src={user.avatarUrl || user.avatar} alt={displayName} className="w-full h-full object-cover" />
+                : avatarLetter}
             </div>
           </div>
         )}
+
+        {/* Liên kết trực tiếp Hồ sơ cá nhân & Đổi mật khẩu (/profile) cho cả 5 vai trò */}
+        <NavLink
+          to={ROUTES.PROFILE}
+          title={isCollapsed ? 'Hồ sơ & Đổi mật khẩu' : undefined}
+          className={({ isActive }) =>
+            `mx-3 mb-1 flex items-center gap-2 rounded-lg transition-colors text-[12px] font-medium ${
+              isCollapsed ? 'justify-center px-0 py-2 mx-2' : 'px-3 py-2 w-[calc(100%-24px)]'
+            } ${
+              isActive
+                ? 'bg-white/15 text-white'
+                : 'text-white/75 hover:bg-white/10 hover:text-white'
+            }`
+          }
+        >
+          <span className="material-symbols-outlined text-[17px]" aria-hidden="true">manage_accounts</span>
+          {!isCollapsed && <span>Hồ sơ &amp; Đổi mật khẩu</span>}
+        </NavLink>
 
         {/* Nút Đăng xuất */}
         {!isCollapsed && (

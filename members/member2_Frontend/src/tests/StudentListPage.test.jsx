@@ -11,6 +11,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import StudentListPage from '../pages/students/StudentListPage.jsx';
 
 vi.mock('../context/AuthContext.jsx', () => ({
@@ -48,6 +49,14 @@ const mockStudents = [
   { id: 2, student_code: 'HS002', full_name: 'Trần Văn Bảo', class_name: '10A2', status: 'ACTIVE', gpa: 8.1, academic_rank: 'Tốt' },
 ];
 
+function renderPage() {
+  return render(
+    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <StudentListPage />
+    </MemoryRouter>
+  );
+}
+
 describe('StudentListPage — Tính lại GPA & Kết chuyển lên lớp', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -65,22 +74,28 @@ describe('StudentListPage — Tính lại GPA & Kết chuyển lên lớp', () =
     });
   });
 
-  it('hiển thị nút Kết chuyển lên lớp cho BGH và ẩn với GV', async () => {
-    const { rerender } = render(<StudentListPage />);
+  it('hiển thị nút Kết chuyển lên lớp và link Quản lý Lớp & Môn cho BGH, ẩn với GV', async () => {
+    const { rerender } = renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Nguyễn Thị Ánh')).toBeInTheDocument();
     });
     expect(screen.getByRole('button', { name: /Kết chuyển lên lớp/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Quản lý Lớp & Môn/i })).toHaveAttribute('href', '/bgh/settings');
 
     useAuth.mockReturnValue({ role: 'GV' });
-    rerender(<StudentListPage />);
+    rerender(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <StudentListPage />
+      </MemoryRouter>
+    );
     expect(screen.queryByRole('button', { name: /Kết chuyển lên lớp/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Quản lý Lớp & Môn/i })).not.toBeInTheDocument();
   });
 
   it('tính lại GPA cập nhật điểm và xếp loại ngay trên card học sinh', async () => {
     recalculateStudentGPA.mockResolvedValue({ gpa: 8.8, academicRank: 'Tốt' });
-    render(<StudentListPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Nguyễn Thị Ánh')).toBeInTheDocument();
@@ -96,7 +111,7 @@ describe('StudentListPage — Tính lại GPA & Kết chuyển lên lớp', () =
 
   it('mở modal Kết chuyển lên lớp và gọi promoteStudents đúng payload', async () => {
     promoteStudents.mockResolvedValue({ success: true, message: 'Đã kết chuyển 2 học sinh sang lớp 11A1.' });
-    render(<StudentListPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Nguyễn Thị Ánh')).toBeInTheDocument();

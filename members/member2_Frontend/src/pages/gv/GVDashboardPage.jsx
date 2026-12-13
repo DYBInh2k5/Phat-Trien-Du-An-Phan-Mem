@@ -27,8 +27,11 @@ import {
   fetchScheduleTemplates,
   fetchAttendanceSummary,
   fetchClasses,
+  fetchMyTeachingAssignments,
 } from '../../api/stubs.js';
 import { ROUTES } from '../../constants/routes.js';
+import { ROLES } from '../../constants/roles.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useSemester } from '../../context/SemesterContext.jsx';
 
 /**
@@ -173,10 +176,13 @@ function ScheduleSlotCard({ slot }) {
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm font-semibold text-[#0f172a] truncate">{slot.subjectName || slot.subject_name}</span>
           <span className="flex-none text-xs text-[#64748b] bg-[#f8fafc] border border-[#e2e8f0] px-2 py-0.5 rounded font-medium">
-            {slot.room || 'P.302'}
+            {slot.room || '—'}
           </span>
         </div>
-        <p className="text-xs text-[#64748b] mt-0.5 truncate">{slot.teacherName || slot.teacher_name || 'GV Bộ môn'}</p>
+        <p className="text-xs text-[#64748b] mt-0.5 truncate">
+          {(slot.classId || slot.class_name) ? `Lớp ${slot.classId || slot.class_name} · ` : ''}
+          {slot.teacherName || slot.teacher_name || 'GV Bộ môn'}
+        </p>
         <p className="text-[11px] text-[#94a3b8] mt-0.5">{slot.timeRange || 'Tiết chuẩn'}</p>
       </div>
     </div>
@@ -491,10 +497,11 @@ export default function GVDashboardPage() {
   const [classList, setClassList] = useState([]);
   const [recentGrades, setRecentGrades] = useState([]);
   const [scheduleSlots, setScheduleSlots] = useState([]);
-  const [attendanceRate, setAttendanceRate] = useState(94);
-  const [totalStudentsCount, setTotalStudentsCount] = useState(16);
+  const [attendanceRate, setAttendanceRate] = useState(0);
+  const [totalStudentsCount, setTotalStudentsCount] = useState(0);
 
   const navigate = useNavigate();
+  const { role, user } = useAuth();
   const { label: semesterLabel, semester, schoolYear } = useSemester();
 
   useEffect(() => {
@@ -503,24 +510,43 @@ export default function GVDashboardPage() {
     async function loadDashboardData() {
       setLoading(true);
       try {
-        const [classesRes, gradebookRes, scheduleRes, attRes] = await Promise.allSettled([
-          fetchClasses(),
-          fetchGradebookPageData({ className: '10A1', semester: 'HK1', schoolYear: '2024-2025' }),
-          fetchScheduleTemplates('10A1'),
-          fetchAttendanceSummary(),
+        // 1. Lấy phạm vi lớp/môn thật của GVBM từ teaching_assignments (PBI-95 / PBI-97)
+        let assignedClassNames = [];
+        if (role === ROLES.GV) {
+          const scope = await fetchMyTeachingAssignments({ semester, schoolYear }).catch(() => ({
+            assignments: [],
+            classNames: [],
+          }));
+          assignedClassNames = scope.classNames ?? [];
+          if (!isMounted) return;
+          setClassList(assignedClassNames.map((cn) => ({ id: cn, class_name: cn, name: cn })));
+        } else {
+          const allClasses = await fetchClasses().catch(() => []);
+          if (!isMounted) return;
+          const safeList = Array.isArray(allClasses) ? allClasses : [];
+          setClassList(safeList);
+          assignedClassNames = safeList
+            .map((c) => c.class_name || c.className || c.id || '')
+            .filter(Boolean);
+        }
+
+        const primaryClass = assignedClassNames[0] || '';
+
+        // 2. Tải song song lịch giảng dạy cá nhân, sổ điểm & chuyên cần theo SemesterContext động
+        const [gradebookRes, scheduleRes, attRes] = await Promise.allSettled([
+          primaryClass
+            ? fetchGradebookPageData({ className: primaryClass, semester, schoolYear })
+            : Promise.resolve(null),
+          fetchScheduleTemplates(role === ROLES.GV ? '' : primaryClass),
+          fetchAttendanceSummary(primaryClass ? { className: primaryClass } : undefined),
         ]);
 
         if (!isMounted) return;
 
-        // 1. Lớp học
-        if (classesRes.status === 'fulfilled' && Array.isArray(classesRes.value)) {
-          setClassList(classesRes.value);
-        }
-
-        // 2. Sổ điểm thực tế từ PostgreSQL
+        // Sổ điểm thực tế từ PostgreSQL
         if (gradebookRes.status === 'fulfilled' && gradebookRes.value?.students) {
           const rawStudents = gradebookRes.value.students;
-          setTotalStudentsCount(rawStudents.length || 16);
+          setTotalStudentsCount(rawStudents.length);
 
           const flattened = [];
           for (const s of rawStudents) {
@@ -540,16 +566,23 @@ export default function GVDashboardPage() {
             }
           }
           setRecentGrades(flattened.slice(0, 8));
+        } else {
+          setTotalStudentsCount(0);
+          setRecentGrades([]);
         }
 
-        // 3. Thời khóa biểu thực tế từ PostgreSQL
+        // Thời khóa biểu thực tế của chính GVBM từ PostgreSQL
         if (scheduleRes.status === 'fulfilled' && Array.isArray(scheduleRes.value)) {
           setScheduleSlots(scheduleRes.value);
+        } else {
+          setScheduleSlots([]);
         }
 
-        // 4. Chuyên cần
-        if (attRes.status === 'fulfilled' && attRes.value?.attendanceRate) {
+        // Chuyên cần
+        if (attRes.status === 'fulfilled' && attRes.value?.attendanceRate != null) {
           setAttendanceRate(Math.round(attRes.value.attendanceRate));
+        } else {
+          setAttendanceRate(0);
         }
       } catch (err) {
         console.error('[GVDashboardPage] Error loading database data:', err);
@@ -563,7 +596,7 @@ export default function GVDashboardPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [semester, schoolYear, role]);
 
   // Nhóm lịch dạy theo ngày trong tuần
   const scheduleByDay = useMemo(() => {
@@ -581,14 +614,14 @@ export default function GVDashboardPage() {
         ...slot,
         dayOfWeek: day,
         period: slot.period,
-        subjectName: slot.subjectName || slot.subject_name || 'Toán',
-        teacherName: slot.teacherName || slot.teacher_name || 'Thầy Nguyễn Văn An',
-        room: slot.room || 'P.302',
+        subjectName: slot.subjectName || slot.subject_name || 'Tiết dạy',
+        teacherName: slot.teacherName || slot.teacher_name || user?.fullName || 'GV Bộ môn',
+        room: slot.room || '—',
         timeRange: slot.timeRange || (slot.period <= 5 ? `Tiết ${slot.period} Sáng` : `Tiết ${slot.period} Chiều`),
       });
     }
     return groups;
-  }, [scheduleSlots]);
+  }, [scheduleSlots, user?.fullName]);
 
   // ── Dữ liệu cho KAN-171 ───────────────────────────────────────────────────
 
@@ -631,13 +664,11 @@ export default function GVDashboardPage() {
             <>
               <KpiCardSparkline
                 label="Lớp đang dạy"
-                value={classList.length > 0 ? String(classList.length) : '3'}
+                value={String(classList.length)}
                 icon="class"
                 iconBg="bg-[#eff4ff]"
                 iconColor="text-[#2563eb]"
-                delta="+1 lớp"
-                deltaPositive={true}
-                sparkData={makeSparkData(classList.length || 3, 1)}
+                sparkData={makeSparkData(classList.length, 1)}
                 sparkColor="#2563eb"
               />
               <KpiCardSparkline

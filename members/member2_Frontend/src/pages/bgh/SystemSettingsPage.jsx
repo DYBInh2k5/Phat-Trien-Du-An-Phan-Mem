@@ -32,8 +32,10 @@ import {
   fetchParentStudents,
   createParentStudentLink,
   deleteParentStudentLink,
+  fetchTeachingAssignments,
+  createTeachingAssignment,
+  deleteTeachingAssignment,
 } from '../../api/stubs.js';
-import { apiClient } from '../../api/client.js';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -708,11 +710,18 @@ function TeachingAssignTab() {
 
   useEffect(() => {
     setLoading(true);
-    Promise.all([fetchClasses(), fetchSubjects(), fetchUsers()])
-      .then(([cls, subs, us]) => {
+    // Tải đồng thời danh mục lớp, môn, giáo viên và danh sách phân công thật từ PostgreSQL (PBI-95)
+    Promise.all([
+      fetchClasses(),
+      fetchSubjects(),
+      fetchUsers(),
+      fetchTeachingAssignments().catch(() => []),
+    ])
+      .then(([cls, subs, us, assignedList]) => {
         setClasses(Array.isArray(cls) ? cls : []);
         setSubjects(Array.isArray(subs) ? subs : []);
         setTeachers((Array.isArray(us) ? us : []).filter(u => u.role === 'GV' || u.role === 'GVCN'));
+        setAssignments(Array.isArray(assignedList) ? assignedList : []);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -724,27 +733,36 @@ function TeachingAssignTab() {
     setSaving(true);
     const sub     = subjects.find(s => String(s.id) === form.subjectId || s.code === form.subjectId);
     const teacher = teachers.find(t => String(t.id) === form.teacherId);
-    const newItem = {
-      id:          Date.now(),
-      className:   form.className,
-      subjectName: sub?.name || form.subjectId,
-      teacherName: teacher?.name || teacher?.full_name || '',
-      teacherId:   form.teacherId,
-    };
+    const subjectName = sub?.name || form.subjectId;
+    const teacherName = teacher?.name || teacher?.full_name || '';
     try {
-      // Gọi API nếu có, fallback local
-      await apiClient('/teaching-assignments', { method: 'POST', body: { className: form.className, subjectName: newItem.subjectName, teacherId: form.teacherId } });
-    } catch { /* fallback local */ }
-    // Xóa trùng (cùng lớp + môn), thêm mới
-    setAssignments(prev => [newItem, ...prev.filter(a => !(a.className === form.className && a.subjectName === newItem.subjectName))]);
-    showToast(`Đã phân công ${teacher?.name || ''} dạy ${newItem.subjectName} — Lớp ${form.className}`);
-    setSaving(false);
-    setForm(f => ({ ...f, subjectId: '', teacherId: '' }));
+      const saved = await createTeachingAssignment({
+        className: form.className,
+        subjectName,
+        teacherId: Number(form.teacherId),
+        teacherName,
+      });
+      setAssignments(prev => [
+        saved,
+        ...prev.filter(a => !(a.className === saved.className && a.subjectName === saved.subjectName)),
+      ]);
+      showToast(`Đã phân công ${saved.teacherName || teacherName} dạy ${subjectName} — Lớp ${form.className}`);
+      setForm(f => ({ ...f, subjectId: '', teacherId: '' }));
+    } catch (err) {
+      showToast(err.message || 'Lưu phân công giảng dạy thất bại.', 'error');
+    } finally {
+      setSaving(false);
+    }
   }
 
-  function handleRemove(id) {
-    setAssignments(prev => prev.filter(a => a.id !== id));
-    showToast('Đã hủy phân công');
+  async function handleRemove(id) {
+    try {
+      await deleteTeachingAssignment(id);
+      setAssignments(prev => prev.filter(a => a.id !== id));
+      showToast('Đã hủy phân công');
+    } catch (err) {
+      showToast(err.message || 'Hủy phân công thất bại.', 'error');
+    }
   }
 
   const selectCls = 'px-3 py-2 text-[13px] text-[#0f172a] border border-[#e2e8f0] rounded-lg bg-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] transition';

@@ -49,6 +49,7 @@ import {
   fetchGradebookPageData,
   saveGradebookSpreadsheet,
   fetchClosureStatus,
+  fetchMyTeachingAssignments,
   submitClosure,
   requestUnlock,
   sendGradebookReportEmail,
@@ -878,6 +879,8 @@ export default function GradebookPage() {
   // ── Data from API ─────────────────────────────────────────────────────────
   const [classes,   setClasses]   = useState([]);
   const [subjects,  setSubjects]  = useState([]);
+  // Phạm vi lớp & môn được phân công cho GVBM (PBI-95)
+  const [gvAssignedClasses, setGvAssignedClasses] = useState(null);
   const [students,  setStudents]  = useState([]);
   const [loading,   setLoading]   = useState(false);
   const [error,     setError]     = useState(null);
@@ -951,16 +954,29 @@ export default function GradebookPage() {
   useEffect(() => {
     async function loadMeta() {
       try {
+        // GVBM (GV): tải đúng danh sách lớp/môn được phân công từ teaching_assignments (PBI-95)
+        if (role === ROLES.GV) {
+          const scope = await fetchMyTeachingAssignments({ semester: selectedSemester, schoolYear });
+          const assignedList = (scope.classNames ?? []).map((cn) => ({ id: cn, name: cn }));
+          setGvAssignedClasses(scope.classNames ?? []);
+          setClasses(assignedList);
+          if (assignedList.length > 0) {
+            setSelectedClass(assignedList[0].id);
+          } else {
+            setError('Bạn chưa được Ban Giám Hiệu phân công giảng dạy lớp nào.');
+          }
+          return;
+        }
         // Load with empty className to get classes + subjects; grades will be empty
         const data = await fetchGradebookPageData({ className: '__meta__', semester: selectedSemester, schoolYear });
         if (data.classes?.length > 0) {
-          // GVCN chỉ thấy lớp của mình; BGH/GV thấy tất cả
+          // GVCN chỉ thấy lớp của mình; BGH thấy tất cả
           const filteredClasses = isGVCN && user?.className
             ? data.classes.filter((c) => c.id === user.className || c.name === user.className)
             : data.classes;
           setClasses(filteredClasses);
           setSubjects(data.subjects ?? []);
-          // GVCN: set cố định lớp chủ nhiệm; BGH/GV: set lớp đầu tiên
+          // GVCN: set cố định lớp chủ nhiệm; BGH: set lớp đầu tiên
           if (isGVCN && user?.className) {
             setSelectedClass(user.className);
           } else {
@@ -1002,7 +1018,12 @@ export default function GradebookPage() {
           schoolYear,
         });
         if (!cancelled) {
-          setClasses(data.classes ?? []);
+          // Giữ chặt danh sách lớp đã lọc cho GVBM để không bị ghi đè bằng toàn trường
+          if (role === ROLES.GV && Array.isArray(gvAssignedClasses)) {
+            setClasses(gvAssignedClasses.map((cn) => ({ id: cn, name: cn })));
+          } else {
+            setClasses(data.classes ?? []);
+          }
           setSubjects(data.subjects ?? []);
           setStudents(data.students ?? []);
           savedGradeMap.current = buildGradeMapFromRows(data.gradeRows ?? []);
