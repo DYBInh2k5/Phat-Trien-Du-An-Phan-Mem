@@ -16,8 +16,8 @@
 ### BÁO CÁO ĐỒ ÁN MÔN HỌC
 **MÔN HỌC: PHÁT TRIỂN DỰ ÁN PHẦN MỀM (SW320DV01 — 3 TÍN CHỈ)**
 
-# ĐỀ TÀI: HỆ THỐNG QUẢN LÝ LỚP HỌC & HỌC VỤ THPT THEO THÔNG TƯ 22/2021/TT-BGDĐT
-### (EDUMANAGE PRO / MÃ DỰ ÁN: HTQLLH)
+# ĐỀ TÀI: XÂY DỰNG HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC
+### Tên hệ thống: Hệ thống Quản lý Lớp học & Học vụ THPT theo Thông tư 22/2021/TT-BGDĐT (EduManage Pro / HTQLLH)
 
 ---
 
@@ -36,7 +36,8 @@
 
 ## BÌA PHỤ & THÔNG TIN NHÓM THỰC HIỆN
 
-- **Tên đề tài**: Xây dựng Hệ thống Quản lý Lớp học & Học vụ THPT theo Thông tư 22/2021/TT-BGDĐT (**HTQLLH / EduManage Pro**).
+- **Tên đề tài**: **Xây dựng hệ thống quản lý trường học**.
+- **Tên hệ thống**: Hệ thống Quản lý Lớp học & Học vụ THPT theo Thông tư 22/2021/TT-BGDĐT (**HTQLLH / EduManage Pro**).
 - **Ngành đào tạo**: Kỹ thuật Phần mềm — Khoa Công nghệ Thông tin, Trường Đại học Hoa Sen (HSU).
 - **Danh sách 5 thành viên nhóm phát triển (Phân bổ đóng góp cân bằng 20.0% / thành viên)**:
 
@@ -203,7 +204,7 @@ We developed the capstone project **"High School Classroom & Academic Management
 ### 1.1 Bối Cảnh Bài Toán & Căn Cứ Pháp Lý (Thông tư 22/2021/TT-BGDĐT)
 Trong bối cảnh chuyển đổi số ngành giáo dục phổ thông, nhiều trường THPT vẫn gặp khó khăn với việc quản lý rời rạc giữa sổ điểm Excel thủ công, điểm danh giấy, tra cứu thời khóa biểu tĩnh và thu học phí thủ công thiếu đối soát tự động. Những bất cập phổ biến gồm: sai sót tính điểm trung bình môn khi áp dụng quy chế mới, nguy cơ sửa điểm thiếu dấu vết kiểm toán; xung đột lịch dạy/phòng học khi xếp thời khóa biểu bằng tay; và phụ huynh khó theo dõi tình hình chuyên cần, rèn luyện cũng như nộp học phí trực tuyến minh bạch.
 
-Xuất phát từ thực tế đó, chúng tôi thực hiện đề tài **"Hệ thống Quản lý Lớp học & Học vụ THPT theo Thông tư 22/2021/TT-BGDĐT (EduManage Pro / HTQLLH)"** nhằm thống nhất toàn bộ nghiệp vụ nhà trường trên một nền tảng Web duy nhất, tuân thủ quy chế pháp lý hiện hành:
+Xuất phát từ thực tế đó, chúng tôi thực hiện đề tài **"Xây dựng hệ thống quản lý trường học"** với sản phẩm là **"Hệ thống Quản lý Lớp học & Học vụ THPT theo Thông tư 22/2021/TT-BGDĐT (EduManage Pro / HTQLLH)"** nhằm thống nhất toàn bộ nghiệp vụ nhà trường trên một nền tảng Web duy nhất, tuân thủ quy chế pháp lý hiện hành:
 - Công thức tính Điểm trung bình môn học kỳ (**ĐTBmhk**) chia theo trọng số chính xác (Đánh giá thường xuyên hệ số 1, Giữa kỳ hệ số 2, Cuối kỳ hệ số 3), hỗ trợ môn nhận xét (`Đ` / `CĐ`) và tổng kết cả năm.
 - Xếp loại Kết quả học tập và Rèn luyện theo **4 mức chuẩn**: **Tốt, Khá, Đạt, Chưa đạt**.
 - Kết hợp nhật ký rèn luyện (Khen thưởng / Vi phạm) và quy trình khóa sổ điểm 4 bước minh bạch.
