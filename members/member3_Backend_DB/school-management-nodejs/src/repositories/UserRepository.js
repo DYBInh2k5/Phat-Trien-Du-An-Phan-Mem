@@ -1,3 +1,4 @@
+/** Tầng truy cập dữ liệu PostgreSQL. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -14,7 +15,7 @@
  * ==============================================================================
  */
 
-import { querySafe as query, query as strictQuery } from '../config/db.js';
+import { querySafe as query, query as strictQuery, withTransaction } from '../config/db.js';
 
 const defaultDb = { query };
 
@@ -52,8 +53,14 @@ export class UserRepository {
     return memUsers.find(u => u.username.toLowerCase() === String(username).toLowerCase() && u.role === role) || null;
   }
 
-  async create(user) {
-    const res = await query(
+  /**
+   * Ghi tài khoản bằng client giao dịch khi được cung cấp.
+   * @param {Object} user - Tài khoản có mật khẩu đã băm.
+   * @param {Object} [db] - Client PostgreSQL.
+   * @returns {Promise<Object>} Tài khoản vừa tạo.
+   */
+  async create(user, db = defaultDb) {
+    const res = await db.query(
       'INSERT INTO users (username, password, full_name, role, email, is_active) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
       [user.username, user.password, user.fullName, user.role, user.email || null, user.isActive !== false]
     );
@@ -70,6 +77,61 @@ export class UserRepository {
     };
     memUsers.push(newUser);
     return newUser;
+  }
+
+  /**
+   * Tạo tài khoản và quan hệ theo vai trò trong cùng giao dịch.
+   * @param {Object} user - Tài khoản đã kiểm tra ở tầng nghiệp vụ.
+   * @param {Object} assignment - Lớp hoặc học sinh được chọn.
+   * @returns {Promise<Object>} Tài khoản đã lưu.
+   * @throws {Error} Khi lớp hoặc học sinh không hợp lệ.
+   */
+  async createWithAssignment(user, { className, studentCode }) {
+    return withTransaction(async (db) => {
+      let schoolClass;
+      if (user.role !== 'PH') {
+        // Khóa lớp để không ghi đè GVCN khi có hai yêu cầu đồng thời.
+        const { rows } = await db.query(
+          'SELECT id, homeroom_teacher_id FROM school_classes WHERE class_name = $1 FOR UPDATE', [className],
+        );
+        schoolClass = rows[0];
+        if (!schoolClass) throw new Error('Lớp học không tồn tại.');
+        if (user.role === 'GVCN' && schoolClass.homeroom_teacher_id != null)
+          throw new Error('Lớp đã có giáo viên chủ nhiệm.');
+      }
+      const account = await this.create(user, db);
+      if (user.role === 'HS') {
+        const code = 'HS-' + account.id;
+        await db.query('INSERT INTO students (student_code, full_name, class_name) VALUES ($1, $2, $3)',
+          [code, user.fullName, className]);
+        await db.query('UPDATE users SET student_profile_code = $1 WHERE id = $2', [code, account.id]);
+      } else if (user.role === 'GVCN') {
+        await db.query('UPDATE school_classes SET homeroom_teacher_id = $1, gvcn_name = $2 WHERE id = $3',
+          [account.id, user.fullName, schoolClass.id]);
+      } else {
+        const result = await db.query(
+          "INSERT INTO parent_students (parent_user_id, student_code, relationship) " +
+          "SELECT $1, student_code, 'Phụ huynh' FROM students WHERE student_code = $2 AND deleted_at IS NULL",
+          [account.id, studentCode],
+        );
+        if (result.rowCount !== 1) throw new Error('Học sinh được chọn không tồn tại hoặc đã bị xóa.');
+      }
+      return account;
+    });
+  }
+
+  /**
+   * Đọc hồ sơ HS theo tài khoản đã xác thực.
+   * @param {number} id - ID tài khoản.
+   * @returns {Promise<Object|null>} Hồ sơ còn hiệu lực.
+   */
+  async findStudentProfile(id) {
+    const result = await query(
+      'SELECT s.id, s.student_code, s.class_name, s.full_name FROM users u JOIN students s ' +
+      'ON s.student_code = COALESCE(u.student_profile_code, upper(u.username)) ' +
+      "WHERE u.id = $1 AND u.role = 'HS' AND s.deleted_at IS NULL", [id],
+    );
+    return result?.rows[0] ?? null;
   }
 
   async findAll() {

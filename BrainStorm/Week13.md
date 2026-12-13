@@ -40,3 +40,11 @@ Thực hiện thẩm định chất lượng toàn diện (Final User Acceptance
 - **Trần Quang Vinh (Member 4 - Logic Security)**: Nghiệm thu an ninh xác thực JWT, cơ chế bảo vệ phân quyền RBAC và ghi nhật ký kiểm toán.
 - **Nguyễn Minh Quốc Bảo (Member 5 - Tester)**: Trưởng nhóm QA kiểm thử nghiệm thu người dùng (UAT Lead), tổng hợp biên bản nghiệm thu 43/43 ca kiểm thử đạt PASS 100%.
 - **Trạng thái tuần 13**: Toàn bộ 43 Use Cases đã được nghiệm thu với kết quả PASS 100%, sẵn sàng đóng gói bản phát hành chính thức.
+
+## Đối chiếu local ngày 13/12/2026
+
+- **Dashboard và giao diện học kỳ.** BGH, GVCN và GVBM dùng chung khối thống kê, thông báo và hoạt động. BGH có thêm biểu đồ học phí. Quản lý học kỳ hiển thị bảng trạng thái và dùng hộp thoại chung cho thêm hoặc sửa.
+- **Phân trang.** Thông báo sổ liên lạc và danh sách tài khoản hiển thị tối đa 20 mục mỗi trang. Nhật ký kiểm toán lọc và phân trang 20 bản ghi tại máy chủ dựa trên bảng hiện có.
+- **CSDL local.** Phiên này đã tạo bảng `public.academic_terms` và chỉ mục duy nhất có điều kiện `uq_academic_terms_current` từ lược đồ chuẩn khi bảng còn thiếu. Đối chiếu lại xác nhận 6 kỳ mẫu và đúng một kỳ hiện hành, HK1 2026–2027. Tập lệnh đã được chỉnh để nạp kỳ mẫu còn thiếu mà vẫn giữ lựa chọn kỳ đã kích hoạt. [Lược đồ PostgreSQL](../database/schema.sql)
+- **Lịch và chuyên cần.** Lần kiểm tra ban đầu ghi nhận 25/25 tiết mẫu của 10A1 trong tuần 16–22/11 bị trùng phòng hoặc giáo viên. Lần đối chiếu sau đếm được 30 hàng lịch cho tuần này. Hai lần truy vấn diễn ra ở các thời điểm khác nhau và phần kiểm tra xung đột không ghi vào bảng lịch. Trigger thông báo vắng không phép và đoạn chuẩn hóa lịch mẫu có trong lược đồ. Đối chiếu lần này xác nhận PostgreSQL local chưa có trigger.
+- **Kiểm thử.** Frontend build thành công và 19/19 kiểm thử đạt. Đã kiểm tra ba dashboard qua Chrome với dữ liệu local. Lint bị chặn vì workspace thiếu `eslint` và frontend chưa có cấu hình type-check.

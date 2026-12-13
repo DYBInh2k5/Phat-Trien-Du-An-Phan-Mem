@@ -143,7 +143,7 @@ export default function ScheduleAdminPage() {
 
   // ── Conflict detection (cross-class) ──────────────────────────────────────
   const conflictKeys = useMemo(() => {
-    const keys = new Set();
+    const keys = new Map();
     const mySlots = allWeekSlots.filter((s) => s.classId === selectedClass);
     for (const slot of mySlots) {
       const sameCell = allWeekSlots.filter(
@@ -152,12 +152,14 @@ export default function ScheduleAdminPage() {
           s.period    === slot.period &&
           s.classId   !== slot.classId,
       );
-      const hasConflict = sameCell.some(
-        (s) =>
-          (s.teacherName && s.teacherName === slot.teacherName) ||
-          (s.room && s.room === slot.room),
-      );
-      if (hasConflict) keys.add(`${slot.dayOfWeek}-${slot.period}`);
+      // Mỗi lý do chỉ rõ lớp đối chiếu để BGH xác minh ngay trên ô tiết.
+      const reasons = sameCell.flatMap((other) => {
+        const shared = [];
+        if (other.teacherName && other.teacherName === slot.teacherName) shared.push('giáo viên');
+        if (other.room && other.room === slot.room) shared.push('phòng');
+        return shared.length ? [other.classId + ': trùng ' + shared.join(' và ')] : [];
+      });
+      if (reasons.length) keys.set(`${slot.dayOfWeek}-${slot.period}`, reasons.join('\n'));
     }
     return keys;
   }, [allWeekSlots, selectedClass]);
@@ -401,7 +403,7 @@ export default function ScheduleAdminPage() {
                               ? 'bg-[#fef2f2] border-[#fca5a5] hover:border-[#ef4444]'
                               : 'bg-[#eff4ff] border-[#c3c6d7] hover:border-[#004ac6]'
                           }`}
-                          title="Click để chỉnh sửa"
+                          title={conflictKeys.get(key) || "Chỉnh sửa tiết học"}
                         >
                           <div className="flex items-start justify-between gap-1">
                             <span className="text-label-sm font-semibold text-[#0f172a] leading-tight truncate">
@@ -462,6 +464,13 @@ export default function ScheduleAdminPage() {
             <div className="flex items-center gap-2 px-3 py-2 bg-[#eff4ff] rounded-lg border border-[#c3c6d7] text-body-sm text-[#004ac6]">
               <span className="material-symbols-outlined text-[16px]">info</span>
               Lớp {selectedClass} · {DAY_LABELS[clickedCell.dayOfWeek]} · Tiết {clickedCell.period}
+            </div>
+          )}
+
+          {clickedCell && conflictKeys.has(clickedCell.dayOfWeek + '-' + clickedCell.period) && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              <p className="font-semibold">Xung đột của tiết đang lưu</p>
+              <p className="mt-1 whitespace-pre-line">{conflictKeys.get(clickedCell.dayOfWeek + '-' + clickedCell.period)}</p>
             </div>
           )}
 

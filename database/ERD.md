@@ -154,9 +154,18 @@ erDiagram
 
 ---
 
-## 5. ĐƯỜNG DẪN TÀI NGUYÊN & MÃ NGUỒN CSDL
+## 5. Đối chiếu lược đồ vận hành `public` ngày 13/12/2026
 
-- **Tệp Schema v2 hoàn chỉnh**: [`database/schema.v2.sql`](./schema.v2.sql) hoặc [`members/member4_Logic_Security/db/schema.v2.sql`](../members/member4_Logic_Security/db/schema.v2.sql)
-- **Tệp Sơ đồ thiết kế Draw.io**: [`database/HTQLLH_ERD.drawio`](./HTQLLH_ERD.drawio)
-- **Tệp Schema v1 hiện hữu**: [`database/schema.sql`](./schema.sql)
+| Thành phần | Trạng thái đối chiếu |
+| --- | --- |
+| `public.academic_terms` | Có trên PostgreSQL local với 6 kỳ mẫu. HK1 2026–2027 là kỳ hiện hành. |
+| `uq_academic_terms_current` | Chỉ mục duy nhất có điều kiện trên `is_current` đã có trên local, bảo đảm tối đa một kỳ hiện hành. |
+| Chuẩn hóa thứ của lịch mẫu | Có trong `schema.sql`. Chỉ xử lý nhóm đủ 25 tiết khớp mẫu cũ và không có tiết ở ô đích thứ Hai. Lần rà soát này chỉ truy vấn lịch. |
+| `notify_unexcused_attendance()` và `trg_attendance_notify_unexcused` | Có trong `schema.sql`. Chưa hiện diện trên PostgreSQL local tại thời điểm đối chiếu. |
+| Nhật ký kiểm toán | Phân trang và lọc dùng bảng `public.audit_logs` hiện có. |
+
+## 6. ĐƯỜNG DẪN TÀI NGUYÊN & MÃ NGUỒN CSDL
+
+- Lược đồ PostgreSQL hợp nhất cho `public` và `v2_enterprise`. [database/schema.sql](./schema.sql)
+- Sơ đồ thiết kế Draw.io. [database/HTQLLH_ERD.drawio](./HTQLLH_ERD.drawio)
 - **Tài liệu phân tích dữ liệu Member 4**: [`members/member4_Logic_Security/docs/08-du-lieu.md`](../members/member4_Logic_Security/docs/08-du-lieu.md)

@@ -1,3 +1,4 @@
+/** Tầng giao diện React. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -16,7 +17,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation, NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { useSemester, SEMESTER_OPTIONS } from '../../context/SemesterContext.jsx';
+import { useSemester } from '../../context/SemesterContext.jsx';
 import { ROUTES } from '../../constants/routes.js';
 import { ROLES } from '../../constants/roles.js';
 import { fetchNotifications, markNotificationRead, fetchUnreadCount } from '../../api/stubs.js';

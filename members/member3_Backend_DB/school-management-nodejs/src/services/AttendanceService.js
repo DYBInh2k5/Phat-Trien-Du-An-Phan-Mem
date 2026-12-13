@@ -1,3 +1,4 @@
+/** Tầng nghiệp vụ ứng dụng. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -31,10 +32,15 @@ export class AttendanceService {
   /**
    * Lấy danh sách bản ghi điểm danh theo học sinh, lớp + ngày, hoặc tiết học cụ thể
    * @async
-   * @param {{ className?: string, attDate?: string, studentCode?: string, period?: number|string }} params
+   * @param {{ className?: string, attDate?: string, studentCode?: string, period?: number|string, classes?: string[] }} params
    * @returns {Promise<Array<Object>>}
    */
-  async getAttendance({ className, attDate, studentCode, period }) {
+  async getAttendance({ className, attDate, studentCode, period, classes }) {
+    // Áp dụng mọi điều kiện kể cả khi chỉ nhận một phần bộ lọc.
+    if (classes || (studentCode && (className || attDate || period != null)) ||
+        (!studentCode && !(className && attDate) && (className || attDate || period != null))) {
+      return this.attendanceRepo.findFiltered({ className, attDate, studentCode, period, classes });
+    }
     if (studentCode) {
       return await this.attendanceRepo.findByStudentCode(studentCode);
     }

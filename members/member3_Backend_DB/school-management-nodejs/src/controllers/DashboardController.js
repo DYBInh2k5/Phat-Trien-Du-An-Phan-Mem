@@ -1,3 +1,4 @@
+/** Tầng HTTP và lắp ráp Express. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -33,7 +34,12 @@ export class DashboardController {
    */
   async getBGHDashboard(req, res) {
     try {
-      const data = await this.dashboardService.getBGHSummary();
+      const [summary, analytics] = await Promise.all([
+        this.dashboardService.getBGHSummary(),
+        this.dashboardService.getAnalytics({ ...req.user, userId: req.user.id, classes: null }),
+      ]);
+      const data = { ...summary, ...analytics,
+        attendanceTrend: analytics.attendanceTrend.length ? analytics.attendanceTrend : summary.attendanceTrend };
       return res.json({ success: true, data });
     } catch (err) {
       console.error('[DashboardController] getBGHDashboard error:', err);
@@ -56,7 +62,10 @@ export class DashboardController {
       if (!gvcnUserId) {
         return res.status(401).json({ success: false, message: 'Không xác định được tài khoản GVCN' });
       }
-      const data = await this.dashboardService.getGVCNSummary(gvcnUserId);
+      const summary = await this.dashboardService.getGVCNSummary(gvcnUserId);
+      const classes = summary.classInfo?.id ? [summary.classInfo.id] : [];
+      const analytics = await this.dashboardService.getAnalytics({ ...req.user, userId: gvcnUserId, classes });
+      const data = { ...summary, ...analytics };
       return res.json({ success: true, data });
     } catch (err) {
       console.error('[DashboardController] getGVCNDashboard error:', err);
@@ -81,7 +90,10 @@ export class DashboardController {
         return res.status(400).json({ success: false, message: 'action phải là approve hoặc reject' });
       }
       const status = action === 'approve' ? 'APPROVED' : 'REJECTED';
-      const updated = await this.leaveRequestService.approveLeaveRequest(Number(id), status);
+      const updated = await this.leaveRequestService.approveLeaveRequest(Number(id), status, {
+        username: req.user.username, reviewNote: req.body?.reviewNote,
+      });
+      if (!updated) return res.status(404).json({ message: 'Không tìm thấy đơn nghỉ.' });
       return res.json({ success: true, data: updated });
     } catch (err) {
       console.error('[DashboardController] processLeaveRequest error:', err);

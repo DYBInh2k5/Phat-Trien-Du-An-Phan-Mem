@@ -1,3 +1,4 @@
+/** Tầng nghiệp vụ ứng dụng. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -62,7 +63,7 @@ export class UserService {
   /**
    * Tạo tài khoản người dùng mới kèm băm mật khẩu bcrypt
    * @async
-   * @param {{ username: string, password: string, fullName: string, email?: string, role: string, isActive?: boolean }} data
+   * @param {{ username: string, password: string, fullName: string, email?: string, role: string, isActive?: boolean, className?: string, studentCode?: string }} data
    * @returns {Promise<Object>}
    */
   async createUser(data) {
@@ -70,18 +71,26 @@ export class UserService {
     if (!username || !password || !fullName || !role) {
       throw new Error('Thiếu thông tin bắt buộc: username, password, fullName, role');
     }
+    const className = typeof data.className === 'string' ? data.className.trim() : '';
+    const studentCode = typeof data.studentCode === 'string' ? data.studentCode.trim().toUpperCase() : '';
+    if (['HS', 'GVCN'].includes(role) && !className) throw new Error('Vui lòng chọn lớp học.');
+    if (role === 'PH' && !studentCode) throw new Error('Vui lòng chọn học sinh để liên kết.');
     const existing = await this.userRepo.findByUsername(username);
     if (existing) throw new Error(`Tên đăng nhập "${username}" đã tồn tại`);
 
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-    const created = await this.userRepo.create({
+    const account = {
       username,
       password: passwordHash,
       fullName,
       email:    email || null,
       role,
       isActive: isActive !== false,
-    });
+    };
+    // Tạo liên kết nghiệp vụ trong cùng giao dịch với tài khoản.
+    const created = ['HS', 'PH', 'GVCN'].includes(role)
+      ? await this.userRepo.createWithAssignment(account, { className, studentCode })
+      : await this.userRepo.create(account);
     return UserService.toDto(created);
   }
 

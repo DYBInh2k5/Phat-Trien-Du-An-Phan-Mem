@@ -1,3 +1,4 @@
+/** Tầng nghiệp vụ ứng dụng. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -89,6 +90,7 @@ export class AuthService {
       className = homeroomClass?.class_name ?? null;
     }
 
+    const student = user.role === 'HS' ? await this.userRepo.findStudentProfile?.(user.id) : null;
     return {
       token,
       user: {
@@ -96,7 +98,8 @@ export class AuthService {
         username: user.username,
         name: user.full_name,
         role: user.role,
-        className,
+        className: student?.class_name ?? className,
+        studentCode: student?.student_code ?? null,
       },
     };
   }
@@ -122,12 +125,15 @@ export class AuthService {
       className = homeroomClass?.class_name ?? null;
     }
 
+    // Liên kết từ DB cung cấp mã và lớp thật cho cổng học sinh.
+    const student = user.role === 'HS' ? await this.userRepo.findStudentProfile?.(user.id) : null;
     return {
       id: user.id,
       username: user.username,
       name: user.full_name,
       role: user.role,
-      className,
+      className: student?.class_name ?? className,
+      studentCode: student?.student_code ?? null,
     };
   }
 

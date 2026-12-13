@@ -1,3 +1,4 @@
+/** Tầng HTTP và lắp ráp Express. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -31,7 +32,8 @@ export class LeaveRequestController {
    */
   async getLeaveRequests(req, res) {
     try {
-      const requests = await this.leaveRequestService.getLeaveRequests(req.ownStudent ? { studentCode: req.ownStudent.student_code } :
+      const studentCode = req.ownStudent?.student_code ?? req.parentStudent?.studentCode;
+      const requests = await this.leaveRequestService.getLeaveRequests(studentCode ? { studentCode } :
         req.gvcnClassName ? { className: req.gvcnClassName } : req.query);
       return res.json(requests);
     } catch (err) {
@@ -77,14 +79,17 @@ export class LeaveRequestController {
   async approveLeaveRequest(req, res) {
     try {
       const { status } = req.query;
-      const updated = await this.leaveRequestService.approveLeaveRequest(req.params.id, status || 'APPROVED');
+      const updated = await this.leaveRequestService.approveLeaveRequest(req.params.id, status || 'APPROVED', {
+        username: req.user.username, reviewNote: req.body?.reviewNote,
+      });
+      if (!updated) return res.status(404).json({ message: 'Không tìm thấy đơn nghỉ.' });
       return res.json({
         success: true,
         message: 'Đã cập nhật trạng thái đơn xin nghỉ học thành công!',
         data: updated,
       });
     } catch (err) {
-      return res.status(400).json({ success: false, message: err.message });
+      return res.status(err.statusCode ?? 400).json({ success: false, message: err.message });
     }
   }
 }

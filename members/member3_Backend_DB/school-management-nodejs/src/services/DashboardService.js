@@ -1,3 +1,4 @@
+/** Tầng nghiệp vụ ứng dụng. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -26,6 +27,15 @@ export class DashboardService {
    */
   constructor({ dashboardRepo }) {
     this.dashboardRepo = dashboardRepo;
+  }
+
+  /**
+   * Lấy dữ liệu biểu đồ theo phạm vi đã xác thực tại HTTP.
+   * @param {Object} scope - Người dùng, lớp và kỳ cần thống kê.
+   * @returns {Promise<Object>} Thống kê từ dữ liệu thật.
+   */
+  async getAnalytics(scope) {
+    return this.dashboardRepo.getAnalytics(scope);
   }
 
   /**

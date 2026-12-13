@@ -1,3 +1,4 @@
+/** Tầng giao diện React. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -18,6 +19,7 @@
  * ==============================================================================
  */
 
+import DashboardAnalytics from '../../components/DashboardAnalytics.jsx';
 import { useState, useEffect } from 'react';
 import {
   AreaChart, Area,
@@ -121,7 +123,7 @@ function KpiCardSparkline({ label, value, icon, iconBg, iconColor, delta, deltaP
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={sparkData} margin={{ top: 2, right: 2, bottom: 2, left: 2 }}>
               <defs>
-                <linearGradient id={`spark-${label}`} x1="0" y1="0" x2="0" y2="1">
+                <linearGradient id={`spark-${icon}`} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor={sparkColor} stopOpacity={0.3} />
                   <stop offset="95%" stopColor={sparkColor} stopOpacity={0} />
                 </linearGradient>
@@ -131,7 +133,7 @@ function KpiCardSparkline({ label, value, icon, iconBg, iconColor, delta, deltaP
                 dataKey="v"
                 stroke={sparkColor}
                 strokeWidth={2}
-                fill={`url(#spark-${label})`}
+                fill={`url(#spark-${icon})`}
                 dot={false}
                 isAnimationActive={false}
               />
@@ -403,6 +405,7 @@ export default function BGHDashboardPage() {
       </section>
 
       {/* ══════════════════════════════════════════════════════════════════════ */}
+      <DashboardAnalytics showFees />
       {/* SECTION 3: BIỂU ĐỒ AREA + BAR                                         */}
       {/* ══════════════════════════════════════════════════════════════════════ */}
       {error && (

@@ -1,15 +1,16 @@
+/** Tầng kiểm soát phạm vi HTTP. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * Ràng buộc đối tượng học sinh đối với phiên phụ huynh tại tầng HTTP.
  * Tác giả: Nhóm HTQLLH / Codex, 12/12/2026.
  */
 const safe = new Set([
   'POST /api/auth/logout', 'GET /api/communication/students', 'GET /api/auth/me', 'PUT /api/auth/profile', 'POST /api/auth/change-password',
-  'GET /api/settings/permissions', 'GET /api/parents/me/students', 'GET /api/notifications',
+  'GET /api/settings/permissions', 'GET /api/parents/me/students', 'GET /api/parent/children', 'GET /api/academic-terms', 'GET /api/terms', 'GET /api/terms/active', 'GET /api/notifications',
   'GET /api/notifications/unread-count', 'PATCH /api/notifications/read-all',
   'GET /api/communication/contacts', 'GET /api/communication/page-data',
 ]);
 const scoped = new Set([
-  'GET /api/gradebook', 'GET /api/attendance/me', 'GET /api/tuition', 'GET /api/conduct-records',
+  'GET /api/gradebook', 'GET /api/attendance/me', 'GET /api/attendance/warnings', 'GET /api/tuition', 'GET /api/conduct-records',
   'GET /api/exams', 'GET /api/leave-requests', 'POST /api/leave-requests',
   'GET /api/communication/messages', 'POST /api/communication/messages',
 ]);
@@ -30,7 +31,7 @@ export function createParentScope({ parentStudentRepo, paymentRepo, tuitionRepo 
     const receipt = route.match(/^GET \/api\/tuition\/receipt\/(\d+)$/);
     const checkout = route.match(/^POST \/api\/tuition\/(\d+)\/checkout$/);
     const orderRoute = route.match(/^GET \/api\/tuition\/payments\/([a-z0-9_-]+)\/status$/i);
-    const claimsPayment = ['POST /api/tuition/payments/claim', 'POST /api/tuition/payments/simulate-success'].includes(route);
+    const claimsPayment = route === 'POST /api/tuition/payments/claim';
     const reject = () => res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập dữ liệu này.' });
 
     if (!(scoped.has(route) || conduct || exam || receipt || checkout || orderRoute || claimsPayment)) return reject();

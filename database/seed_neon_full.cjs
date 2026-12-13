@@ -1,3 +1,4 @@
+/** Tầng truy cập dữ liệu PostgreSQL. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 const { Client } = require('d:/HSU/2631Semester 1(2026-2027)/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/node_modules/pg');
 
 async function populateFullNeonData() {
@@ -198,31 +199,31 @@ async function populateFullNeonData() {
 
   // 8. Thời khóa biểu mẫu (Schedules & Schedule Templates cho các lớp)
   const schedSlots = [
-    { d: 2, p: 1, s: 'Toán', r: 'P.101', t: 'Nguyễn Văn An' },
-    { d: 2, p: 2, s: 'Toán', r: 'P.101', t: 'Nguyễn Văn An' },
-    { d: 2, p: 3, s: 'Ngữ văn', r: 'P.101', t: 'Trần Thị Mai' },
-    { d: 2, p: 4, s: 'Tiếng Anh', r: 'P.101', t: 'Phạm Hồng Nhung' },
-    { d: 2, p: 5, s: 'GDKT & Pháp luật', r: 'P.101', t: 'Lê Minh Châu' },
-    { d: 3, p: 1, s: 'Vật lý', r: 'P.101', t: 'Đỗ Văn Long' },
-    { d: 3, p: 2, s: 'Hóa học', r: 'P.101', t: 'Vũ Thị Hoa' },
-    { d: 3, p: 3, s: 'Lịch sử', r: 'P.101', t: 'Trần Thị Mai' },
-    { d: 3, p: 4, s: 'Tin học', r: 'Lab 1', t: 'Hiệu trưởng Trần Quốc Bảo' },
-    { d: 3, p: 5, s: 'Địa lý', r: 'P.101', t: 'Lê Minh Châu' },
-    { d: 4, p: 1, s: 'Ngữ văn', r: 'P.101', t: 'Trần Thị Mai' },
-    { d: 4, p: 2, s: 'Ngữ văn', r: 'P.101', t: 'Trần Thị Mai' },
-    { d: 4, p: 3, s: 'Toán', r: 'P.101', t: 'Nguyễn Văn An' },
-    { d: 4, p: 4, s: 'Tiếng Anh', r: 'P.101', t: 'Phạm Hồng Nhung' },
-    { d: 4, p: 5, s: 'Sinh học', r: 'P.101', t: 'Vũ Thị Hoa' },
-    { d: 5, p: 1, s: 'Toán', r: 'P.101', t: 'Nguyễn Văn An' },
-    { d: 5, p: 2, s: 'Vật lý', r: 'P.101', t: 'Đỗ Văn Long' },
-    { d: 5, p: 3, s: 'Hóa học', r: 'P.101', t: 'Vũ Thị Hoa' },
-    { d: 5, p: 4, s: 'Lịch sử', r: 'P.101', t: 'Trần Thị Mai' },
-    { d: 5, p: 5, s: 'GDKT & Pháp luật', r: 'P.101', t: 'Lê Minh Châu' },
-    { d: 6, p: 1, s: 'Tiếng Anh', r: 'P.101', t: 'Phạm Hồng Nhung' },
-    { d: 6, p: 2, s: 'Tin học', r: 'Lab 1', t: 'Hiệu trưởng Trần Quốc Bảo' },
-    { d: 6, p: 3, s: 'Địa lý', r: 'P.101', t: 'Lê Minh Châu' },
-    { d: 6, p: 4, s: 'Toán', r: 'P.101', t: 'Nguyễn Văn An' },
-    { d: 6, p: 5, s: 'Sinh hoạt lớp', r: 'P.101', t: 'Lê Minh Châu' }
+    { d: 1, p: 1, s: 'Toán', r: 'P.101', t: 'Nguyễn Văn An' },
+    { d: 1, p: 2, s: 'Toán', r: 'P.101', t: 'Nguyễn Văn An' },
+    { d: 1, p: 3, s: 'Ngữ văn', r: 'P.101', t: 'Trần Thị Mai' },
+    { d: 1, p: 4, s: 'Tiếng Anh', r: 'P.101', t: 'Phạm Hồng Nhung' },
+    { d: 1, p: 5, s: 'GDKT & Pháp luật', r: 'P.101', t: 'Lê Minh Châu' },
+    { d: 2, p: 1, s: 'Vật lý', r: 'P.101', t: 'Đỗ Văn Long' },
+    { d: 2, p: 2, s: 'Hóa học', r: 'P.101', t: 'Vũ Thị Hoa' },
+    { d: 2, p: 3, s: 'Lịch sử', r: 'P.101', t: 'Trần Thị Mai' },
+    { d: 2, p: 4, s: 'Tin học', r: 'Lab 1', t: 'Hiệu trưởng Trần Quốc Bảo' },
+    { d: 2, p: 5, s: 'Địa lý', r: 'P.101', t: 'Lê Minh Châu' },
+    { d: 3, p: 1, s: 'Ngữ văn', r: 'P.101', t: 'Trần Thị Mai' },
+    { d: 3, p: 2, s: 'Ngữ văn', r: 'P.101', t: 'Trần Thị Mai' },
+    { d: 3, p: 3, s: 'Toán', r: 'P.101', t: 'Nguyễn Văn An' },
+    { d: 3, p: 4, s: 'Tiếng Anh', r: 'P.101', t: 'Phạm Hồng Nhung' },
+    { d: 3, p: 5, s: 'Sinh học', r: 'P.101', t: 'Vũ Thị Hoa' },
+    { d: 4, p: 1, s: 'Toán', r: 'P.101', t: 'Nguyễn Văn An' },
+    { d: 4, p: 2, s: 'Vật lý', r: 'P.101', t: 'Đỗ Văn Long' },
+    { d: 4, p: 3, s: 'Hóa học', r: 'P.101', t: 'Vũ Thị Hoa' },
+    { d: 4, p: 4, s: 'Lịch sử', r: 'P.101', t: 'Trần Thị Mai' },
+    { d: 4, p: 5, s: 'GDKT & Pháp luật', r: 'P.101', t: 'Lê Minh Châu' },
+    { d: 5, p: 1, s: 'Tiếng Anh', r: 'P.101', t: 'Phạm Hồng Nhung' },
+    { d: 5, p: 2, s: 'Tin học', r: 'Lab 1', t: 'Hiệu trưởng Trần Quốc Bảo' },
+    { d: 5, p: 3, s: 'Địa lý', r: 'P.101', t: 'Lê Minh Châu' },
+    { d: 5, p: 4, s: 'Toán', r: 'P.101', t: 'Nguyễn Văn An' },
+    { d: 5, p: 5, s: 'Sinh hoạt lớp', r: 'P.101', t: 'Lê Minh Châu' }
   ];
 
   for (const cl of classes) {
@@ -230,19 +231,13 @@ async function populateFullNeonData() {
       await client.query(`
         INSERT INTO schedule_templates (class_id, day_of_week, period, subject_name, room, teacher_name)
         VALUES ($1, $2, $3, $4, $5, $6)
-        ON CONFLICT (class_id, day_of_week, period) DO UPDATE SET
-          subject_name = EXCLUDED.subject_name,
-          room = EXCLUDED.room,
-          teacher_name = EXCLUDED.teacher_name
+        ON CONFLICT (class_id, day_of_week, period) DO NOTHING
       `, [cl.c, sl.d, sl.p, sl.s, sl.r, sl.t]);
 
       await client.query(`
         INSERT INTO schedules (class_id, week_start, day_of_week, period, subject_name, room, teacher_name, time_range)
         VALUES ($1, '2026-11-16', $2, $3, $4, $5, $6, $7)
-        ON CONFLICT (class_id, week_start, day_of_week, period) DO UPDATE SET
-          subject_name = EXCLUDED.subject_name,
-          room = EXCLUDED.room,
-          teacher_name = EXCLUDED.teacher_name
+        ON CONFLICT (class_id, week_start, day_of_week, period) DO NOTHING
       `, [cl.c, sl.d, sl.p, sl.s, sl.r, sl.t, `Tiết ${sl.p}`]);
     }
   }

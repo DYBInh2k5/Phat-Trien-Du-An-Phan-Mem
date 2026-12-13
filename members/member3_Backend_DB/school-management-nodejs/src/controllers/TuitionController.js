@@ -1,3 +1,4 @@
+/** Tầng HTTP và lắp ráp Express. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -343,7 +344,8 @@ export class TuitionController {
    */
   async simulateSuccess(req, res) {
     // Chức năng mô phỏng không xác nhận tiền về trên môi trường vận hành thật.
-    if (process.env.NODE_ENV === 'production') return res.sendStatus(404);
+    if (process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production' ||
+        process.env.ENABLE_PAYMENT_SANDBOX !== 'true') return res.sendStatus(404);
     try {
       const { orderCode } = req.body ?? {};
       if (!orderCode) {
@@ -500,7 +502,8 @@ export class TuitionController {
    */
   async handleSandboxScan(req, res) {
     // Chức năng mô phỏng không xác nhận tiền về trên môi trường vận hành thật.
-    if (process.env.NODE_ENV === 'production') return res.sendStatus(404);
+    if (process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production' ||
+        process.env.ENABLE_PAYMENT_SANDBOX !== 'true') return res.sendStatus(404);
     const escapeHtml = (val) => String(val ?? '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
@@ -525,7 +528,8 @@ export class TuitionController {
         orderCode: String(orderCode),
         bankTransactionId: `SANDBOX_QR_${Date.now()}`,
         note: 'Thanh toán qua QR Demo Sandbox (Quét Camera điện thoại)',
-        approverUser: { username: 'sandbox_qr_scanner', role: 'SYSTEM' },
+        // Nhật ký giao dịch ghi tài khoản BGH thực hiện thao tác.
+        approverUser: req.user,
       });
 
       const receiptNo = escapeHtml(result.receiptNo || result.payment?.receipt_no || 'Đang cập nhật');

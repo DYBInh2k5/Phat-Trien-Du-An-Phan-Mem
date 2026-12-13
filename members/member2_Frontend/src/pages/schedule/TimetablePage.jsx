@@ -1,3 +1,4 @@
+/** Tầng giao diện React. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * TimetablePage — Thời khóa biểu lớp học
  *
@@ -12,6 +13,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useSemester } from '../../context/SemesterContext.jsx';
 import { ROLES } from '../../constants/roles.js';
 import { fetchScheduleTemplates, fetchClasses } from '../../api/stubs.js';
 
@@ -61,17 +63,22 @@ function formatDDMM(d) {
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-/** Sinh danh sách 8 tuần từ tuần hiện tại */
-function generateWeekOptions() {
-  const today = new Date();
-  const monday = getMondayOfWeek(today);
+/**
+ * Sinh tuần trong phạm vi kỳ đang xem, hoặc tám tuần nếu API chưa trả ngày.
+ * @param {string} [from] - Ngày bắt đầu kỳ.
+ * @param {string} [to] - Ngày kết thúc kỳ.
+ * @returns {Object[]} Danh sách tuần.
+ */
+function generateWeekOptions(from, to) {
+  const monday = getMondayOfWeek(from ? new Date(from + 'T00:00:00') : new Date());
   const options = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < (to ? 54 : 8); i++) {
     const start = new Date(monday);
     start.setDate(monday.getDate() + i * 7);
     const end = new Date(start);
     end.setDate(start.getDate() + 4); // Thứ Sáu
     const value = formatDateISO(start);
+    if (to && value > to) break;
     const label = `Tuần ${formatDDMM(start)} – ${formatDDMM(end)}/${end.getFullYear()}`;
     options.push({ value, label });
   }
@@ -121,11 +128,14 @@ function SlotCell({ slot, isTeacherView = false }) {
 
 export default function TimetablePage() {
   const { role, user } = useAuth();
+  const term = useSemester();
   const isGVCN = role === ROLES.GVCN;
   const isGV = role === ROLES.GV;
 
-  const WEEK_OPTIONS = useMemo(() => generateWeekOptions(), []);
-  const defaultWeek = WEEK_OPTIONS[0]?.value ?? formatDateISO(getMondayOfWeek(new Date()));
+  const WEEK_OPTIONS = useMemo(() => generateWeekOptions(term?.startDate, term?.endDate),
+    [term?.startDate, term?.endDate]);
+  const thisWeek = formatDateISO(getMondayOfWeek(new Date()));
+  const defaultWeek = WEEK_OPTIONS.find((week) => week.value === thisWeek)?.value ?? WEEK_OPTIONS[0]?.value ?? thisWeek;
 
   const [selectedClass, setSelectedClass] = useState(isGVCN ? (user?.className ?? '') : '');
   const [selectedWeek, setSelectedWeek]   = useState(defaultWeek);
@@ -133,6 +143,11 @@ export default function TimetablePage() {
   const [slotMap, setSlotMap]             = useState({});
   const [isLoading, setIsLoading]         = useState(false);
   const [error, setError]                 = useState(null);
+
+  // Giữ tuần đang xem khi còn trong kỳ, chọn mặc định khi chuyển sang kỳ khác.
+  useEffect(() => {
+    setSelectedWeek((week) => WEEK_OPTIONS.some((option) => option.value === week) ? week : defaultWeek);
+  }, [WEEK_OPTIONS, defaultWeek]);
 
   // Cập nhật selectedClass cho GVCN khi user được restore
   useEffect(() => {

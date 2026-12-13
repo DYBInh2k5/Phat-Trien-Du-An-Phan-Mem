@@ -1,3 +1,4 @@
+/** Tầng giao diện React. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -14,6 +15,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useSemester } from '../../context/SemesterContext.jsx';
 import { ROLES } from '../../constants/roles.js';
 import {
   fetchAttendance, fetchClasses, handleSaveAttendance,
@@ -129,10 +131,17 @@ function SummaryBar({ summary, total }) {
 
 export default function AttendancePage() {
   const { role, user, isRestoringSession } = useAuth();
+  const term = useSemester();
   const isGVCN = role === ROLES.GVCN;
 
   const [selectedClass,  setSelectedClass]  = useState(() => isGVCN ? (user?.className ?? '') : '');
   const [selectedDate,   setSelectedDate]   = useState(todayISODate);
+  // Khi chuyển kỳ, giới hạn ngày xem trong khoảng của kỳ vừa chọn.
+  useEffect(() => {
+    if (term?.startDate && term?.endDate) {
+      setSelectedDate((date) => date < term.startDate ? term.startDate : date > term.endDate ? term.endDate : date);
+    }
+  }, [term?.startDate, term?.endDate]);
   /**
    * selectedPeriod: 0 = đầu giờ GVCN, 1..10 = tiết học GVBM.
    * GVCN mặc định 0, GVBM/BGH có thể chọn.
@@ -399,7 +408,7 @@ export default function AttendancePage() {
             <label className="text-label-sm font-medium text-[#434655]">
               <span className="material-symbols-outlined text-[14px] align-middle mr-1">calendar_today</span>Ngày điểm danh
             </label>
-            <input type="date" value={selectedDate}
+            <input type="date" value={selectedDate} min={term?.startDate} max={term?.endDate}
               onChange={e => { setSelectedDate(e.target.value); setSaveMessage(null); }}
               className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition" />
           </div>

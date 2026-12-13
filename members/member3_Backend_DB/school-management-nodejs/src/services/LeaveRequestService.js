@@ -1,3 +1,4 @@
+/** Tầng nghiệp vụ ứng dụng. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -66,6 +67,25 @@ export class LeaveRequestService {
    */
   async submitLeaveRequest(data) {
     const payload = { ...data };
+    const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
+    if (![payload.fromDate, payload.toDate].every((date) => typeof date === 'string' && dayPattern.test(date)) ||
+        payload.fromDate > payload.toDate || Date.parse(payload.toDate) - Date.parse(payload.fromDate) > 366 * 86400000 ||
+        typeof payload.reason !== 'string' || !payload.reason.trim() || payload.reason.length > 2000) {
+      throw new Error('Kiểm tra khoảng ngày nghỉ và lý do.');
+    }
+    if (payload.attachmentUrl) {
+      // Chỉ nhận ảnh nhị phân có chữ ký phù hợp; dữ liệu ảnh chỉ được trả qua API đã kiểm tra phạm vi đơn.
+      const match = typeof payload.attachmentUrl === 'string' &&
+        /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(payload.attachmentUrl);
+      if (!match || match[2].length > 1398104) throw new Error('Ảnh minh chứng phải là PNG, JPEG hoặc WebP tối đa 1 MB.');
+      const image = Buffer.from(match[2], 'base64');
+      const signatures = {
+        png: image.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')),
+        jpeg: image.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex')),
+        webp: image.toString('ascii', 0, 4) === 'RIFF' && image.toString('ascii', 8, 12) === 'WEBP',
+      };
+      if (!signatures[match[1]]) throw new Error('Nội dung ảnh minh chứng không hợp lệ.');
+    }
 
     // Bước 1: Nếu người gửi là Phụ huynh (có parentUserId), tự động lấy thông tin con em liên kết
     if (payload.parentUserId) {
@@ -101,8 +121,11 @@ export class LeaveRequestService {
    * @param {'APPROVED'|'REJECTED'} status - Trạng thái phê duyệt
    * @returns {Promise<Object|null>}
    */
-  async reviewLeaveRequest(id, status) {
-    return await this.leaveRequestRepo.updateStatus(id, status);
+  async reviewLeaveRequest(id, status, review = {}) {
+    const note = typeof review.reviewNote === 'string' ? review.reviewNote.trim() : '';
+    if (!['APPROVED', 'REJECTED'].includes(status) || note.length > 2000)
+      throw Object.assign(new Error('Trạng thái hoặc ghi chú duyệt không hợp lệ.'), { statusCode: 400 });
+    return this.leaveRequestRepo.updateStatus(id, status, { ...review, reviewNote: note || null });
   }
 
   /**
@@ -112,7 +135,7 @@ export class LeaveRequestService {
    * @param {'APPROVED'|'REJECTED'|string} status - Trạng thái phê duyệt
    * @returns {Promise<Object|null>}
    */
-  async approveLeaveRequest(id, status) {
-    return await this.reviewLeaveRequest(id, status);
+  async approveLeaveRequest(id, status, review) {
+    return this.reviewLeaveRequest(id, status, review);
   }
 }

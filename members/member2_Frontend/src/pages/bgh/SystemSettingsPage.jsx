@@ -1,3 +1,4 @@
+/** Tầng giao diện React. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * SystemSettingsPage — Cài đặt hệ thống & phân quyền
  *
@@ -9,12 +10,14 @@
  * Requirements: 18.1, 18.2, 18.3, 18.4, 18.5
  */
 
+import ListPager, { PAGE_SIZE } from '../../components/shared/ListPager.jsx';
 import { useState, useEffect, useCallback } from 'react';
 import Modal from '../../components/shared/Modal.jsx';
 import DataTable from '../../components/shared/DataTable.jsx';
 import StatusBadge from '../../components/shared/StatusBadge.jsx';
 import ClassesSubjectsTab from '../../components/ClassesSubjectsTab.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import AcademicTermsTab from '../../components/AcademicTermsTab.jsx';
 import {
   fetchUsers,
   createUser,
@@ -24,6 +27,7 @@ import {
   fetchPermissions,
   savePermissions,
   fetchClasses,
+  fetchStudentsPaginated,
   assignHomeroomClass,
   removeHomeroomClass,
 } from '../../api/stubs.js';
@@ -54,6 +58,7 @@ const EMPTY_FORM = {
   role:      'GV',
   isActive:  true,
   className: '',
+  studentCode: '',
 };
 
 // ─── Permission matrix (static — quy tắc nghiệp vụ, không cần DB) ───────────
@@ -107,6 +112,9 @@ function SkeletonRow({ cols = 6 }) {
 // ─── Users tab ────────────────────────────────────────────────────────────────
 
 function UsersTab({ accounts, loading, onAdd, onEdit, onDeactivate, onDelete }) {
+  // Giới hạn trang khi tài khoản cuối trang bị xóa.
+  const [requestedPage, setPage] = useState(1);
+  const page = Math.min(requestedPage, Math.ceil(accounts.length / PAGE_SIZE) || 1);
   const columns = [
     {
       key: 'name',
@@ -204,7 +212,8 @@ function UsersTab({ accounts, loading, onAdd, onEdit, onDeactivate, onDelete }) 
           </table>
         </div>
       ) : (
-        <DataTable columns={columns} data={accounts} emptyMessage="Không có tài khoản nào" />
+        <><DataTable columns={columns} data={accounts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)} emptyMessage="Không có tài khoản nào" />
+          <ListPager page={page} total={accounts.length} onChange={setPage} /></>
       )}
     </div>
   );
@@ -428,6 +437,20 @@ export default function SystemSettingsPage() {
   const [modalError,  setModalError]  = useState(null);
   const [classes,        setClasses]        = useState([]);
   const [classesLoading, setClassesLoading] = useState(false);
+  const [studentSearch, setStudentSearch] = useState('');
+  const [studentOptions, setStudentOptions] = useState([]);
+
+  // Hủy kết quả cũ khi đổi từ khóa hoặc đóng biểu mẫu tạo tài khoản.
+  useEffect(() => {
+    if (!isModalOpen || editingUser || modalForm.role !== 'PH') return undefined;
+    let active = true;
+    const timer = setTimeout(() => {
+      fetchStudentsPaginated({ search: studentSearch.trim(), limit: 20 })
+        .then(({ data }) => { if (active) setStudentOptions(data); })
+        .catch(() => { if (active) setStudentOptions([]); });
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [isModalOpen, editingUser, modalForm.role, studentSearch]);
 
   // ── Fetch users on mount ──────────────────────────────────────────────────
   useEffect(() => {
@@ -453,6 +476,8 @@ export default function SystemSettingsPage() {
   // ── Modal open/close ──────────────────────────────────────────────────────
   const openAddModal = useCallback(async () => {
     setEditingUser(null);
+    setStudentSearch('');
+    setStudentOptions([]);
     setModalForm(EMPTY_FORM);
     setModalError(null);
     setClassesLoading(true);
@@ -535,6 +560,8 @@ export default function SystemSettingsPage() {
         resultUser = await createUser({
           username: modalForm.username,
           password: modalForm.password,
+          className: modalForm.className,
+          studentCode: modalForm.studentCode,
           fullName: modalForm.name,
           email:    modalForm.email,
           role:     modalForm.role,
@@ -548,7 +575,7 @@ export default function SystemSettingsPage() {
       }
 
       // Xử lý phân công lớp chủ nhiệm nếu role hiện tại là GVCN
-      if (modalForm.role === 'GVCN') {
+      if (editingUser && modalForm.role === 'GVCN') {
         if (modalForm.className) {
           // Gán lớp chủ nhiệm (backend dùng transaction: remove cũ + assign mới nguyên tử)
           await assignHomeroomClass(modalForm.className, resultUser.id);
@@ -635,6 +662,7 @@ export default function SystemSettingsPage() {
           { id: 'users',            label: 'Quản lý người dùng',   icon: 'manage_accounts'      },
           { id: 'permissions',      label: 'Phân quyền chi tiết',  icon: 'admin_panel_settings' },
           { id: 'classes_subjects', label: 'Lớp học & Môn học',    icon: 'school'               },
+          { id: 'academic_terms', label: 'Năm học & Học kỳ', icon: 'calendar_month' },
         ].map((tab) => (
           <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)}
             className={`inline-flex items-center gap-2 px-5 py-3 text-body-sm font-medium border-b-2 transition-colors ${
@@ -665,6 +693,7 @@ export default function SystemSettingsPage() {
           onPermissionsSaved={handlePermissionsSaved}
         />
       )}
+      {activeTab === 'academic_terms' && <AcademicTermsTab />}
       {activeTab === 'classes_subjects' && (
         <ClassesSubjectsTab />
       )}
@@ -750,11 +779,11 @@ export default function SystemSettingsPage() {
             </select>
           </div>
 
-          {/* Lớp chủ nhiệm — chỉ hiện khi role là GVCN */}
-          {modalForm.role === 'GVCN' && (
+          {/* Lớp bắt buộc khi tạo HS hoặc GVCN. */}
+          {(modalForm.role === 'GVCN' || (!editingUser && modalForm.role === 'HS')) && (
             <div className="flex flex-col gap-1.5">
               <label className="text-label-sm font-medium text-[#434655]">
-                Lớp chủ nhiệm
+                {modalForm.role === 'HS' ? 'Lớp học' : 'Lớp chủ nhiệm'}
               </label>
               {classesLoading ? (
                 <div className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#94a3b8] bg-[#f8fafc]">
@@ -763,12 +792,13 @@ export default function SystemSettingsPage() {
               ) : (
                 <select
                   value={modalForm.className}
+                  required={!editingUser}
                   onChange={(e) => handleFormChange('className', e.target.value)}
                   className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition-all"
                 >
-                  <option value="">— Không phân công —</option>
+                  <option value="">{editingUser ? '— Không phân công —' : 'Chọn lớp học'}</option>
                   {classes.map((cls) => {
-                    const isOccupied =
+                    const isOccupied = modalForm.role === 'GVCN' &&
                       cls.homeroom_teacher_id !== null &&
                       cls.homeroom_teacher_id !== undefined &&
                       Number(cls.homeroom_teacher_id) !== Number(editingUser?.id ?? null);
@@ -786,7 +816,7 @@ export default function SystemSettingsPage() {
                 </select>
               )}
               {/* Finding 3: cảnh báo khi GVCN chưa được phân công lớp */}
-              {!classesLoading && !modalForm.className && (
+              {editingUser && !classesLoading && !modalForm.className && (
                 <p className="flex items-center gap-1 text-label-sm text-[#c2410c]">
                   <span className="material-symbols-outlined text-[14px]">warning</span>
                   GVCN chưa được phân công lớp chủ nhiệm. Tài khoản sẽ được tạo nhưng không có quyền truy cập dữ liệu lớp.
@@ -796,6 +826,23 @@ export default function SystemSettingsPage() {
           )}
 
           {/* isActive toggle */}
+          {!editingUser && modalForm.role === 'PH' && (
+            <fieldset className="flex flex-col gap-2">
+              <legend>Học sinh liên kết</legend>
+              <input aria-label="Tìm học sinh" value={studentSearch} placeholder="Nhập tên hoặc mã học sinh"
+                onChange={(event) => { setStudentSearch(event.target.value); handleFormChange('studentCode', ''); }}
+                className="rounded-lg border px-3 py-2" />
+              <select aria-label="Chọn học sinh liên kết" required value={modalForm.studentCode}
+                onChange={(event) => handleFormChange('studentCode', event.target.value)}
+                className="rounded-lg border px-3 py-2">
+                <option value="">Chọn học sinh</option>
+                {studentOptions.map((student) => {
+                  const code = student.studentCode ?? student.student_code;
+                  return <option key={code} value={code}>{code} · {student.fullName ?? student.full_name}</option>;
+                })}
+              </select>
+            </fieldset>
+          )}
           <div className="flex items-center justify-between py-1">
             <div>
               <p className="text-label-sm font-medium text-[#434655]">Trạng thái tài khoản</p>

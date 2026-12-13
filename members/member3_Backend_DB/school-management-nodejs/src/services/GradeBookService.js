@@ -1,3 +1,4 @@
+/** Tầng nghiệp vụ ứng dụng. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /** GradeBookService.js — Cập nhật sổ điểm học kỳ, nhóm HTQLLH / Codex, 10/12/2026. */
 /**
  * ==============================================================================
@@ -74,6 +75,9 @@ export class GradeBookService {
     if (!currentUser) return null;
 
     if (currentUser.role === 'HS') {
+      // Ưu tiên mã hồ sơ đã liên kết từ lúc tạo tài khoản, kể cả khi tên đăng nhập khác mã HS.
+      const profile = await this.userRepo?.findStudentProfile?.(currentUser.id);
+      if (profile?.student_code) return profile.student_code;
       let resolvedCode = null;
       if (this.userRepo && this.studentRepo) {
         const userRow = await this.userRepo.findById(currentUser.id);

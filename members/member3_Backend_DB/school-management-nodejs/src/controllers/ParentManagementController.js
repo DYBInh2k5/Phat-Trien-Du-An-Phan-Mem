@@ -1,3 +1,4 @@
+/** Tầng HTTP và lắp ráp Express. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * API quản lý phụ huynh tại tầng HTTP. Tác giả: Nhóm HTQLLH / Codex, 12/12/2026.
  */
@@ -38,7 +39,8 @@ export function createParentManagementRouter({ management, parentStudentRepo, au
     }
   };
   const admin = ['BGH'];
-  router.get('/parents/me/students', authenticateToken,
+  // Cổng phụ huynh dùng chung truy vấn danh sách con theo tài khoản phiên.
+  router.get(['/parents/me/students', '/parent/children'], authenticateToken,
     handle(['PH'], (req) => parentStudentRepo.findStudentsByParentUserId(req.user.id)));
   router.get('/parents/statistics', authenticateToken, handle(admin, () => management.statistics()));
   for (const [path, preview] of [['preview', true], ['confirm', false]]) {
@@ -55,11 +57,11 @@ export function createParentManagementRouter({ management, parentStudentRepo, au
     if (typeof req.body?.isActive !== 'boolean') parentError(400, 'Chọn trạng thái hợp lệ.');
     return management.update(id, { isActive: req.body.isActive }, actor);
   }));
-  router.get('/parents/:id/students', authenticateToken, handle(admin, (_req, id) => management.links(id)));
-  router.post('/parents/:id/students', authenticateToken, handle(admin, (req, id, actor) =>
+  router.get(['/parents/:id/students', '/parent-students/:id'], authenticateToken, handle(admin, (_req, id) => management.links(id)));
+  router.post(['/parents/:id/students', '/parent-students/:id'], authenticateToken, handle(admin, (req, id, actor) =>
     management.transaction((db) => management.linkBatch(db, id, req.body?.links, actor)), 201));
   for (const [method, suffix, mode] of [['patch', '', 'edit'], ['delete', '', 'unlink'], ['post', '/restore', 'restore']]) {
-    router[method]('/parents/:id/students/:code' + suffix, authenticateToken,
+    router[method](['/parents/:id/students/:code' + suffix, '/parent-students/:id/:code' + suffix], authenticateToken,
       handle(admin, (req, id, actor) => management.transaction((db) =>
         management.changeLink(db, id, req.params.code, req.body ?? {}, mode, actor))));
   }
@@ -70,5 +72,22 @@ export function createParentManagementRouter({ management, parentStudentRepo, au
       }
       return management.parentsOf(req.params.code, req.user.role === 'GVCN' ? req.gvcnClassName : null);
     }));
+  /**
+   * Kiểm tra ID phụ huynh ở hai tuyến tương thích không có tham số đường dẫn.
+   * @param {unknown} raw - ID nhập từ truy vấn hoặc thân yêu cầu.
+   * @returns {number} ID hợp lệ để dùng tại repository.
+   * @throws {Error} Khi ID sai định dạng.
+   */
+  function parentId(raw) {
+    const id = Number(raw);
+    if (!['number', 'string'].includes(typeof raw) || !Number.isInteger(id) || id < 1 || id > 2147483647)
+      parentError(400, 'ID phụ huynh không hợp lệ.');
+    return id;
+  }
+  router.get('/parent-students', authenticateToken, handle(admin, (req) =>
+    management.links(parentId(req.query.parentUserId))));
+  router.post('/parent-students', authenticateToken, handle(admin, (req, _id, actor) =>
+    management.transaction((db) => management.linkBatch(db, parentId(req.body?.parentUserId),
+      req.body?.links ?? [req.body ?? {}], actor)), 201));
   return router;
 }

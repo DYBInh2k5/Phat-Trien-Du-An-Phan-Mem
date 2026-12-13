@@ -1,3 +1,4 @@
+/** Tầng truy cập dữ liệu PostgreSQL. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -301,39 +302,39 @@ WHERE username='hs.anh' AND role='HS' AND email='anh.hs001@student.hsu.edu.vn'
     // --------------------------------------------------------------------------
     const scheduleData = [
       // Thứ 2: Tiết 1-5 (Toán, Văn, Anh, Sinh, GDCD)
-      { day: 2, period: 1, subject: 'Toán', room: 'P.101', teacher: 'Nguyễn Văn An' },
-      { day: 2, period: 2, subject: 'Toán', room: 'P.101', teacher: 'Nguyễn Văn An' },
-      { day: 2, period: 3, subject: 'Ngữ văn', room: 'P.101', teacher: 'Trần Thị Mai' },
-      { day: 2, period: 4, subject: 'Tiếng Anh', room: 'P.101', teacher: 'Phạm Hồng Nhung' },
-      { day: 2, period: 5, subject: 'GDKT & Pháp luật', room: 'P.101', teacher: 'Lê Minh Châu' },
+      { day: 1, period: 1, subject: 'Toán', room: 'P.101', teacher: 'Nguyễn Văn An' },
+      { day: 1, period: 2, subject: 'Toán', room: 'P.101', teacher: 'Nguyễn Văn An' },
+      { day: 1, period: 3, subject: 'Ngữ văn', room: 'P.101', teacher: 'Trần Thị Mai' },
+      { day: 1, period: 4, subject: 'Tiếng Anh', room: 'P.101', teacher: 'Phạm Hồng Nhung' },
+      { day: 1, period: 5, subject: 'GDKT & Pháp luật', room: 'P.101', teacher: 'Lê Minh Châu' },
 
       // Thứ 3: Tiết 1-5 (Vật lý, Hóa học, Lịch sử, Tin học, Địa lý)
-      { day: 3, period: 1, subject: 'Vật lý', room: 'P.101', teacher: 'Đỗ Văn Long' },
-      { day: 3, period: 2, subject: 'Hóa học', room: 'P.101', teacher: 'Vũ Thị Hoa' },
-      { day: 3, period: 3, subject: 'Lịch sử', room: 'P.101', teacher: 'Trần Thị Mai' },
-      { day: 3, period: 4, subject: 'Tin học', room: 'Lab 1', teacher: 'Hiệu trưởng Trần Quốc Bảo' },
-      { day: 3, period: 5, subject: 'Địa lý', room: 'P.101', teacher: 'Lê Minh Châu' },
+      { day: 2, period: 1, subject: 'Vật lý', room: 'P.101', teacher: 'Đỗ Văn Long' },
+      { day: 2, period: 2, subject: 'Hóa học', room: 'P.101', teacher: 'Vũ Thị Hoa' },
+      { day: 2, period: 3, subject: 'Lịch sử', room: 'P.101', teacher: 'Trần Thị Mai' },
+      { day: 2, period: 4, subject: 'Tin học', room: 'Lab 1', teacher: 'Hiệu trưởng Trần Quốc Bảo' },
+      { day: 2, period: 5, subject: 'Địa lý', room: 'P.101', teacher: 'Lê Minh Châu' },
 
       // Thứ 4: Tiết 1-5
-      { day: 4, period: 1, subject: 'Ngữ văn', room: 'P.101', teacher: 'Trần Thị Mai' },
-      { day: 4, period: 2, subject: 'Ngữ văn', room: 'P.101', teacher: 'Trần Thị Mai' },
-      { day: 4, period: 3, subject: 'Toán', room: 'P.101', teacher: 'Nguyễn Văn An' },
-      { day: 4, period: 4, subject: 'Tiếng Anh', room: 'P.101', teacher: 'Phạm Hồng Nhung' },
-      { day: 4, period: 5, subject: 'Sinh học', room: 'P.101', teacher: 'Vũ Thị Hoa' },
+      { day: 3, period: 1, subject: 'Ngữ văn', room: 'P.101', teacher: 'Trần Thị Mai' },
+      { day: 3, period: 2, subject: 'Ngữ văn', room: 'P.101', teacher: 'Trần Thị Mai' },
+      { day: 3, period: 3, subject: 'Toán', room: 'P.101', teacher: 'Nguyễn Văn An' },
+      { day: 3, period: 4, subject: 'Tiếng Anh', room: 'P.101', teacher: 'Phạm Hồng Nhung' },
+      { day: 3, period: 5, subject: 'Sinh học', room: 'P.101', teacher: 'Vũ Thị Hoa' },
 
       // Thứ 5: Tiết 1-5
-      { day: 5, period: 1, subject: 'Toán', room: 'P.101', teacher: 'Nguyễn Văn An' },
-      { day: 5, period: 2, subject: 'Vật lý', room: 'P.101', teacher: 'Đỗ Văn Long' },
-      { day: 5, period: 3, subject: 'Hóa học', room: 'P.101', teacher: 'Vũ Thị Hoa' },
-      { day: 5, period: 4, subject: 'Lịch sử', room: 'P.101', teacher: 'Trần Thị Mai' },
-      { day: 5, period: 5, subject: 'GDKT & Pháp luật', room: 'P.101', teacher: 'Lê Minh Châu' },
+      { day: 4, period: 1, subject: 'Toán', room: 'P.101', teacher: 'Nguyễn Văn An' },
+      { day: 4, period: 2, subject: 'Vật lý', room: 'P.101', teacher: 'Đỗ Văn Long' },
+      { day: 4, period: 3, subject: 'Hóa học', room: 'P.101', teacher: 'Vũ Thị Hoa' },
+      { day: 4, period: 4, subject: 'Lịch sử', room: 'P.101', teacher: 'Trần Thị Mai' },
+      { day: 4, period: 5, subject: 'GDKT & Pháp luật', room: 'P.101', teacher: 'Lê Minh Châu' },
 
       // Thứ 6: Tiết 1-5 (Sinh hoạt lớp)
-      { day: 6, period: 1, subject: 'Tiếng Anh', room: 'P.101', teacher: 'Phạm Hồng Nhung' },
-      { day: 6, period: 2, subject: 'Tin học', room: 'Lab 1', teacher: 'Hiệu trưởng Trần Quốc Bảo' },
-      { day: 6, period: 3, subject: 'Địa lý', room: 'P.101', teacher: 'Lê Minh Châu' },
-      { day: 6, period: 4, subject: 'Toán', room: 'P.101', teacher: 'Nguyễn Văn An' },
-      { day: 6, period: 5, subject: 'Sinh hoạt lớp', room: 'P.101', teacher: 'Lê Minh Châu' }
+      { day: 5, period: 1, subject: 'Tiếng Anh', room: 'P.101', teacher: 'Phạm Hồng Nhung' },
+      { day: 5, period: 2, subject: 'Tin học', room: 'Lab 1', teacher: 'Hiệu trưởng Trần Quốc Bảo' },
+      { day: 5, period: 3, subject: 'Địa lý', room: 'P.101', teacher: 'Lê Minh Châu' },
+      { day: 5, period: 4, subject: 'Toán', room: 'P.101', teacher: 'Nguyễn Văn An' },
+      { day: 5, period: 5, subject: 'Sinh hoạt lớp', room: 'P.101', teacher: 'Lê Minh Châu' }
     ];
 
     const currentMonday = '2026-11-16';
@@ -342,19 +343,13 @@ WHERE username='hs.anh' AND role='HS' AND email='anh.hs001@student.hsu.edu.vn'
         await query(`
           INSERT INTO schedule_templates (class_id, day_of_week, period, subject_name, room, teacher_name)
           VALUES ($1, $2, $3, $4, $5, $6)
-          ON CONFLICT (class_id, day_of_week, period) DO UPDATE SET
-            subject_name = EXCLUDED.subject_name,
-            room = EXCLUDED.room,
-            teacher_name = EXCLUDED.teacher_name
+          ON CONFLICT (class_id, day_of_week, period) DO NOTHING
         `, [cl.className, slot.day, slot.period, slot.subject, slot.room, slot.teacher]);
 
         await query(`
           INSERT INTO schedules (class_id, week_start, day_of_week, period, subject_name, room, teacher_name, time_range)
           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-          ON CONFLICT (class_id, week_start, day_of_week, period) DO UPDATE SET
-            subject_name = EXCLUDED.subject_name,
-            room = EXCLUDED.room,
-            teacher_name = EXCLUDED.teacher_name
+          ON CONFLICT (class_id, week_start, day_of_week, period) DO NOTHING
         `, [cl.className, currentMonday, slot.day, slot.period, slot.subject, slot.room, slot.teacher, `Tiết ${slot.period}`]);
       }
     }

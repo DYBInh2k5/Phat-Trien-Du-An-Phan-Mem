@@ -1,3 +1,4 @@
+/** Tầng giao diện React. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 import { apiClient } from './client.js';
 
 // Generic stub factory: tries real API first, logs call, falls back gracefully to stub
@@ -757,10 +758,10 @@ export const fetchGVCNDashboard = async () => {
  * @param {number} id - ID đơn xin nghỉ
  * @param {'approve'|'reject'} action
  */
-export const processLeaveRequest = async (id, action) => {
+export const processLeaveRequest = async (id, action, reviewNote) => {
   const data = await apiClient(`/dashboard/gvcn/leave-requests/${id}`, {
     method: 'PATCH',
-    body: { action },
+    body: { action, reviewNote },
   });
   if (!data?.success) throw new Error(data?.message || 'Xử lý đơn nghỉ thất bại');
   return data.data;

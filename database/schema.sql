@@ -1,3 +1,4 @@
+-- Cập nhật lược đồ PostgreSQL và quy tắc dữ liệu cho các PBI KAN. Nhóm HTQLLH / Codex, 13/12/2026.
 -- =============================================================================
 -- UNIFIED MASTER POSTGRESQL DDL & SEED SCRIPT (ALL-IN-ONE)
 -- Project: Hệ Thống Quản Lý Lớp Học & Học Vụ THPT (HTQLLH / School Management System)
@@ -616,7 +617,7 @@ CREATE TABLE IF NOT EXISTS grade_review_requests (
 );
 
 -- 9. Bảng Quản lý Năm học & Học kỳ động (PBI-62 - Thay thế hằng số hardcode trên UI/API)
-CREATE TABLE IF NOT EXISTS academic_terms (
+CREATE TABLE IF NOT EXISTS public.academic_terms (
   id SERIAL PRIMARY KEY,
   school_year VARCHAR(20) NOT NULL,
   semester VARCHAR(10) NOT NULL,
@@ -629,14 +630,119 @@ CREATE TABLE IF NOT EXISTS academic_terms (
   UNIQUE (school_year, semester)
 );
 
-INSERT INTO academic_terms (school_year, semester, term_name, start_date, end_date, is_current, status) VALUES
-('2024-2025', 'HK1', 'Học kỳ I - Năm học 2024-2025', '2024-09-05', '2025-01-15', FALSE, 'CLOSED'),
-('2024-2025', 'HK2', 'Học kỳ II - Năm học 2024-2025', '2025-01-20', '2025-05-30', FALSE, 'CLOSED'),
-('2025-2026', 'HK1', 'Học kỳ I - Năm học 2025-2026', '2025-09-05', '2026-01-15', FALSE, 'CLOSED'),
-('2025-2026', 'HK2', 'Học kỳ II - Năm học 2025-2026', '2026-01-20', '2026-05-30', FALSE, 'CLOSED'),
-('2026-2027', 'HK1', 'Học kỳ I - Năm học 2026-2027', '2026-09-05', '2027-01-15', TRUE, 'ACTIVE'),
-('2026-2027', 'HK2', 'Học kỳ II - Năm học 2026-2027', '2027-01-20', '2027-05-30', FALSE, 'UPCOMING')
+-- KAN-179: mỗi thời điểm chỉ có một học kỳ hiện hành.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_academic_terms_current
+  ON public.academic_terms (is_current) WHERE is_current IS TRUE;
+
+-- Chèn các kỳ mẫu còn thiếu và giữ nguyên kỳ BGH đã kích hoạt khi chạy lại.
+WITH sample_terms (school_year, semester, term_name, start_date, end_date, is_default, status) AS (
+  VALUES
+    ('2024-2025', 'HK1', 'Học kỳ I - Năm học 2024-2025', DATE '2024-09-05', DATE '2025-01-15', FALSE, 'CLOSED'),
+    ('2024-2025', 'HK2', 'Học kỳ II - Năm học 2024-2025', DATE '2025-01-20', DATE '2025-05-30', FALSE, 'CLOSED'),
+    ('2025-2026', 'HK1', 'Học kỳ I - Năm học 2025-2026', DATE '2025-09-05', DATE '2026-01-15', FALSE, 'CLOSED'),
+    ('2025-2026', 'HK2', 'Học kỳ II - Năm học 2025-2026', DATE '2026-01-20', DATE '2026-05-30', FALSE, 'CLOSED'),
+    ('2026-2027', 'HK1', 'Học kỳ I - Năm học 2026-2027', DATE '2026-09-05', DATE '2027-01-15', TRUE, 'ACTIVE'),
+    ('2026-2027', 'HK2', 'Học kỳ II - Năm học 2026-2027', DATE '2027-01-20', DATE '2027-05-30', FALSE, 'UPCOMING')
+), current_term AS (
+  SELECT EXISTS (SELECT 1 FROM public.academic_terms WHERE is_current IS TRUE) AS is_set
+)
+INSERT INTO public.academic_terms (school_year, semester, term_name, start_date, end_date, is_current, status)
+SELECT school_year, semester, term_name, start_date, end_date,
+  is_default AND NOT is_set,
+  CASE WHEN is_default AND is_set THEN 'UPCOMING' ELSE status END
+FROM sample_terms CROSS JOIN current_term
 ON CONFLICT (school_year, semester) DO NOTHING;
+
+-- KAN-226, Nhóm HTQLLH / Codex, 13/12/2026: dịch mẫu seed cũ đúng một lần.
+-- Chỉ di chuyển nhóm đủ 25 tiết khớp mẫu 2..6 và không có hàng ở đích Thứ Hai.
+-- Lịch đã chỉnh sửa, lớp khác và các tuần khác được giữ để đối soát thủ công.
+DO $schedule_seed_migration$
+DECLARE
+  table_name text;
+  week_filter text;
+  affected_class text;
+  weekday integer;
+BEGIN
+  LOCK TABLE public.schedule_templates, public.schedules IN SHARE ROW EXCLUSIVE MODE;
+  CREATE TEMP TABLE legacy_seed_slots (day_of_week integer, period integer,
+    subject_name text, room text, teacher_name text) ON COMMIT DROP;
+  INSERT INTO legacy_seed_slots VALUES
+    (2,1,'Toán','P.101','Nguyễn Văn An'),
+    (2,2,'Toán','P.101','Nguyễn Văn An'),
+    (2,3,'Ngữ văn','P.101','Trần Thị Mai'),
+    (2,4,'Tiếng Anh','P.101','Phạm Hồng Nhung'),
+    (2,5,'GDKT & Pháp luật','P.101','Lê Minh Châu'),
+    (3,1,'Vật lý','P.101','Đỗ Văn Long'),
+    (3,2,'Hóa học','P.101','Vũ Thị Hoa'),
+    (3,3,'Lịch sử','P.101','Trần Thị Mai'),
+    (3,4,'Tin học','Lab 1','Hiệu trưởng Trần Quốc Bảo'),
+    (3,5,'Địa lý','P.101','Lê Minh Châu'),
+    (4,1,'Ngữ văn','P.101','Trần Thị Mai'),
+    (4,2,'Ngữ văn','P.101','Trần Thị Mai'),
+    (4,3,'Toán','P.101','Nguyễn Văn An'),
+    (4,4,'Tiếng Anh','P.101','Phạm Hồng Nhung'),
+    (4,5,'Sinh học','P.101','Vũ Thị Hoa'),
+    (5,1,'Toán','P.101','Nguyễn Văn An'),
+    (5,2,'Vật lý','P.101','Đỗ Văn Long'),
+    (5,3,'Hóa học','P.101','Vũ Thị Hoa'),
+    (5,4,'Lịch sử','P.101','Trần Thị Mai'),
+    (5,5,'GDKT & Pháp luật','P.101','Lê Minh Châu'),
+    (6,1,'Tiếng Anh','P.101','Phạm Hồng Nhung'),
+    (6,2,'Tin học','Lab 1','Hiệu trưởng Trần Quốc Bảo'),
+    (6,3,'Địa lý','P.101','Lê Minh Châu'),
+    (6,4,'Toán','P.101','Nguyễn Văn An'),
+    (6,5,'Sinh hoạt lớp','P.101','Lê Minh Châu');
+  FOREACH table_name IN ARRAY ARRAY['schedule_templates','schedules'] LOOP
+    week_filter := CASE WHEN table_name = 'schedules' THEN 'AND week_start = ''2026-11-16''' ELSE '' END;
+    FOR affected_class IN SELECT unnest(ARRAY['10A1','10A2','11B1','12A1','12A2']) LOOP
+      IF (SELECT count(*) FROM legacy_seed_slots) = 25 THEN
+        EXECUTE format(
+          'SELECT count(*) FROM public.%I WHERE class_id=$1 AND day_of_week BETWEEN 1 AND 6
+            AND period BETWEEN 1 AND 5 %s', table_name, week_filter)
+          INTO weekday USING affected_class;
+        IF weekday <> 25 THEN CONTINUE; END IF;
+        EXECUTE format(
+          'SELECT count(*) FROM public.%I r JOIN legacy_seed_slots t
+             USING (day_of_week, period, subject_name, room, teacher_name)
+           WHERE r.class_id=$1 %s', table_name, week_filter)
+          INTO weekday USING affected_class;
+        IF weekday <> 25 THEN CONTINUE; END IF;
+        FOR weekday IN 2..6 LOOP
+          -- Cập nhật theo ngày tăng dần để khóa UNIQUE không gặp ô nguồn chưa dịch.
+          EXECUTE format(
+            'UPDATE public.%I SET day_of_week=day_of_week-1
+             WHERE class_id=$1 AND day_of_week=$2 AND period BETWEEN 1 AND 5 %s',
+            table_name, week_filter) USING affected_class, weekday;
+        END LOOP;
+      END IF;
+    END LOOP;
+  END LOOP;
+END
+$schedule_seed_migration$;
+
+-- KAN-180, Nhóm HTQLLH / Codex, 13/12/2026: thông báo cùng giao dịch ghi chuyên cần.
+CREATE OR REPLACE FUNCTION public.notify_unexcused_attendance() RETURNS trigger
+LANGUAGE plpgsql AS $attendance_alert$
+BEGIN
+  -- Cả trạng thái ABSENT cũ và UNEXCUSED đều biểu thị vắng không phép.
+  IF NEW.status NOT IN ('UNEXCUSED', 'ABSENT') THEN RETURN NEW; END IF;
+  IF TG_OP = 'UPDATE' THEN
+    IF OLD.status IN ('UNEXCUSED', 'ABSENT') THEN RETURN NEW; END IF;
+  END IF;
+  INSERT INTO public.notifications (title, content, type, sender_role, recipients, related_class)
+  SELECT 'Thông báo vắng học không phép',
+    concat(NEW.student_name, ' (', NEW.student_code, ') vắng ngày ', NEW.att_date,
+      CASE WHEN NEW.period = 0 THEN ' (đầu giờ)' ELSE concat(' (tiết ', NEW.period, ')') END),
+    'attendance', 'SYSTEM', array_agg(u.username ORDER BY u.username), NEW.class_name
+  FROM public.parent_students ps JOIN public.users u ON u.id = ps.parent_user_id
+  WHERE ps.student_code = NEW.student_code AND ps.deleted_at IS NULL AND u.is_active IS NOT FALSE
+  HAVING count(*) > 0;
+  RETURN NEW;
+END
+$attendance_alert$;
+DROP TRIGGER IF EXISTS trg_attendance_notify_unexcused ON public.attendances;
+CREATE TRIGGER trg_attendance_notify_unexcused AFTER INSERT OR UPDATE OF status ON public.attendances
+FOR EACH ROW EXECUTE FUNCTION public.notify_unexcused_attendance();
 
 
 -- #############################################################################

@@ -1,5 +1,6 @@
 /**
  * SystemSettingsPage.test.jsx
+ * Kiểm thử tầng React, cập nhật bởi Codex ngày 13/12/2026.
  * Tests: load permissions, API error fallback, BGH settings checkbox locked, save permissions
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -65,6 +66,23 @@ describe('SystemSettingsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useAuth.mockReturnValue(bghAuth);
+  });
+
+  // Chuyển qua ranh giới 20 tài khoản và xác minh nút điều hướng cuối danh sách.
+  it('hiển thị tối đa 20 tài khoản và chuyển tới tài khoản thứ 21', async () => {
+    fetchUsers.mockResolvedValue(Array.from({ length: 21 }, (_, i) => ({
+      id: i + 1, username: 'account' + (i + 1), name: 'Người dùng ' + (i + 1), role: 'GV', isActive: true,
+    })));
+    fetchPermissions.mockResolvedValue(mockPermissions);
+    renderPage();
+    await screen.findByText('account20');
+    expect(screen.queryByText('account21')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+    expect(screen.getByText('account21')).toBeInTheDocument();
+    expect(screen.queryByText('account20')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Trang sau' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Trang trước' }));
+    expect(screen.getByText('account1')).toBeInTheDocument();
   });
 
   // A. Load permissions từ API → checkboxes xuất hiện

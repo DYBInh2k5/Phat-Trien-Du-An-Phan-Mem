@@ -1,3 +1,4 @@
+/** Tầng giao diện React. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /** ParentPortalPage.jsx — Cập nhật sổ điểm học kỳ, nhóm HTQLLH / Codex, 10/12/2026. */
 /**
  * ==============================================================================
@@ -21,6 +22,7 @@
  */
 
 // Cập nhật 12/12/2026 (Codex): hạn đóng và công nợ trên cổng phụ huynh.
+import { AttendanceWarnings, LeaveHistory, readLeaveImage } from '../../components/LeaveHistory.jsx';
 import { formatTuitionDueDate, tuitionStatusKey, tuitionStatuses } from '../../utils/tuitionDisplay.js';
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -149,6 +151,9 @@ function ParentStudentPortal({ child }) {
   const [leaveReason, setLeaveReason] = useState('');
   const [leaveDate, setLeaveDate] = useState(new Date().toISOString().split('T')[0]);
   const [leaveSubmitted, setLeaveSubmitted] = useState(false);
+  const [leaveImage, setLeaveImage] = useState(null);
+  const [leaveRefresh, setLeaveRefresh] = useState(0);
+  const [leaveMessage, setLeaveMessage] = useState('');
 
   const [tuitionItems, setTuitionItems] = useState([]);
   const [tuitionLoading, setTuitionLoading] = useState(true);
@@ -330,20 +335,25 @@ function ParentStudentPortal({ child }) {
   // UC-PAR-06: Leave request
   const handleLeaveSubmit = async (e) => {
     e.preventDefault();
-    if (!leaveReason.trim()) return;
+    if (!leaveReason.trim() || leaveSubmitted) return;
+    const form = e.currentTarget;
+    setLeaveSubmitted(true);
+    setLeaveMessage('');
     try {
+      const attachmentUrl = await readLeaveImage(leaveImage);
       await apiClient('/leave-requests', {
         method: 'POST',
-        body: { fromDate: leaveDate, toDate: leaveDate, reason: leaveReason, studentCode },
+        body: { fromDate: leaveDate, toDate: leaveDate, reason: leaveReason, studentCode, attachmentUrl },
       });
-      setLeaveSubmitted(true);
-      setTimeout(() => {
-        setLeaveSubmitted(false);
-        setLeaveReason('');
-        alert('Đã nộp đơn xin nghỉ học tới Giáo viên Chủ nhiệm thành công!');
-      }, 500);
-    } catch {
-      alert('Nộp đơn thất bại. Vui lòng thử lại.');
+      form.reset();
+      setLeaveReason('');
+      setLeaveImage(null);
+      setLeaveRefresh((value) => value + 1);
+      setLeaveMessage('Đã gửi đơn tới giáo viên chủ nhiệm.');
+    } catch (failure) {
+      setLeaveMessage(failure.message);
+    } finally {
+      setLeaveSubmitted(false);
     }
   };
 
@@ -497,6 +507,7 @@ function ParentStudentPortal({ child }) {
             <span className="material-symbols-outlined text-[20px] text-[#004ac6]">edit_note</span>
             Nộp Đơn Xin Nghỉ Học Trực Tuyến Gửi GVCN
           </h2>
+          <AttendanceWarnings studentCode={studentCode} />
           <form onSubmit={handleLeaveSubmit} className="space-y-4">
             <div className="space-y-1.5">
               <label className="block text-label-sm font-semibold text-[#334155]">Ngày xin nghỉ học (*)</label>
@@ -519,6 +530,12 @@ function ParentStudentPortal({ child }) {
                 className="w-full border border-[#cbd5e1] rounded-lg p-3 text-body-sm text-[#0f172a] focus:border-[#004ac6] focus:outline-none"
               />
             </div>
+            <label className="grid gap-1">
+              Ảnh minh chứng (tối đa 1 MB)
+              <input type="file" accept="image/png,image/jpeg,image/webp"
+                onChange={(event) => setLeaveImage(event.target.files?.[0] ?? null)} />
+            </label>
+            {leaveMessage && <p role="status">{leaveMessage}</p>}
             <button
               type="submit"
               disabled={leaveSubmitted}
@@ -528,6 +545,7 @@ function ParentStudentPortal({ child }) {
               Gửi Đơn Cho Giáo Viên Chủ Nhiệm
             </button>
           </form>
+          <LeaveHistory studentCode={studentCode} refresh={leaveRefresh} />
         </div>
       )}
 

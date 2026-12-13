@@ -42,6 +42,8 @@ Trưởng nhóm & Quản lý: **Võ Duy Bình (PM / Lead BA)**
 
 ## Chi Tiết Kết Quả Hoàn Thành Dự Án (Tuần 1 -> Tuần 15)
 
+Ngày 13/12/2026, đồng bộ khối thống kê trên dashboard BGH, GVCN và GVBM, nâng cấp giao diện Năm học & Học kỳ, và phân trang 20 mục cho thông báo sổ liên lạc, nhật ký kiểm toán và tài khoản. PostgreSQL local đã có 6 kỳ mẫu và xác nhận HK1 2026–2027 là kỳ hiện hành. Frontend build thành công và 19/19 kiểm thử đạt. [Biên bản đối chiếu Tuần 13](BrainStorm/Week13.md#đối-chiếu-local-ngày-13122026)
+
 Ngày 10/12/2026, sửa luồng sổ điểm điện tử: tính trung bình theo các ô đã nhập, đối chiếu mã với tên môn cũ, kiểm tra khóa trong giao dịch lưu, cập nhật đủ bảy cột, tính lại GPA theo điểm số và xuất đầy đủ môn đang chọn.
 
 Ngày 03/12/2026, backend hoàn tất phần triển khai PBI-75 (KAN-192). Hai controller lịch thi và rèn luyện chuyển truy vấn xuống repository qua service, đồng thời bổ sung hai ca hồi quy cho phạm vi truy cập học sinh.

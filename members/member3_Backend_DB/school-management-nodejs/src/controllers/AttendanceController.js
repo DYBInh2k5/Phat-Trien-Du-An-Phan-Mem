@@ -1,3 +1,4 @@
+/** Tầng HTTP và lắp ráp Express. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -32,14 +33,25 @@ export class AttendanceController {
    */
   async getAttendance(req, res) {
     try {
-      if (req.teachingClasses || req.user?.role === 'GVCN') {
-        const classes = req.teachingClasses ?? [req.gvcnClassName];
-        const scope = req.gvcnClassName ?? req.query.className;
-        if (!scope || !classes.includes(scope) || scope === '__NO_CLASS__' || !req.query.attDate)
-          return res.status(403).json({ message: 'Cần chọn ngày và lớp được phân công.' });
-        return res.json(await this.attendanceService.getAttendance({ className: scope, attDate: req.query.attDate, period: req.query.period }));
+      const { className, studentCode, period, attDate, date } = req.query;
+      const requestedDate = attDate ?? date;
+      if ((attDate != null && date != null && attDate !== date) ||
+          (requestedDate != null && (typeof requestedDate !== 'string' ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(requestedDate))) ||
+          (period != null && (typeof period !== 'string' || !/^(?:[0-9]|10)$/.test(period))) ||
+          [className, studentCode].some((value) => value != null && typeof value !== 'string')) {
+        return res.status(400).json({ message: 'Bộ lọc điểm danh không hợp lệ.' });
       }
-      const records = await this.attendanceService.getAttendance(req.query);
+      // Giới hạn truy vấn theo lớp được phân công, kể cả khi chỉ lọc ngày hoặc mã học sinh.
+      const classes = req.user?.role === 'GVCN' ? [req.gvcnClassName].filter(
+        (name) => name && name !== '__NO_CLASS__',
+      ) : req.user?.role === 'GV' ? (req.teachingClasses ?? []) : null;
+      if (classes && (!classes.length || (className && !classes.includes(className)))) {
+        return res.status(403).json({ message: 'Lớp ngoài phạm vi được phân công.' });
+      }
+      const records = await this.attendanceService.getAttendance({
+        className, studentCode, attDate: requestedDate, period, classes,
+      });
       return res.json(records);
     } catch (err) {
       return res.status(500).json({ success: false, message: err.message });

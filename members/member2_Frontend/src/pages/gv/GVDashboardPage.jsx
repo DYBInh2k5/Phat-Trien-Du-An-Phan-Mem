@@ -1,3 +1,4 @@
+/** Tầng giao diện React. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -17,6 +18,9 @@
  * ==============================================================================
  */
 
+import DashboardAnalytics from '../../components/DashboardAnalytics.jsx';
+import { useSemester } from '../../context/SemesterContext.jsx';
+import { apiClient } from '../../api/client.js';
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import KpiCard from '../../components/shared/KpiCard.jsx';
@@ -24,8 +28,6 @@ import DataTable from '../../components/shared/DataTable.jsx';
 import {
   fetchGradebookPageData,
   fetchScheduleTemplates,
-  fetchAttendanceSummary,
-  fetchClasses,
 } from '../../api/stubs.js';
 // Hằng số đường dẫn thật của dự án (src/constants/routes.js) — Quick Actions
 // bắt buộc dùng ROUTES.* để khớp <Route path={ROUTES.*}> trong src/routes/AppRouter.jsx.
@@ -487,12 +489,13 @@ const gradeColumns = [
 ];
 
 export default function GVDashboardPage() {
+  const { semester, schoolYear } = useSemester() ?? {};
   const [loading, setLoading] = useState(true);
   const [classList, setClassList] = useState([]);
   const [recentGrades, setRecentGrades] = useState([]);
   const [scheduleSlots, setScheduleSlots] = useState([]);
-  const [attendanceRate, setAttendanceRate] = useState(94);
-  const [totalStudentsCount, setTotalStudentsCount] = useState(16);
+  const [attendanceRate, setAttendanceRate] = useState(null);
+  const [totalStudentsCount, setTotalStudentsCount] = useState(0);
 
   // Điều hướng cho Quick Actions (KAN-171)
   const navigate = useNavigate();
@@ -503,12 +506,15 @@ export default function GVDashboardPage() {
     async function loadDashboardData() {
       setLoading(true);
       try {
-        const [classesRes, gradebookRes, scheduleRes, attRes] = await Promise.allSettled([
-          fetchClasses(),
-          fetchGradebookPageData({ className: '10A1', semester: 'HK1', schoolYear: '2024-2025' }),
-          fetchScheduleTemplates('10A1'),
-          fetchAttendanceSummary(),
+        // Chỉ nạp lớp đã được phân công và dùng kỳ được chọn trong Header.
+        const [classesRes, scheduleRes, attRes] = await Promise.allSettled([
+          apiClient('/classes/teaching'),
+          fetchScheduleTemplates(),
+          apiClient('/dashboard/gv' + (semester && schoolYear ? '?' + new URLSearchParams({ semester, schoolYear }) : '')),
         ]);
+        const assigned = classesRes.status === 'fulfilled' && Array.isArray(classesRes.value) ? classesRes.value : [];
+        const gradebookResults = await Promise.allSettled(assigned.map(({ class_name: className }) =>
+          fetchGradebookPageData({ className, semester, schoolYear })));
 
         if (!isMounted) return;
 
@@ -518,9 +524,10 @@ export default function GVDashboardPage() {
         }
 
         // 2. Sổ điểm thực tế từ PostgreSQL
-        if (gradebookRes.status === 'fulfilled' && gradebookRes.value?.students) {
-          const rawStudents = gradebookRes.value.students;
-          setTotalStudentsCount(rawStudents.length || 16);
+        {
+          const rawStudents = gradebookResults.flatMap((result) =>
+            result.status === 'fulfilled' ? result.value?.students ?? [] : []);
+          setTotalStudentsCount(rawStudents.length);
 
           const flattened = [];
           for (const s of rawStudents) {
@@ -548,9 +555,8 @@ export default function GVDashboardPage() {
         }
 
         // 4. Chuyên cần
-        if (attRes.status === 'fulfilled' && attRes.value?.attendanceRate) {
-          setAttendanceRate(Math.round(attRes.value.attendanceRate));
-        }
+        const trend = attRes.status === 'fulfilled' ? attRes.value?.data?.attendanceTrend ?? [] : [];
+        setAttendanceRate(trend.filter((week) => week.rate != null).at(-1)?.rate ?? null);
       } catch (err) {
         console.error('[GVDashboardPage] Error loading database data:', err);
       } finally {
@@ -563,7 +569,7 @@ export default function GVDashboardPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [semester, schoolYear]);
 
   // Nhóm lịch dạy theo ngày trong tuần
   const scheduleByDay = useMemo(() => {
@@ -620,15 +626,15 @@ export default function GVDashboardPage() {
         </span>
       </div>
 
+      <DashboardAnalytics />
+
       {/* ── KPI Cards ────────────────────────────────────────────────────── */}
       <section aria-label="Thống kê tổng quan">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <KpiCard
             label="Lớp đang dạy"
-            value={classList.length > 0 ? String(classList.length) : '3'}
+            value={String(classList.length)}
             icon="class"
-            trend="+1"
-            trendPositive={true}
           />
           <KpiCard
             label="Tổng học sinh"
@@ -636,16 +642,14 @@ export default function GVDashboardPage() {
             icon="groups"
           />
           <KpiCard
-            label="Buổi học tuần này"
-            value={scheduleSlots.length > 0 ? String(scheduleSlots.length) : '15'}
+            label="Tiết dạy trong lịch mẫu"
+            value={String(scheduleSlots.length)}
             icon="calendar_month"
           />
           <KpiCard
-            label="Tỉ lệ chuyên cần TB"
-            value={`${attendanceRate}%`}
+            label="Chuyên cần tuần gần nhất"
+            value={attendanceRate == null ? '—' : `${attendanceRate}%`}
             icon="how_to_reg"
-            trend="+2%"
-            trendPositive={true}
           />
         </div>
       </section>

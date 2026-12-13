@@ -1,3 +1,4 @@
+/** Tầng truy cập dữ liệu PostgreSQL. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -189,12 +190,14 @@ export class StudentRepository {
    * @returns {Promise<object|null>} Hồ sơ phù hợp hoặc null nếu không tra được.
    */
   async findByAccountFullName(userId) {
-    // Dùng ID tài khoản làm tham số và giữ cách đối chiếu họ tên của hai phân hệ.
+    // Ưu tiên mã hồ sơ chính thức. Với dữ liệu cũ chỉ nhận họ tên khớp duy nhất.
     const result = await query(
-      `SELECT students.* FROM students
-       JOIN users ON LOWER(students.full_name) = LOWER(users.full_name)
-       WHERE users.id = $1 AND users.full_name <> '' AND students.deleted_at IS NULL
-       LIMIT 1`,
+      `WITH candidates AS (
+        SELECT s.* FROM students s JOIN users u ON u.id=$1 AND u.role='HS'
+        WHERE s.deleted_at IS NULL AND
+         (s.student_code = u.student_profile_code OR
+           (u.student_profile_code IS NULL AND lower(s.full_name)=lower(u.full_name) AND u.full_name<>''))
+       ) SELECT * FROM candidates WHERE (SELECT count(*) FROM candidates)=1`,
       [userId]
     );
     return result?.rows?.[0] ?? null;

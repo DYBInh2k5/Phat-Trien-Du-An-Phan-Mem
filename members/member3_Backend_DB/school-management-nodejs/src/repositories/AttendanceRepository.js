@@ -1,3 +1,4 @@
+/** Tầng truy cập dữ liệu PostgreSQL. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -35,6 +36,57 @@ function findMemIdx(studentCode, className, attDate, period) {
 }
 
 export class AttendanceRepository {
+  /**
+   * Đếm buổi vắng theo ngày/buổi trong năm học hiện hành hoặc được chọn.
+   * @param {Object} filter - Năm học, lớp và mã học sinh đã xác minh.
+   * @returns {Promise<Object[]>} Học sinh vượt 45 buổi.
+   */
+  async findAnnualWarnings({ schoolYear, className, studentCode }) {
+    const result = await query(`WITH year_bounds AS (
+      SELECT min(start_date)::text AS first_day, max(end_date)::text AS last_day
+      FROM academic_terms WHERE school_year = COALESCE($1, (SELECT school_year FROM academic_terms WHERE is_current))
+    )
+    , sessions AS (
+      SELECT a.student_code, s.full_name, s.class_name, a.att_date, a.period > 5 AS afternoon
+      FROM attendances a JOIN students s ON s.student_code = a.student_code AND s.deleted_at IS NULL
+      CROSS JOIN year_bounds b WHERE a.att_date BETWEEN b.first_day AND b.last_day
+        AND ($2::text IS NULL OR s.class_name=$2) AND ($3::text IS NULL OR a.student_code=$3)
+      GROUP BY a.student_code, s.full_name, s.class_name, a.att_date, a.period > 5
+      HAVING coalesce(bool_or(a.status IN ('EXCUSED','UNEXCUSED','ABSENT')) FILTER (WHERE a.period=0),
+        bool_and(a.status IN ('EXCUSED','UNEXCUSED','ABSENT')))
+    )
+    SELECT student_code AS "studentCode", full_name AS "studentName", class_name AS "className",
+      count(*)::int AS "absentSessions"
+    FROM sessions GROUP BY student_code, full_name, class_name
+    HAVING count(*) > 45 ORDER BY "absentSessions" DESC, student_code`,
+    [schoolYear ?? null, className ?? null, studentCode ?? null]);
+    return result?.rows ?? [];
+  }
+
+  /**
+   * Kết hợp bộ lọc và danh sách lớp đã được cấp quyền.
+   * @param {Object} filter - Lớp, ngày, tiết, học sinh và phạm vi tùy chọn.
+   * @returns {Promise<Object[]>} Bản ghi khớp mọi điều kiện.
+   */
+  async findFiltered({ className, attDate, studentCode, period, classes }) {
+    // Tham số hóa danh sách lớp. Một mảng rỗng sẽ loại mọi bản ghi.
+    const values = [className ?? null, attDate ?? null, studentCode ?? null,
+      period == null || period === '' ? null : Number(period), classes ?? null];
+    const result = await query(
+      `SELECT * FROM attendances
+       WHERE ($1::text IS NULL OR class_name = $1) AND ($2::text IS NULL OR att_date = $2)
+         AND ($3::text IS NULL OR student_code = $3) AND ($4::int IS NULL OR period = $4)
+         AND ($5::text[] IS NULL OR class_name = ANY($5))
+       ORDER BY att_date DESC, period, student_code`, values,
+    );
+    return result?.rows ?? memAttendances.filter((row) =>
+      (values[0] == null || row.class_name === values[0]) &&
+      (values[1] == null || row.att_date === values[1]) &&
+      (values[2] == null || row.student_code === values[2]) &&
+      (values[3] == null || row.period === values[3]) &&
+      (values[4] == null || values[4].includes(row.class_name)));
+  }
+
   async findAll() {
     const res = await query('SELECT * FROM attendances');
     if (res && res.rows) return res.rows;
@@ -181,10 +233,15 @@ export class AttendanceRepository {
       `INSERT INTO attendances
          (student_id, student_code, student_name, class_name, att_date,
           period, subject_name, recorded_by, late_minutes, status, note)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+       VALUES ($1,$2::varchar,$3,$4::varchar,$5::varchar,$6,$7,$8,$9,
+         CASE WHEN $10::varchar IN ('UNEXCUSED','ABSENT') AND EXISTS (
+           SELECT 1 FROM leave_requests WHERE student_code=$2::varchar AND class_name=$4::varchar
+             AND $5::varchar BETWEEN from_date AND to_date AND status='APPROVED'
+         ) THEN 'EXCUSED' ELSE $10::varchar END,$11)
        ON CONFLICT (student_code, class_name, att_date, period)
        DO UPDATE SET
-         status       = EXCLUDED.status,
+         status       = CASE WHEN attendances.status='EXCUSED' AND EXCLUDED.status IN ('ABSENT','UNEXCUSED')
+                             THEN 'EXCUSED' ELSE EXCLUDED.status END,
          note         = EXCLUDED.note,
          student_name = EXCLUDED.student_name,
          subject_name = EXCLUDED.subject_name,
