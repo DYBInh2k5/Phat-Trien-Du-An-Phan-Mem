@@ -1118,6 +1118,13 @@ export const recalculateStudentGPA = async (studentId) => {
 
 // ── G13: Đối soát thanh toán VietQR dành cho BGH (PBI-68 / KAN-185) ─────────
 
+/**
+ * Lấy danh sách các giao dịch chuyển khoản học phí đang chờ BGH đối soát (PENDING).
+ * GET /api/tuition/payments/pending
+ * @async
+ * @returns {Promise<Array<Object>>} Mảng các giao dịch chờ duyệt
+ * @throws {Error} Khi API trả về lỗi hoặc không thể kết nối máy chủ
+ */
 export const fetchPendingPayments = async () => {
   const data = await apiClient('/tuition/payments/pending');
   if (!data?.success) throw new Error(data?.message || 'Không thể tải danh sách chờ duyệt');
@@ -1136,8 +1143,13 @@ export const askTT22Assistant = async (payload) => {
 };
 
 /**
- * BGH duyệt một giao dịch thanh toán.
+ * BGH duyệt một giao dịch thanh toán học phí thủ công đang chờ đối soát.
+ * Sau khi duyệt, backend chuyển trạng thái payment và hóa đơn học phí sang PAID.
  * POST /api/tuition/payments/:id/approve
+ * @async
+ * @param {number|string} paymentId - ID giao dịch thanh toán cần duyệt
+ * @returns {Promise<Object>} Dữ liệu giao dịch/hóa đơn sau khi duyệt
+ * @throws {Error} Khi không có quyền BGH, giao dịch không hợp lệ hoặc API lỗi
  */
 export const approveTuitionPayment = async (paymentId) => {
   const data = await apiClient(`/tuition/payments/${encodeURIComponent(paymentId)}/approve`, {
@@ -1149,8 +1161,13 @@ export const approveTuitionPayment = async (paymentId) => {
 };
 
 /**
- * BGH từ chối một giao dịch thanh toán.
+ * BGH từ chối một giao dịch thanh toán học phí thủ công đang chờ đối soát.
  * POST /api/tuition/payments/:id/reject
+ * @async
+ * @param {number|string} paymentId - ID giao dịch thanh toán cần từ chối
+ * @param {string} [reason=''] - Lý do từ chối do BGH nhập (tùy chọn)
+ * @returns {Promise<Object>} Dữ liệu giao dịch sau khi từ chối
+ * @throws {Error} Khi không có quyền BGH, giao dịch không hợp lệ hoặc API lỗi
  */
 export const rejectTuitionPayment = async (paymentId, reason = '') => {
   const data = await apiClient(`/tuition/payments/${encodeURIComponent(paymentId)}/reject`, {

@@ -588,6 +588,9 @@ export default function BGHTuitionPage() {
   const [rejectReason,    setRejectReason]    = useState('');
 
   // ── Load records ──────────────────────────────────────────────────────────
+  /**
+   * Tải danh sách khoản thu học phí toàn trường từ API GET /api/tuition.
+   */
   function loadRecords() {
     setLoading(true); setError(null);
     fetchTuitions()
@@ -595,15 +598,29 @@ export default function BGHTuitionPage() {
       .catch(e => setError(e.message || 'Không thể tải học phí.'))
       .finally(() => setLoading(false));
   }
-  useEffect(() => { loadRecords(); }, []);
 
-  useEffect(() => {
-    if (activeTab !== 'pending') return;
+  /**
+   * Tải danh sách giao dịch chuyển khoản đang chờ BGH đối soát (GET /api/tuition/payments/pending).
+   * Dùng chung khi mount (hiển thị badge số lượng ngay lập tức), khi mở tab Chờ duyệt và khi đồng bộ lại sau duyệt/từ chối.
+   */
+  function loadPendingPayments() {
     setPendingLoading(true); setPendingError(null);
     fetchPendingPayments()
       .then(d => setPendingPayments(Array.isArray(d) ? d : []))
       .catch(e => setPendingError(e.message || 'Không thể tải danh sách chờ duyệt.'))
       .finally(() => setPendingLoading(false));
+  }
+
+  // Tải cả danh sách học phí lẫn số lượng giao dịch chờ duyệt ngay khi mở trang
+  useEffect(() => {
+    loadRecords();
+    loadPendingPayments();
+  }, []);
+
+  // Làm mới danh sách chờ duyệt mỗi khi chuyển sang tab "Chờ duyệt"
+  useEffect(() => {
+    if (activeTab !== 'pending') return;
+    loadPendingPayments();
   }, [activeTab]);
 
   // ── Toast helper ──────────────────────────────────────────────────────────
@@ -658,6 +675,11 @@ export default function BGHTuitionPage() {
   }
 
   // ── G13 Approve/Reject ────────────────────────────────────────────────────
+  /**
+   * BGH phê duyệt giao dịch chuyển khoản học phí thủ công (POST /api/tuition/payments/:id/approve).
+   * Cập nhật ngay trạng thái UI sang PAID và đồng bộ lại cả danh sách học phí lẫn danh sách chờ duyệt từ backend.
+   * @param {Object} payment - Giao dịch đang ở trạng thái PENDING
+   */
   async function handleApprove(payment) {
     setActionState(prev => ({ ...prev, [payment.id]: 'approving' }));
     try {
@@ -680,13 +702,21 @@ export default function BGHTuitionPage() {
           receipt_no: payment.orderCode ?? payment.order_code ?? r.receipt_no,
         };
       }));
-      setActionToast({ type: 'success', text: `Đã duyệt giao dịch ${payment.orderCode ?? payment.id}.` });
+      // Đồng bộ lại dữ liệu chính thức từ backend để đảm bảo nhất quán trạng thái PAID & biên lai
+      loadRecords();
+      loadPendingPayments();
+      setActionToast({ type: 'success', text: `Đã duyệt giao dịch ${payment.orderCode ?? payment.order_code ?? payment.id}.` });
     } catch (err) { setActionToast({ type: 'error', text: err.message || 'Duyệt thất bại.' }); }
     finally {
       setActionState(prev => { const n={...prev}; delete n[payment.id]; return n; });
       setTimeout(() => setActionToast(null), 4000);
     }
   }
+
+  /**
+   * Xác nhận từ chối giao dịch chuyển khoản thủ công kèm lý do (POST /api/tuition/payments/:id/reject).
+   * Sau khi từ chối sẽ xóa khỏi danh sách UI và đồng bộ lại danh sách chờ duyệt từ backend.
+   */
   async function handleConfirmReject() {
     if (!rejectModal) return;
     const { payment } = rejectModal;
@@ -695,7 +725,8 @@ export default function BGHTuitionPage() {
     try {
       await rejectTuitionPayment(payment.id, rejectReason.trim());
       setPendingPayments(prev => prev.filter(p => p.id !== payment.id));
-      setActionToast({ type: 'info', text: `Đã từ chối giao dịch ${payment.orderCode ?? payment.id}.` });
+      loadPendingPayments();
+      setActionToast({ type: 'info', text: `Đã từ chối giao dịch ${payment.orderCode ?? payment.order_code ?? payment.id}.` });
     } catch (err) { setActionToast({ type: 'error', text: err.message || 'Từ chối thất bại.' }); }
     finally {
       setActionState(prev => { const n={...prev}; delete n[payment.id]; return n; });
@@ -975,7 +1006,7 @@ export default function BGHTuitionPage() {
                   <span className="inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full bg-[#fef2f2] text-[#b91c1c] text-[11px] font-bold border border-[#fecaca]">{pendingPayments.length}</span>
                 )}
               </div>
-              <button type="button" onClick={() => { setPendingLoading(true); fetchPendingPayments().then(setPendingPayments).catch(()=>{}).finally(()=>setPendingLoading(false)); }} disabled={pendingLoading}
+              <button type="button" onClick={loadPendingPayments} disabled={pendingLoading}
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[12px] font-medium text-[#475569] bg-[#f1f5f9] border border-[#e2e8f0] hover:bg-[#e2e8f0] transition-colors disabled:opacity-50">
                 <span className="material-symbols-outlined text-[16px]">refresh</span>Làm mới
               </button>
@@ -1071,7 +1102,7 @@ export default function BGHTuitionPage() {
                 <span className="material-symbols-outlined text-[22px] text-[#b91c1c]">warning</span>
               </span>
               <div className="text-[13px] text-[#334155]">
-                <p>Từ chối giao dịch <span className="font-semibold font-mono text-[#2563eb]">{rejectModal.payment.orderCode||`#${rejectModal.payment.id}`}</span></p>
+                <p>Từ chối giao dịch <span className="font-semibold font-mono text-[#2563eb]">{rejectModal.payment.orderCode || rejectModal.payment.order_code || `#${rejectModal.payment.id}`}</span></p>
                 <p className="text-[12px] text-[#64748b] mt-1">Số tiền: <strong>{fmtCurrency(rejectModal.payment.amount)}</strong></p>
               </div>
             </div>
