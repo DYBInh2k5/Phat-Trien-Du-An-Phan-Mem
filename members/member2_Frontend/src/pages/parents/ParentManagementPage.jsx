@@ -1,6 +1,6 @@
 /**
  * Màn hình tài khoản, liên kết và nhập Excel phụ huynh. Tầng giao diện.
- * Tác giả: Nhóm HTQLLH / Codex, cập nhật 12/12/2026.
+ * Tác giả: Nhóm HTQLLH / Codex, cập nhật 13/12/2026 bộ lọc lớp và form thêm phụ huynh.
  */
 import { useEffect, useState } from 'react';
 import * as XLSX from 'xlsx';
@@ -27,6 +27,24 @@ const stats = [
 ];
 const relations = ['Phụ huynh', 'Cha', 'Mẹ', 'Người giám hộ', 'Ông', 'Bà', 'Anh/Chị', 'Khác'];
 const filtersDefault = { search: '', status: '', linked: '', className: '', sort: 'name', direction: 'asc' };
+
+/**
+ * Chọn đúng tên lớp từ danh mục dùng chung cho bảng phụ huynh và hộp thoại chọn học sinh.
+ * @param {Object} props - Danh mục lớp, giá trị đang chọn và hàm cập nhật bộ lọc.
+ * @returns {React.ReactElement} Trường lọc theo lớp.
+ */
+function ClassFilter({ classes, state, value, onChange }) {
+  return (
+    <label className="block font-medium text-slate-700">
+      Lọc theo lớp
+      <select className={field + ' mt-1 min-w-0 disabled:bg-slate-50'} value={value}
+        disabled={state !== 'ready' || !classes.length} onChange={(event) => onChange(event.target.value)}>
+        <option value="">{state === 'loading' ? 'Đang tải danh mục lớp…' : state === 'error' ? 'Không tải được danh mục lớp' : 'Tất cả lớp'}</option>
+        {classes.map((name) => <option key={name} value={name}>{name}</option>)}
+      </select>
+    </label>
+  );
+}
 
 /**
  * Đọc dữ liệu nghiệp vụ theo chuẩn phản hồi API của ứng dụng.
@@ -98,7 +116,10 @@ export default function ParentManagementPage() {
   const [links, setLinks] = useState([]);
   const [searchStudent, setSearchStudent] = useState('');
   const [searchClass, setSearchClass] = useState('');
+  const [classOptions, setClassOptions] = useState([]);
+  const [classState, setClassState] = useState('loading');
   const [studentsLoading, setStudentsLoading] = useState(true);
+  const [studentsError, setStudentsError] = useState('');
   const [students, setStudents] = useState([]);
   const [selection, setSelection] = useState([]);
   const [fileRows, setFileRows] = useState([]);
@@ -108,6 +129,18 @@ export default function ParentManagementPage() {
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    apiClient('/classes').then((rows) => {
+      if (!active) return;
+      // Giữ đúng tên lớp trong danh mục vì bộ lọc máy chủ đối chiếu theo tên đầy đủ.
+      const names = rows.map((row) => row.class_name || row.className).filter(Boolean);
+      setClassOptions([...new Set(names)]);
+      setClassState('ready');
+    }).catch(() => { if (active) setClassState('error'); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -137,9 +170,14 @@ export default function ParentManagementPage() {
     if (!['link', 'create'].includes(panel?.mode)) return;
     let active = true;
     setStudentsLoading(true);
+    setStudentsError('');
     fetchStudentsPaginated({ search: searchStudent, className: searchClass, limit: 30 })
       .then((rows) => { if (active) setStudents(rows.data ?? []); })
-      .catch((err) => { if (active) setPanelError(err.message); })
+      .catch((err) => {
+        if (!active) return;
+        setStudents([]);
+        setStudentsError(err.message);
+      })
       .finally(() => { if (active) setStudentsLoading(false); });
     return () => { active = false; };
   }, [panel, searchStudent, searchClass]);
@@ -151,7 +189,8 @@ export default function ParentManagementPage() {
    */
   function open(mode, parent = null) {
     setPanel({ mode, parent }); setPanelError(''); setSearchStudent(''); setSearchClass('');
-    setLinks([]); setSelection(studentCode ? [studentCode] : []); setStudents([]); setPreview(null); setFileRows([]);
+    setLinks([]); setSelection(studentCode ? [studentCode] : []); setStudents([]); setStudentsLoading(true);
+    setStudentsError(''); setPreview(null); setFileRows([]);
   }
 
   /**
@@ -286,7 +325,8 @@ export default function ParentManagementPage() {
     <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="grid items-end gap-3 p-4 text-sm text-slate-600 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] xl:p-5 [&_input]:mt-1 [&_select]:mt-1">
         <label>Tìm phụ huynh<input className={field} placeholder="Tên, tài khoản hoặc email" value={filters.search} onChange={(e) => { setPage(1); setFilters({ ...filters, search: e.target.value }); }} /></label>
-        <label>Lớp<input className={field} placeholder="Ví dụ: 10A1" value={filters.className} onChange={(e) => { setPage(1); setFilters({ ...filters, className: e.target.value }); }} /></label>
+        <ClassFilter classes={classOptions} state={classState} value={filters.className}
+          onChange={(className) => { setPage(1); setFilters({ ...filters, className }); }} />
         <label>Tài khoản<select className={field} value={filters.status} onChange={(e) => { setPage(1); setFilters({ ...filters, status: e.target.value }); }}>
           <option value="">Tất cả</option><option value="active">Hoạt động</option><option value="locked">Đã khóa</option>
         </select></label>
@@ -334,31 +374,49 @@ export default function ParentManagementPage() {
     <Modal isOpen={Boolean(panel)} size={panel?.mode === 'status' ? 'md' : 'lg'} title={panel?.mode === 'status' ? statusAction : title[panel?.mode]} onClose={() => { if (!busy) setPanel(null); }}>
       {panelError && <p role="alert" className="mb-3 rounded bg-[#fef2f2] p-2 text-[#b91c1c]">{panelError}</p>}
       {panel && ['create', 'edit', 'link'].includes(panel.mode) && <form onSubmit={submit} className="space-y-3 text-sm">
-        {panel.mode !== 'link' && <>
-          <label className="block">Họ tên<input name="fullName" maxLength={100} required className={field} defaultValue={panel.parent?.full_name} /></label>
-          <label className="block">Email<input name="email" type="email" required className={field} defaultValue={panel.parent?.email} /></label>
-          {panel.mode === 'create' && <>
-            <label className="block">Tài khoản<input name="username" minLength={3} required className={field} /></label>
-            <label className="block">Mật khẩu cấp riêng<input name="password" type="password" minLength={12} autoComplete="new-password" required className={field} /></label>
-            <label><input name="isActive" type="checkbox" defaultChecked /> Tài khoản hoạt động</label>
-          </>}
-        </>}
+        {panel.mode !== 'link' && (
+          <section aria-labelledby="parent-account-heading" className="rounded-xl border border-slate-200">
+            <h3 id="parent-account-heading" className="flex items-center gap-2 rounded-t-xl border-b border-slate-200 bg-slate-50 px-4 py-3 font-semibold text-slate-900">
+              <span className="text-blue-700">{icon('person')}</span>Thông tin tài khoản
+            </h3>
+            <div className="grid gap-3 p-4 text-slate-700 sm:grid-cols-2">
+              <label className="min-w-0 font-medium">Họ tên<input name="fullName" autoComplete="name" maxLength={100} required className={field + ' mt-1'} defaultValue={panel.parent?.full_name} /></label>
+              <label className="min-w-0 font-medium">Email<input name="email" type="email" autoComplete="email" required className={field + ' mt-1'} defaultValue={panel.parent?.email} /></label>
+              {panel.mode === 'create' && <>
+                <label className="min-w-0 font-medium">Tài khoản<input name="username" autoComplete="username" minLength={3} required className={field + ' mt-1'} /></label>
+                <div className="min-w-0">
+                  <label htmlFor="parent-account-password" className="block font-medium">Mật khẩu cấp riêng</label>
+                  <input id="parent-account-password" name="password" type="password" minLength={12} autoComplete="new-password" required className={field + ' mt-1'} aria-describedby="parent-password-hint" />
+                  <span id="parent-password-hint" className="mt-1 block text-xs font-normal text-slate-600">Tối thiểu 12 ký tự.</span>
+                </div>
+                <label className="flex w-fit cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-medium sm:col-span-2">
+                  <input className="h-4 w-4 accent-blue-700" name="isActive" type="checkbox" defaultChecked /> Tài khoản hoạt động
+                </label>
+              </>}
+            </div>
+          </section>
+        )}
         {panel.mode === 'link' && <div className="flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-700 text-white">{icon('supervisor_account')}</span>
           <div className="min-w-0"><p className="text-xs text-slate-600">Phụ huynh</p><p className="break-words font-semibold text-slate-900">{panel.parent.full_name}</p></div>
         </div>}
-        {panel.mode !== 'edit' && <section aria-label="Chọn học sinh" className="space-y-3">
+        {panel.mode !== 'edit' && <section aria-labelledby="parent-student-picker-heading" className="space-y-3 rounded-xl border border-slate-200 p-4">
+          <h3 id="parent-student-picker-heading" className="flex items-center gap-2 font-semibold text-slate-900">
+            <span className="text-blue-700">{icon('school')}</span>Học sinh liên kết
+          </h3>
           <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-            <label className="font-medium text-slate-700">Tìm học sinh<input className={field + ' mt-1'} placeholder="Họ tên hoặc mã học sinh" value={searchStudent} onChange={e => setSearchStudent(e.target.value)} /></label>
-            <label className="font-medium text-slate-700">Lọc theo lớp<input className={field + ' mt-1'} placeholder="Ví dụ: 10A1" value={searchClass} onChange={e => setSearchClass(e.target.value)} /></label>
+            <label className="min-w-0 font-medium text-slate-700">Tìm học sinh<input className={field + ' mt-1'} placeholder="Họ tên hoặc mã học sinh" value={searchStudent} onChange={e => setSearchStudent(e.target.value)} /></label>
+            <ClassFilter classes={classOptions} state={classState} value={searchClass} onChange={setSearchClass} />
           </div>
           <div className="overflow-hidden rounded-xl border border-slate-200">
             <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2">
-              <h3 className="font-semibold text-slate-800">Danh sách học sinh</h3>
+              <h4 className="font-semibold text-slate-800">Danh sách học sinh</h4>
               <span aria-live="polite" className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-800">Đã chọn {selection.length}</span>
             </div>
-            <div className="max-h-60 divide-y divide-slate-100 overflow-y-auto">
-              {students.map(s => {
+            <div className="max-h-60 divide-y divide-slate-100 overflow-y-auto" aria-busy={studentsLoading}>
+              {studentsLoading && <p role="status" className="p-4 text-center text-slate-500">Đang tải học sinh…</p>}
+              {studentsError && <p role="alert" className="p-4 text-center text-red-700">{studentsError}</p>}
+              {!studentsLoading && students.map(s => {
                 const code = s.student_code ?? s.studentCode;
                 const existing = links.find(row => row.student_code === code);
                 const selected = selection.includes(code);
@@ -370,7 +428,7 @@ export default function ParentManagementPage() {
                   {existing && <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs">{existing.deleted_at ? 'Đã hủy' : 'Đã liên kết'}</span>}
                 </label>;
               })}
-              {!students.length && <p className="p-4 text-center text-slate-500">{studentsLoading ? 'Đang tải học sinh…' : 'Không tìm thấy học sinh.'}</p>}
+              {!studentsLoading && !studentsError && !students.length && <p className="p-4 text-center text-slate-500">Không tìm thấy học sinh.</p>}
             </div>
           </div>
           {panel.mode === 'link' && selection.map(code => <section key={code} className="space-y-3 rounded-xl border border-blue-100 p-4">
@@ -380,7 +438,9 @@ export default function ParentManagementPage() {
         </section>}
         <footer className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3">
           <button className={secondary} type="button" disabled={busy} onClick={() => setPanel(null)}>Hủy</button>
-          <button className={action} type="submit" disabled={busy || (panel.mode === 'link' && !selection.length)}>{busy ? 'Đang lưu…' : panel.mode === 'link' ? 'Liên kết học sinh' : 'Lưu'}</button>
+          <button className={action} type="submit" disabled={busy || (panel.mode === 'link' && !selection.length)}>
+            {busy ? 'Đang lưu…' : panel.mode === 'link' ? 'Liên kết học sinh' : panel.mode === 'create' ? 'Tạo phụ huynh' : 'Lưu thay đổi'}
+          </button>
         </footer>
       </form>}
       {panel?.mode === 'detail' && <div className="space-y-5">

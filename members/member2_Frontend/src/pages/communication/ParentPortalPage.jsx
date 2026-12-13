@@ -1,4 +1,6 @@
-/** Tầng giao diện React. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
+/** Tầng giao diện React. Trình bày cổng phụ huynh và hồ sơ học sinh đã được cấp quyền.
+ * Nhóm HTQLLH / Codex, cập nhật giao diện phần đầu cổng ngày 13/12/2026.
+ */
 /** ParentPortalPage.jsx — Cập nhật sổ điểm học kỳ, nhóm HTQLLH / Codex, 10/12/2026. */
 /**
  * ==============================================================================
@@ -73,6 +75,67 @@ function conductTypeText(recordType) {
 }
 
 /**
+ * Hiển thị tiêu đề cổng, hồ sơ đang xem và các thao tác dành cho phụ huynh.
+ * @param {Object} props - Dữ liệu học sinh và các thao tác do cổng cung cấp.
+ * @param {Object} props.child - Học sinh đang được xem.
+ * @param {Object[]} props.students - Học sinh tài khoản hiện có quyền truy cập.
+ * @param {(studentCode: string) => void} props.onSelectStudent - Đổi sang một học sinh khác.
+ * @param {() => void} props.onRefreshAccess - Tải lại quyền từ máy chủ.
+ * @param {() => void} props.onExportReceipt - Xuất PDF biên lai của học sinh đang xem.
+ * @returns {React.ReactElement} Phần đầu cổng phụ huynh.
+ */
+function ParentPortalHeader({ child, students, onSelectStudent, onRefreshAccess, onExportReceipt }) {
+  const { studentCode, studentName, className, gvcnName } = child;
+  const secondaryButton = 'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3 text-label-sm font-medium text-[#004ac6] transition-colors hover:bg-[#eff4ff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]';
+
+  return (
+    <header aria-labelledby="parent-portal-title" className="min-w-0 rounded-xl border border-[#e2e8f0] bg-white shadow-elevation-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-xl border-b border-[#e2e8f0] bg-[#f8fafc] px-4 py-4 sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span aria-hidden="true" className="material-symbols-outlined shrink-0 rounded-xl bg-[#eff4ff] p-2.5 text-[24px] text-[#004ac6]">contact_mail</span>
+          <h1 id="parent-portal-title" className="text-headline-sm font-bold text-[#0f172a] sm:text-headline-md">
+            Sổ liên lạc &amp; Học phí
+          </h1>
+        </div>
+        <button type="button" onClick={onExportReceipt} className={`${secondaryButton} w-full sm:w-auto`}>
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span>
+          In biên lai học phí (PDF)
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-4 px-4 py-4 sm:px-5 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <p className="text-body-md font-semibold text-[#0f172a] [overflow-wrap:anywhere]">{studentName}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-label-sm text-[#475569]">
+            <span className="max-w-full rounded-md bg-[#f1f5f9] px-2 py-0.5 [overflow-wrap:anywhere]">Mã HS {studentCode}</span>
+            {className && <span className="max-w-full rounded-md bg-[#eff4ff] px-2 py-0.5 text-[#1d4ed8] [overflow-wrap:anywhere]">Lớp {className}</span>}
+            <span className="max-w-full [overflow-wrap:anywhere]">GVCN: {gvcnName || '—'}</span>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
+          <div className="min-w-0 flex-1 sm:max-w-sm">
+            <label htmlFor="parent-portal-student" className="mb-1 block text-label-sm font-medium text-[#334155]">Học sinh đang xem</label>
+            <select id="parent-portal-student" value={studentCode} onChange={(event) => onSelectStudent(event.target.value)}
+              className="min-h-10 w-full min-w-0 rounded-lg border border-[#cbd5e1] bg-white px-3 text-body-sm text-[#0f172a] focus:border-[#2563eb] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30">
+              {students.map((student) => (
+                <option key={student.studentCode} value={student.studentCode}>
+                  {student.studentName} · {student.studentCode}{student.className ? ` · ${student.className}` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="button" className={`${secondaryButton} shrink-0`} onClick={onRefreshAccess}>
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
+            Tải lại quyền truy cập
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/**
  * Đọc danh sách con từ API và hủy cây giao diện cũ khi đổi học sinh.
  * @returns {React.ReactElement} Bộ chọn và hồ sơ đang xem.
  */
@@ -112,27 +175,21 @@ export default function ParentPortalPage() {
     <button type="button" className="mt-2 text-[#004ac6]" onClick={() => setRevision((n) => n + 1)}>Kiểm tra lại</button>
     {children.length > 0 && <button type="button" className="ml-3 text-[#004ac6]" onClick={() => setParams({})}>Xem học sinh còn quyền truy cập</button>}
   </div>;
-  return <div className="space-y-4">
-    <label className="inline-flex flex-wrap items-center gap-2 rounded-xl border bg-white p-3 text-sm font-semibold">
-      Học sinh đang xem
-      <select value={selected} onChange={(event) => setParams({ student: event.target.value })} className="rounded-lg border p-2">
-        {children.map((student) => <option key={student.studentCode} value={student.studentCode}>
-          {student.studentName} · {student.studentCode} · {student.className}
-        </option>)}
-      </select>
-    </label>
-    <button type="button" className="ml-3 text-sm text-[#004ac6]" onClick={() => setRevision((n) => n + 1)}>Tải lại quyền truy cập</button>
-    <ParentStudentPortal key={selected} child={child} />
-  </div>;
+  // Đổi khóa theo học sinh để dữ liệu và tác vụ của hồ sơ cũ không đi theo.
+  return (
+    <ParentStudentPortal key={selected} child={child} students={children}
+      onSelectStudent={(studentCode) => setParams({ student: studentCode })}
+      onRefreshAccess={() => setRevision((n) => n + 1)} />
+  );
 }
 
 /**
  * Hiển thị dữ liệu riêng của học sinh được API cấp quyền.
- * @param {Object} props - Học sinh đang xem.
+ * @param {Object} props - Học sinh đang xem, danh sách được cấp quyền và thao tác đổi hoặc tải lại quyền.
  * @returns {React.ReactElement} Cổng phụ huynh theo học sinh.
  */
-function ParentStudentPortal({ child }) {
-  const { studentCode, studentName, className: studentClass, gvcnName } = child;
+function ParentStudentPortal({ child, students, onSelectStudent, onRefreshAccess }) {
+  const { studentCode, studentName, className: studentClass } = child;
 
   // States
   const [activeTab, setActiveTab] = useState('contact');
@@ -366,6 +423,10 @@ function ParentStudentPortal({ child }) {
     }
   };
 
+  /**
+   * Xuất biên lai PDF theo các khoản đã đóng của học sinh đang xem.
+   * @returns {void} Lưu tệp biên lai qua trình duyệt.
+   */
   const handleExportTuitionReceipt = () => {
     const studentInfo = {
       studentCode,
@@ -378,28 +439,8 @@ function ParentStudentPortal({ child }) {
 
   return (
     <div className="space-y-6 font-sans">
-      {/* Header */}
-      <div className="bg-white rounded-xl border border-[#cbd5e1] p-6 shadow-xs flex items-center justify-between flex-wrap gap-4">
-        <div>
-          <span className="inline-block px-3 py-1 rounded-full text-label-sm font-semibold bg-[#f0fdf4] text-[#15803d] border border-[#bbf7d0] mb-1">
-            Mã vai trò: ROLE_PARENT (Phụ Huynh Học Sinh)
-          </span>
-          <h1 className="text-headline-md font-bold text-[#0f172a]">
-            Cổng Sổ Liên Lạc Điện Tử &amp; Quản Lý Học Phí
-          </h1>
-          <p className="text-body-sm text-[#64748b] mt-0.5">
-            Học sinh: <strong className="text-[#0f172a]">{studentName}</strong> ({studentCode}) · Lớp {studentClass} · GVCN: {gvcnName || '—'}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleExportTuitionReceipt}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#004ac6] hover:bg-[#003ea8] text-white text-body-sm font-semibold shadow-xs transition-all"
-        >
-          <span className="material-symbols-outlined text-[18px]">receipt_long</span>
-          In Biên Lai Học Phí (PDF)
-        </button>
-      </div>
+      <ParentPortalHeader child={child} students={students} onSelectStudent={onSelectStudent}
+        onRefreshAccess={onRefreshAccess} onExportReceipt={handleExportTuitionReceipt} />
 
       {/* Tabs */}
       <div className="flex border-b border-[#cbd5e1] bg-white rounded-t-xl px-4 pt-2 gap-2">
