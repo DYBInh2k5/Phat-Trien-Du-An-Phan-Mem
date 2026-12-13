@@ -311,17 +311,25 @@ Toàn bộ yêu cầu nghiệp vụ được đặc tả chuẩn IEEE 830 tại 
 
 #### Bộ 5 Sơ Đồ Use Case Theo Từng Tác Nhân (`USECASE_DIAGRAM/`)
 
-| Vai trò BGH | Vai trò GVCN |
-| :---: | :---: |
-| ![Use Case BGH](../USECASE_DIAGRAM/usecase_diagram-BGH.png) | ![Use Case GVCN](../USECASE_DIAGRAM/usecase_diagram-GVCN.png) |
+##### 1. Sơ đồ Use Case vai trò Ban Giám Hiệu (`BGH`)
+![Use Case BGH](../USECASE_DIAGRAM/usecase_diagram-BGH.png)
+*Hình 3.1 – Sơ đồ Use Case vai trò Ban Giám Hiệu (`BGH`)*
 
-*Hình 3.1 – 3.2 – Sơ đồ Use Case vai trò Ban Giám Hiệu (`BGH`) và Giáo viên Chủ nhiệm (`GVCN`)*
+##### 2. Sơ đồ Use Case vai trò Giáo viên Chủ nhiệm (`GVCN`)
+![Use Case GVCN](../USECASE_DIAGRAM/usecase_diagram-GVCN.png)
+*Hình 3.2 – Sơ đồ Use Case vai trò Giáo viên Chủ nhiệm (`GVCN`)*
 
-| Vai trò GVBM | Vai trò Học Sinh (`HS`) | Vai trò Phụ Huynh (`PH`) |
-| :---: | :---: | :---: |
-| ![Use Case GVBM](../USECASE_DIAGRAM/usecase_diagram-GVBM.png) | ![Use Case HS](../USECASE_DIAGRAM/usecase_diagram-HS.png) | ![Use Case PH](../USECASE_DIAGRAM/usecase_diagram-PH.png) |
+##### 3. Sơ đồ Use Case vai trò Giáo viên Bộ môn (`GVBM`)
+![Use Case GVBM](../USECASE_DIAGRAM/usecase_diagram-GVBM.png)
+*Hình 3.3 – Sơ đồ Use Case vai trò Giáo viên Bộ môn (`GVBM`)*
 
-*Hình 3.3 – 3.5 – Sơ đồ Use Case vai trò Giáo viên Bộ môn (`GVBM`), Học sinh (`HS`) và Phụ huynh (`PH`)*
+##### 4. Sơ đồ Use Case vai trò Học sinh (`HS`)
+![Use Case HS](../USECASE_DIAGRAM/usecase_diagram-HS.png)
+*Hình 3.4 – Sơ đồ Use Case vai trò Học sinh (`HS`)*
+
+##### 5. Sơ đồ Use Case vai trò Phụ huynh (`PH`)
+![Use Case PH](../USECASE_DIAGRAM/usecase_diagram-PH.png)
+*Hình 3.5 – Sơ đồ Use Case vai trò Phụ huynh (`PH`)*
 
 ### 3.2 Đặc Tả Chi Tiết Các Use Case Tiêu Biểu (6 Use Cases Trọng Tâm)
 Dưới đây là đặc tả chi tiết 6 Use Case đại diện cho 5 nhóm tác nhân theo chuẩn biểu mẫu phân tích thiết kế hệ thống:
@@ -512,47 +520,57 @@ Ví dụ Payload mẫu cho **Optimistic Locking (`PUT /api/students/:id`)** và 
 
 ### 4.4 Minh Họa Giao Diện Thực Tế Hệ Thống (5 Vai Trò & Bảo Vệ RBAC)
 
-| Màn hình Đăng nhập (1-Click 5 Roles) | Tổng quan Ban Giám Hiệu (BGH Dashboard) |
-| :---: | :---: |
-| ![Đăng nhập](../Images/01_Dang_Nhap.png) | ![BGH Dashboard](../Images/02_BGH_Dashboard.png) |
+#### 4.4.1 Màn hình Đăng nhập (1-Click 5 Vai trò)
+![Đăng nhập](../Images/01_Dang_Nhap.png)
+*Hình 4.1 – Giao diện Đăng nhập HSU Split-Screen (hỗ trợ 1-Click Demo 5 vai trò)*
 
-*Hình 4.1 – 4.2 – Giao diện Đăng nhập HSU Split-Screen và Tổng quan Ban Giám Hiệu (`BGH`)*
+#### 4.4.2 Cổng Ban Giám Hiệu (`BGH`)
+![BGH Dashboard](../Images/02_BGH_Dashboard.png)
+*Hình 4.2 – Tổng quan Ban Giám Hiệu (`BGH Dashboard`)*
 
-| Sổ điểm Điện tử TT22 (BGH/GV) | Hồ sơ Học sinh (Phân trang & Soft Delete) |
-| :---: | :---: |
-| ![Sổ điểm BGH](../Images/03_BGH_So_Diem.png) | ![Hồ sơ Học sinh](../Images/04_BGH_Hoc_Sinh.png) |
+![Sổ điểm BGH](../Images/03_BGH_So_Diem.png)
+*Hình 4.3 – Sổ điểm điện tử Thông tư 22 (`BGH`)*
 
-*Hình 4.3 – 4.4 – Sổ điểm điện tử Thông tư 22 và Hồ sơ Học sinh (`BGH`)*
+![Hồ sơ Học sinh](../Images/04_BGH_Hoc_Sinh.png)
+*Hình 4.4 – Quản lý Hồ sơ Học sinh (Phân trang & Soft Delete)*
 
-| Giám sát Chuyên cần Toàn trường | Xếp Thời khóa biểu Chống trùng tiết |
-| :---: | :---: |
-| ![Giám sát chuyên cần](../Images/05_BGH_Diem_Danh.png) | ![Thời khóa biểu](../Images/06_BGH_Thoi_Khoa_Bieu.png) |
+![Giám sát chuyên cần](../Images/05_BGH_Diem_Danh.png)
+*Hình 4.5 – Giám sát chuyên cần toàn trường & Xuất Excel*
 
-*Hình 4.5 – 4.6 – Giám sát chuyên cần toàn trường và Xếp Thời khóa biểu (`BGH`)*
+![Thời khóa biểu](../Images/06_BGH_Thoi_Khoa_Bieu.png)
+*Hình 4.6 – Xếp Thời khóa biểu chống xung đột tiết (`409 Conflict`)*
 
-| Trung tâm Báo cáo & Xét danh hiệu | Cài đặt Hệ thống & Quản trị Lớp/Môn/RBAC |
-| :---: | :---: |
-| ![Báo cáo BGH](../Images/07_BGH_Bao_Cao.png) | ![Cài đặt hệ thống](../Images/08_BGH_Cai_Dat_He_Thong.png) |
+![Báo cáo BGH](../Images/07_BGH_Bao_Cao.png)
+*Hình 4.7 – Trung tâm Báo cáo & Xét danh hiệu Thông tư 22*
 
-*Hình 4.7 – 4.8 – Trung tâm Báo cáo và Cài đặt Lớp/Môn/RBAC (`BGH`)*
+![Cài đặt hệ thống](../Images/08_BGH_Cai_Dat_He_Thong.png)
+*Hình 4.8 – Cài đặt Hệ thống, Quản trị Lớp/Môn & Phân quyền RBAC*
 
-| Dashboard GVCN (Rèn luyện & Điểm danh) | Điểm danh Đầu giờ GVCN (`period = 0`) |
-| :---: | :---: |
-| ![Dashboard GVCN](../Images/10_GVCN_Dashboard.png) | ![Điểm danh GVCN](../Images/11_GVCN_Diem_Danh.png) |
+#### 4.4.3 Cổng Giáo viên Chủ nhiệm (`GVCN`) & Giáo viên Bộ môn (`GVBM`)
+![Dashboard GVCN](../Images/10_GVCN_Dashboard.png)
+*Hình 4.9 – Dashboard Giáo viên Chủ nhiệm (`GVCN` — Rèn luyện & Tổng quan lớp)*
 
-*Hình 4.9 – 4.10 – Dashboard và Điểm danh đầu giờ vai trò Giáo viên Chủ nhiệm (`GVCN`)*
+![Điểm danh GVCN](../Images/11_GVCN_Diem_Danh.png)
+*Hình 4.10 – Điểm danh đầu giờ vai trò Giáo viên Chủ nhiệm (`period = 0`)*
 
-| Nhập điểm Lưới Spreadsheet (`GVBM`) | Bảng điểm & GPA Học sinh (`HS`) | Thời khóa biểu Học sinh (`HS`) |
-| :---: | :---: | :---: |
-| ![Sổ điểm GVBM](../Images/17_GV_So_Diem.png) | ![Bảng điểm HS](../Images/20_HS_Bang_Diem.png) | ![TKB HS](../Images/21_HS_Thoi_Khoa_Bieu.png) |
+![Sổ điểm GVBM](../Images/17_GV_So_Diem.png)
+*Hình 4.11 – Giao diện nhập điểm lưới Spreadsheet vai trò Giáo viên Bộ môn (`GVBM`)*
 
-*Hình 4.11 – 4.13 – Giao diện nhập điểm `GVBM` và Cổng Học sinh (`HS`)*
+#### 4.4.4 Cổng Học sinh (`HS`), Cổng Phụ huynh (`PH`) & Bảo vệ phân quyền RBAC
+![Bảng điểm HS](../Images/20_HS_Bang_Diem.png)
+*Hình 4.12 – Bảng điểm chi tiết & GPA học kỳ vai trò Học sinh (`HS`)*
 
-| Cổng Phụ huynh (Học phí VietQR) | Gửi Đơn xin nghỉ phép Online (`PH`) | Chặn truy cập trái phép (`403 RBAC`) |
-| :---: | :---: | :---: |
-| ![Cổng Phụ huynh](../Images/24_PH_Cong_Phu_Huynh.png) | ![Đơn xin nghỉ phép](../Images/25_PH_Don_Xin_Nghi_Hoc.png) | ![Chặn quyền RBAC](../Images/27_Khong_Co_Quyen.png) |
+![TKB HS](../Images/21_HS_Thoi_Khoa_Bieu.png)
+*Hình 4.13 – Thời khóa biểu học tập cá nhân vai trò Học sinh (`HS`)*
 
-*Hình 4.14 – 4.16 – Cổng Phụ huynh (`PH`), Đơn xin nghỉ phép và Trang bảo vệ phân quyền RBAC*
+![Cổng Phụ huynh](../Images/24_PH_Cong_Phu_Huynh.png)
+*Hình 4.14 – Cổng Phụ huynh (`PH` — Theo dõi học vụ & Thanh toán học phí SePay QR)*
+
+![Đơn xin nghỉ phép](../Images/25_PH_Don_Xin_Nghi_Hoc.png)
+*Hình 4.15 – Giao diện gửi Đơn xin nghỉ phép online của Phụ huynh (`PH`)*
+
+![Chặn quyền RBAC](../Images/27_Khong_Co_Quyen.png)
+*Hình 4.16 – Màn hình chặn truy cập trái phép (`403 Forbidden` — Bảo vệ RBAC)*
 
 ### 4.5 An Toàn, Bảo Mật Thông Tin & Quy Trình CI/CD
 - **Stateless JWT + `token_version`**: Token HS256 kèm cơ chế vô hiệu hóa phiên khi đổi mật khẩu.
@@ -588,11 +606,14 @@ Ví dụ Payload mẫu cho **Optimistic Locking (`PUT /api/students/:id`)** và 
 
 #### Ảnh Chụp Minh Chứng Kiểm Thử Tự Động Playwright E2E
 
-| Sổ điểm & Import Excel (`KAN-159`) | Giám sát Chuyên cần BGH (`KAN-171`) | Nhật ký Rèn luyện GVCN (`KAN-177`) |
-| :---: | :---: | :---: |
-| ![E2E Gradebook](../members/member5_Modules_QA/testing-screenshots/03-sổ-điểm-và-import-excel/03-gradebook-import--luoi-diem-nhan-du-lieu-tu-api-page-data.png) | ![E2E Attendance](../members/member5_Modules_QA/testing-screenshots/05-giám-sát-chuyên-cần/05-bgh-attendance--hien-thi-4-khoi-kpi-chuyen-can-kan-171.png) | ![E2E Conduct](../members/member5_Modules_QA/testing-screenshots/06-nhật-ký-rèn-luyện/06-conduct-record--gvcn-mo-duoc-dashboard-chu-nhiem-chua-tab-ren-luyen.png) |
+![E2E Gradebook](../members/member5_Modules_QA/testing-screenshots/03-sổ-điểm-và-import-excel/03-gradebook-import--luoi-diem-nhan-du-lieu-tu-api-page-data.png)
+*Hình 4.17 – Kiểm thử tự động Playwright E2E: Sổ điểm & Import Excel (`KAN-159`)*
 
-*Hình 4.17 – 4.19 – Ảnh chụp chạy thực tế kiểm thử tự động Playwright E2E trên trình duyệt Chrome*
+![E2E Attendance](../members/member5_Modules_QA/testing-screenshots/05-giám-sát-chuyên-cần/05-bgh-attendance--hien-thi-4-khoi-kpi-chuyen-can-kan-171.png)
+*Hình 4.18 – Kiểm thử tự động Playwright E2E: Giám sát Chuyên cần BGH (`KAN-171`)*
+
+![E2E Conduct](../members/member5_Modules_QA/testing-screenshots/06-nhật-ký-rèn-luyện/06-conduct-record--gvcn-mo-duoc-dashboard-chu-nhiem-chua-tab-ren-luyen.png)
+*Hình 4.19 – Kiểm thử tự động Playwright E2E: Nhật ký Rèn luyện GVCN (`KAN-177`)*
 
 ### 4.7 Kết Quả Triển Khai Thực Tế
 - **Frontend Production (Vercel)**: [https://htqllh-frontend.vercel.app](https://htqllh-frontend.vercel.app)
