@@ -20,6 +20,7 @@
  */
 
 // Cập nhật 12/12/2026 (Codex): nhập hạn đóng và hiển thị trạng thái trễ.
+// Cập nhật 13/12/2026 (Codex): ẩn phản hồi không tìm thấy mã trong lúc tra cứu tự động.
 import { formatTuitionDueDate, tuitionStatusKey, tuitionStatuses } from '../../utils/tuitionDisplay.js';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
@@ -232,7 +233,8 @@ export default function BGHTuitionPage() {
           setLookupMessage(data.studentName);
         }
       } catch (err) {
-        if (active) setLookupMessage(err.message || 'Không thể tra hồ sơ học sinh.');
+        // Mã đang gõ có thể chưa đầy đủ. Chỉ kiểm tra bắt buộc khi người dùng lưu khoản thu.
+        if (active && err.status !== 404) setLookupMessage(err.message || 'Không thể tra hồ sơ học sinh.');
       }
     }, 300);
     return () => { active = false; clearTimeout(timer); };
