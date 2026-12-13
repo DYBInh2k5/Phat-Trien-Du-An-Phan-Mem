@@ -15,6 +15,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { AttendanceWarnings } from '../../components/LeaveHistory.jsx';
 import { useSemester } from '../../context/SemesterContext.jsx';
 import { ROLES } from '../../constants/roles.js';
 import {
@@ -344,6 +345,7 @@ export default function AttendancePage() {
 
   return (
     <div className="space-y-6">
+      {isGVCN && <AttendanceWarnings schoolYear={term?.schoolYear} refresh={saveMessage?.type === 'success' ? saveMessage : null} />}
 
       {/* ── Page header ── */}
       <div className="flex flex-wrap items-center justify-between gap-3">

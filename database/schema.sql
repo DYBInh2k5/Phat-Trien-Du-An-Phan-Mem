@@ -131,8 +131,8 @@ CREATE TABLE IF NOT EXISTS grade_books (
   student_name VARCHAR(100),
   class_name VARCHAR(30),
   subject_name VARCHAR(50),
-  semester VARCHAR(10) DEFAULT 'HK1',
-  school_year VARCHAR(20) DEFAULT '2024-2025',
+  semester VARCHAR(10),
+  school_year VARCHAR(20),
   score_oral NUMERIC(3, 1),
   score_oral_2 NUMERIC(3, 1),
   score_15m NUMERIC(3, 1),
@@ -225,8 +225,8 @@ CREATE TABLE IF NOT EXISTS grade_review_requests (
   id SERIAL PRIMARY KEY,
   student_code VARCHAR(30) NOT NULL,
   subject_name VARCHAR(50) NOT NULL,
-  semester VARCHAR(10) DEFAULT 'HK1',
-  school_year VARCHAR(20) DEFAULT '2024-2025',
+  semester VARCHAR(10),
+  school_year VARCHAR(20),
   reason TEXT DEFAULT '',
   current_score NUMERIC(4, 1),
   status VARCHAR(20) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
@@ -340,8 +340,8 @@ CREATE TABLE IF NOT EXISTS tuitions (
   student_code VARCHAR(30) NOT NULL,
   student_name VARCHAR(100),
   class_name VARCHAR(30),
-  semester VARCHAR(10) DEFAULT 'HK1',
-  school_year VARCHAR(20) DEFAULT '2024-2025',
+  semester VARCHAR(10),
+  school_year VARCHAR(20),
   item_name VARCHAR(150),
   amount_due NUMERIC(12, 2) DEFAULT 0.00,
   amount_paid NUMERIC(12, 2) DEFAULT 0.00,
@@ -492,8 +492,8 @@ CREATE TABLE IF NOT EXISTS grade_book_closures (
   class_id VARCHAR(30) NOT NULL,
   class_name VARCHAR(30) NOT NULL,
   gvcn_name VARCHAR(100),
-  semester VARCHAR(10) NOT NULL DEFAULT 'HK1',
-  school_year VARCHAR(20) NOT NULL DEFAULT '2024-2025',
+  semester VARCHAR(10) NOT NULL,
+  school_year VARCHAR(20) NOT NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'pending',
   submitted_at TIMESTAMPTZ,
   approved_at TIMESTAMPTZ,
@@ -593,8 +593,8 @@ CREATE TABLE IF NOT EXISTS exams (
   duration_minutes INT          NOT NULL DEFAULT 45,
   room             VARCHAR(50),
   note             TEXT,
-  semester         VARCHAR(10)  NOT NULL DEFAULT 'HK1',
-  school_year      VARCHAR(20)  NOT NULL DEFAULT '2026-2027',
+  semester         VARCHAR(10)  NOT NULL,
+  school_year      VARCHAR(20)  NOT NULL,
   created_at       TIMESTAMPTZ  DEFAULT NOW(),
   updated_at       TIMESTAMPTZ  DEFAULT NOW()
 );
@@ -724,7 +724,7 @@ ALTER TABLE students
 -- 3. Mở rộng bảng school_classes: phòng học chính, năm học, sĩ số tối đa, mô tả
 ALTER TABLE school_classes
   ADD COLUMN IF NOT EXISTS room VARCHAR(50),
-  ADD COLUMN IF NOT EXISTS school_year VARCHAR(20) DEFAULT '2026-2027',
+  ADD COLUMN IF NOT EXISTS school_year VARCHAR(20),
   ADD COLUMN IF NOT EXISTS max_students INTEGER DEFAULT 45,
   ADD COLUMN IF NOT EXISTS description TEXT,
   ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -766,8 +766,8 @@ CREATE TABLE IF NOT EXISTS grade_review_requests (
   student_name VARCHAR(120),
   class_name VARCHAR(30),
   subject_name VARCHAR(100) NOT NULL,
-  semester VARCHAR(20) DEFAULT 'HK1',
-  school_year VARCHAR(20) DEFAULT '2026-2027',
+  semester VARCHAR(20),
+  school_year VARCHAR(20),
   current_score NUMERIC(4,2),
   expected_score NUMERIC(4,2),
   reason TEXT NOT NULL,
@@ -814,6 +814,29 @@ SELECT school_year, semester, term_name, start_date, end_date,
   CASE WHEN is_default AND is_set THEN 'UPCOMING' ELSE status END
 FROM sample_terms CROSS JOIN current_term
 ON CONFLICT (school_year, semester) DO NOTHING;
+
+-- KAN-179, Nhóm HTQLLH / Codex, 13/12/2026. Đồng bộ cả CSDL đã khởi tạo.
+-- Mỗi câu lệnh dùng cùng ảnh chụp kỳ hiện hành. Không ghi đè dữ liệu lịch sử.
+CREATE OR REPLACE FUNCTION public.active_semester() RETURNS varchar
+LANGUAGE sql STABLE AS $term$ SELECT semester FROM public.academic_terms WHERE is_current $term$;
+CREATE OR REPLACE FUNCTION public.active_school_year() RETURNS varchar
+LANGUAGE sql STABLE AS $term$ SELECT school_year FROM public.academic_terms WHERE is_current $term$;
+ALTER TABLE public.school_classes ALTER COLUMN school_year SET DEFAULT public.active_school_year();
+ALTER TABLE public.grade_books
+  ALTER COLUMN semester SET DEFAULT public.active_semester(),
+  ALTER COLUMN school_year SET DEFAULT public.active_school_year();
+ALTER TABLE public.grade_review_requests
+  ALTER COLUMN semester SET DEFAULT public.active_semester(),
+  ALTER COLUMN school_year SET DEFAULT public.active_school_year();
+ALTER TABLE public.tuitions
+  ALTER COLUMN semester SET DEFAULT public.active_semester(),
+  ALTER COLUMN school_year SET DEFAULT public.active_school_year();
+ALTER TABLE public.grade_book_closures
+  ALTER COLUMN semester SET DEFAULT public.active_semester(),
+  ALTER COLUMN school_year SET DEFAULT public.active_school_year();
+ALTER TABLE public.exams
+  ALTER COLUMN semester SET DEFAULT public.active_semester(),
+  ALTER COLUMN school_year SET DEFAULT public.active_school_year();
 
 -- KAN-226, Nhóm HTQLLH / Codex, 13/12/2026: chuẩn hóa từng dãy tiết của mẫu cũ 2..6.
 -- So khớp môn, giáo viên, phòng và thời lượng mẫu trước khi di chuyển hoặc bỏ bản trùng.
@@ -915,10 +938,10 @@ ON CONFLICT (class_id, day_of_week, period) DO NOTHING;
 CREATE OR REPLACE FUNCTION public.notify_unexcused_attendance() RETURNS trigger
 LANGUAGE plpgsql AS $attendance_alert$
 BEGIN
-  -- Cả trạng thái ABSENT cũ và UNEXCUSED đều biểu thị vắng không phép.
-  IF NEW.status NOT IN ('UNEXCUSED', 'ABSENT') THEN RETURN NEW; END IF;
+  -- Nhận cả mã vắng không phép cũ, không gửi lại khi chỉ đổi cách mã hóa.
+  IF NEW.status NOT IN ('UNEXCUSED', 'ABSENT', 'ABSENT_NO_PERMISSION', 'ABSENT_UNEXCUSED') THEN RETURN NEW; END IF;
   IF TG_OP = 'UPDATE' THEN
-    IF OLD.status IN ('UNEXCUSED', 'ABSENT') THEN RETURN NEW; END IF;
+    IF OLD.status IN ('UNEXCUSED', 'ABSENT', 'ABSENT_NO_PERMISSION', 'ABSENT_UNEXCUSED') THEN RETURN NEW; END IF;
   END IF;
   INSERT INTO public.notifications (title, content, type, sender_role, recipients, related_class)
   SELECT 'Thông báo vắng học không phép',

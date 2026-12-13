@@ -13,7 +13,7 @@
  * Ngày cập nhật: 29/11/2026 (Bổ sung tab "Rèn luyện" read-only — Jira KAN-177 / PBI-60)
  *
  * Chức năng:
- *   - Tab "Sổ liên lạc & Điểm số": bảng điểm HK1 + thông báo từ GVCN.
+ *   - Tab "Sổ liên lạc & Điểm số": bảng điểm theo kỳ + thông báo từ GVCN.
  *   - Tab "Nộp đơn xin nghỉ học": gửi đơn trực tuyến tới GVCN.
  *   - Tab "Tra cứu & Đóng học phí": danh sách khoản thu + thanh toán VietQR động.
  *   - Tab "Rèn luyện" (KAN-177): nhật ký khen thưởng / vi phạm của CON — CHỈ ĐỌC,
@@ -24,6 +24,7 @@
  */
 
 // Cập nhật 12/12/2026 (Codex): hạn đóng và công nợ trên cổng phụ huynh.
+import { useSemester } from '../../context/SemesterContext.jsx';
 import { AttendanceWarnings, LeaveHistory, readLeaveImage } from '../../components/LeaveHistory.jsx';
 import { formatTuitionDueDate, tuitionStatusKey, tuitionStatuses } from '../../utils/tuitionDisplay.js';
 import { useState, useEffect } from 'react';
@@ -190,6 +191,7 @@ export default function ParentPortalPage() {
  */
 function ParentStudentPortal({ child, students, onSelectStudent, onRefreshAccess }) {
   const { studentCode, studentName, className: studentClass } = child;
+  const { semester, schoolYear } = useSemester();
 
   // States
   const [activeTab, setActiveTab] = useState('contact');
@@ -233,8 +235,12 @@ function ParentStudentPortal({ child, students, onSelectStudent, onRefreshAccess
   // UC-PAR-04: Fetch grades
   useEffect(() => {
     setGradesLoading(true);
-    fetchGradeBook(studentCode)
+    // Bỏ phản hồi kỳ cũ khi phụ huynh chuyển nhanh bộ lọc trên thanh điều hướng.
+    let active = true;
+    setStudentGrades([]);
+    fetchGradeBook(studentCode, undefined, undefined, { semester, schoolYear })
       .then((data) => {
+        if (!active) return;
         if (Array.isArray(data) && data.length > 0) {
           // Normalize snake_case (DB) → camelCase (UI)
           const normalize = (row) => ({
@@ -245,17 +251,8 @@ function ParentStudentPortal({ child, students, onSelectStudent, onRefreshAccess
             scoreFinalTerm: row.scoreFinalTerm ?? row.score_final_term?? null,
             averageScore:   row.averageScore   ?? row.average_score   ?? null,
             gradeLetter:    row.gradeLetter    ?? row.grade_letter    ?? '',
-            semester:       row.semester       ?? 'HK1',
           });
-          const normalized = data.map(normalize);
-
-          // Lọc chỉ HK1 và de-duplicate theo subjectName
-          // (giữ bản ghi mới nhất nếu có trùng)
-          const hk1 = normalized.filter(row => {
-            const sem = row.semester ?? '';
-            return sem === 'HK1' || sem === 1 || sem === '1';
-          });
-          const target = hk1.length > 0 ? hk1 : normalized;
+          const target = data.map(normalize);
 
           // De-duplicate: mỗi môn chỉ giữ 1 dòng
           const seen = new Set();
@@ -270,9 +267,10 @@ function ParentStudentPortal({ child, students, onSelectStudent, onRefreshAccess
           setStudentGrades([]);
         }
       })
-      .catch(() => setStudentGrades([]))
-      .finally(() => setGradesLoading(false));
-  }, []);
+      .catch(() => { if (active) setStudentGrades([]); })
+      .finally(() => { if (active) setGradesLoading(false); });
+    return () => { active = false; };
+  }, [studentCode, semester, schoolYear]);
 
   /**
    * Tải danh sách học phí của học sinh từ Backend API (UC-PAR-07)
@@ -442,6 +440,8 @@ function ParentStudentPortal({ child, students, onSelectStudent, onRefreshAccess
       <ParentPortalHeader child={child} students={students} onSelectStudent={onSelectStudent}
         onRefreshAccess={onRefreshAccess} onExportReceipt={handleExportTuitionReceipt} />
 
+      {/* Cảnh báo theo năm luôn hiện khi đổi tab của cùng học sinh. */}
+      <AttendanceWarnings studentCode={studentCode} schoolYear={schoolYear} />
       {/* Tabs */}
       <div className="flex border-b border-[#cbd5e1] bg-white rounded-t-xl px-4 pt-2 gap-2">
         <button type="button" onClick={() => setActiveTab('contact')}
@@ -473,7 +473,7 @@ function ParentStudentPortal({ child, students, onSelectStudent, onRefreshAccess
           <div className="lg:col-span-7 bg-white rounded-xl border border-[#cbd5e1] shadow-xs p-5 space-y-4">
             <h2 className="text-body-md font-bold text-[#0f172a] pb-2 border-b border-[#f1f5f9] flex items-center gap-2">
               <span className="material-symbols-outlined text-[20px] text-[#004ac6]">grade</span>
-              Bảng Điểm Môn Học Học Kỳ I
+              Bảng Điểm Môn Học · {semester} · {schoolYear}
             </h2>
             {gradesLoading ? (
               <div className="space-y-2">
@@ -511,7 +511,7 @@ function ParentStudentPortal({ child, students, onSelectStudent, onRefreshAccess
                 </table>
                 <div className="grid grid-cols-3 gap-3 pt-3 border-t border-[#f1f5f9] text-center">
                   <div className="bg-[#f8fafc] p-2.5 rounded-lg border border-[#e2e8f0]">
-                    <span className="text-label-sm text-[#64748b] block">ĐTB Học kỳ I</span>
+                    <span className="text-label-sm text-[#64748b] block">ĐTB {semester}</span>
                     <span className="text-body-md font-bold text-[#004ac6]">
                       {semesterAverage?.toFixed(1) ?? '—'}
                     </span>
@@ -557,7 +557,6 @@ function ParentStudentPortal({ child, students, onSelectStudent, onRefreshAccess
             <span className="material-symbols-outlined text-[20px] text-[#004ac6]">edit_note</span>
             Nộp Đơn Xin Nghỉ Học Trực Tuyến Gửi GVCN
           </h2>
-          <AttendanceWarnings studentCode={studentCode} />
           <form onSubmit={handleLeaveSubmit} className="space-y-4">
             <div className="space-y-1.5">
               <label className="block text-label-sm font-semibold text-[#334155]">Ngày xin nghỉ học (*)</label>
@@ -604,7 +603,7 @@ function ParentStudentPortal({ child, students, onSelectStudent, onRefreshAccess
         <div className="bg-white rounded-xl border border-[#cbd5e1] shadow-xs p-6 space-y-6">
           <div className="flex items-center justify-between flex-wrap gap-4 pb-4 border-b border-[#f1f5f9]">
             <div>
-              <h2 className="text-body-md font-bold text-[#0f172a]">Thông Báo &amp; Tra Cứu Học Phí Học Kỳ I</h2>
+              <h2 className="text-body-md font-bold text-[#0f172a]">Thông Báo &amp; Tra Cứu Học Phí · Tất cả học kỳ</h2>
               <p className="text-label-sm text-[#64748b] mt-0.5">
                 Tổng thu: {totalAmount.toLocaleString('vi-VN')} đ · Đã thanh toán: {paidAmount.toLocaleString('vi-VN')} đ
               </p>

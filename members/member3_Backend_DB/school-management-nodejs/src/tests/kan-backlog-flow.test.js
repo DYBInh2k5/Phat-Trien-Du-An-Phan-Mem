@@ -109,10 +109,14 @@ test('Luồng tạo tài khoản, đổi kỳ, đếm buổi và duyệt đơn n
   termId = term.id;
   await request('/terms/' + termId + '/activate', { token: admin, method: 'PUT' });
   assert.equal((await request('/terms/active', { token: parent })).data.id, termId);
+  // Kiểm tra cả giá trị mặc định khi ghi trực tiếp qua PostgreSQL sau khi đổi kỳ.
+  const { rows: [defaults] } = await pool.query('SELECT active_semester() AS semester, active_school_year() AS year');
+  assert.equal(defaults.semester, term.semester);
+  assert.equal(defaults.year, term.schoolYear);
 
   // Bản ghi đầu giờ và tiết sáng gộp thành một buổi; lần vắng thứ 46 mới sinh cờ.
   await pool.query(`INSERT INTO attendances (student_code,student_name,class_name,att_date,status,period)
-    SELECT $1,$1,$2,($3::date + d)::text,'EXCUSED', p
+    SELECT $1,$1,$2,($3::date + d)::text,CASE WHEN d=0 THEN 'ABSENT_PERMISSION' ELSE 'EXCUSED' END, p
     FROM generate_series(0,44) AS d CROSS JOIN (VALUES (0),(1)) AS slot(p)`, [codes[0], className, term.startDate]);
   assert.deepEqual(await request('/attendance/warnings', { token: parent }), []);
   const leaveDate = year + '-11-01';

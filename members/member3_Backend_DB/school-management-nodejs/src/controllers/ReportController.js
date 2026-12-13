@@ -1,3 +1,6 @@
+/** Tầng HTTP đọc kỳ báo cáo từ cấu hình học vụ nếu thiếu bộ lọc.
+ * Nhóm HTQLLH / Codex, cập nhật 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -13,6 +16,7 @@
 /**
  * Lớp ReportController - Xử lý các điểm cuối HTTP báo cáo thống kê của Ban Giám Hiệu
  */
+import { resolveAcademicTerm } from '../utils/academicTerm.js';
 export class ReportController {
   /**
    * Khởi tạo ReportController với ReportService tiêm qua Constructor DI
@@ -31,7 +35,7 @@ export class ReportController {
    */
   async getReportData(req, res) {
     try {
-      const { semester = 'HK1', schoolYear = '2024-2025' } = req.query;
+      const { semester, schoolYear } = await resolveAcademicTerm(req.query);
       const data = await this.reportService.getReportData(semester, schoolYear);
       return res.json({ success: true, ...data });
     } catch (err) {

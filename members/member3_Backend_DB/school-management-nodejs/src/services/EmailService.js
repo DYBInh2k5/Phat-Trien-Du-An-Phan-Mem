@@ -1,3 +1,6 @@
+/** Dịch vụ email hiển thị học kỳ do sổ điểm cung cấp.
+ * Nhóm HTQLLH / Codex, cập nhật 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -213,8 +216,8 @@ export class EmailService {
     studentCode,
     studentName,
     className,
-    semester = 'HK1',
-    schoolYear = '2025-2026',
+    semester = '',
+    schoolYear = '',
     grades = [],
   }) {
     const safeParent = escapeHtml(parentName || 'Quý Phụ huynh');

@@ -20,6 +20,7 @@
  */
 
 // Cập nhật 12/12/2026 (Codex): đọc bảng điểm cá nhân theo năm và kỳ.
+import { resolveAcademicTerm } from '../utils/academicTerm.js';
 import { normalizeGradeSemester, normalizeSubjectKey } from '../domain/gradeIdentity.js';
 import { querySafe as query, query as queryStrict } from '../config/db.js';
 
@@ -332,7 +333,9 @@ export class GradeBookRepository {
     if (userContext?.role === 'GVCN' && gb.className !== userContext.gvcnClassName) {
       throw Object.assign(new Error('GVCN chỉ được nhập điểm lớp chủ nhiệm của mình.'), { statusCode: 403 });
     }
-    const year = gb.schoolYear || '2024-2025';
+    // Dùng cùng một kỳ cho kiểm tra phân công, khóa sổ và câu lệnh ghi.
+    gb = { ...gb, ...await resolveAcademicTerm(gb, run) };
+    const year = gb.schoolYear;
     if (userContext?.role === 'GV') {
       // Khóa tiết phân công tới cuối giao dịch để BGH không thể đổi chủ tiết giữa lúc ghi điểm.
       const { rows } = await run(
@@ -397,9 +400,6 @@ export class GradeBookRepository {
    * @throws {Error} Nếu câu lệnh SQL thất bại trong giao dịch nghiêm ngặt
    */
   async save(gb, uow = null) {
-    // Đảm bảo school_year luôn có giá trị — bắt buộc cho UNIQUE constraint
-    const schoolYear = gb.schoolYear || gb.school_year || '2024-2025';
-
     // Xác định hàm thực thi truy vấn: ưu tiên uow.query nếu có giao dịch đang mở và client hợp lệ
     const executeQuery = (uow && typeof uow.query === 'function' && uow.client)
       ? (sql, params) => uow.query(sql, params)
@@ -436,6 +436,7 @@ export class GradeBookRepository {
       return gb;
     }
 
+    const { schoolYear, semester } = await resolveAcademicTerm(gb, executeQuery);
     // UPSERT theo Unique constraint (student_code, subject_name, class_name, semester, school_year)
     const res = await executeQuery(
       `INSERT INTO grade_books
@@ -457,7 +458,7 @@ export class GradeBookRepository {
          status           = EXCLUDED.status
        RETURNING *`,
       [gb.studentId ?? null, gb.studentCode, gb.studentName, gb.className, gb.subjectName,
-       gb.semester, schoolYear,
+       semester, schoolYear,
        gb.scoreOral, gb.scoreOral2 ?? null,
        gb.score15m,  gb.score15m2  ?? null,
        gb.score1Hour, gb.scoreMidTerm, gb.scoreFinalTerm,

@@ -138,6 +138,10 @@ test('Phúc khảo miễn phí: học kỳ, phân quyền, chấm lại và côn
   assert.equal(reviewerView.canGrade, false);
   assert.equal(Object.hasOwn(reviewerView, 'student_code'), false);
   await step('first', { action: 'publish', note: 'Không có phân công duyệt' }, 403);
+  // BGH không thể bỏ qua lý do, kể cả khi gửi trực tiếp qua API.
+  await step('admin', { action: 'publish' }, 400);
+  await step('admin', { action: 'publish', note: '   ' }, 400);
+  await step('admin', { action: 'reject', note: {} }, 400);
   await step('other', { action: 'publish' }, 400);
   await step('other', { action: 'publish', note: 'Kết quả đã đối soát' });
   await step('admin', { action: 'publish' }, 409);

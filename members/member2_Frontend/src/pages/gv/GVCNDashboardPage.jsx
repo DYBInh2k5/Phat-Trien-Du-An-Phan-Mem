@@ -22,6 +22,7 @@
  * ==============================================================================
  */
 
+import { useSemester } from '../../context/SemesterContext.jsx';
 import DashboardAnalytics from '../../components/DashboardAnalytics.jsx';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -450,6 +451,7 @@ function fmtPoints(delta) {
  * @returns {JSX.Element} Dashboard dành cho giáo viên chủ nhiệm.
  */
 export default function GVCNDashboardPage() {
+  const { semester, schoolYear } = useSemester();
   const navigate = useNavigate();
 
   // ── State ─────────────────────────────────────────────────────────────────
@@ -594,14 +596,14 @@ export default function GVCNDashboardPage() {
     setSavingConduct(studentId);
     setConductToast(null);
     try {
-      await updateStudentConduct(studentId, { conductRank, schoolYear: '2024-2025', semester: 'HK1' });
+      await updateStudentConduct(studentId, { conductRank, schoolYear, semester });
       setConductToast({ type: 'success', msg: 'Cập nhật hạnh kiểm thành công!' });
     } catch (err) {
       setConductToast({ type: 'error', msg: err.message || 'Cập nhật hạnh kiểm thất bại.' });
     } finally {
       setSavingConduct(null);
     }
-  }, [conductSelects]);
+  }, [conductSelects, schoolYear, semester]);
 
   // ── Handlers cho tab "Rèn luyện" (KAN-177) ────────────────────────────────
 
@@ -753,8 +755,8 @@ export default function GVCNDashboardPage() {
           </h1>
           <p className="text-body-sm text-[#64748b] mt-0.5">
             {classInfo
-              ? `Giáo viên chủ nhiệm: ${classInfo.gvcnName} · Niên khóa 2024–2025`
-              : 'Niên khóa 2024–2025'}
+              ? `Giáo viên chủ nhiệm: ${classInfo.gvcnName} · Niên khóa ${schoolYear}`
+              : `Niên khóa ${schoolYear}`}
           </p>
         </div>
 
@@ -946,7 +948,7 @@ export default function GVCNDashboardPage() {
                   <span className="material-symbols-outlined text-[20px] text-[#7c3aed]">grade</span>
                   Xếp Loại & Cập Nhật Hạnh Kiểm (GVCN)
                 </h2>
-                <span className="text-label-sm text-[#64748b]">HK1 2024-2025</span>
+                <span className="text-label-sm text-[#64748b]">{semester} {schoolYear}</span>
               </div>
 
               {/* Conduct toast */}

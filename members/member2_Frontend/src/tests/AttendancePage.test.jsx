@@ -6,9 +6,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { apiClient } from '../api/client.js';
 import AttendancePage from '../pages/gv/AttendancePage.jsx';
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
+
+vi.mock('../api/client.js', () => ({ apiClient: vi.fn() }));
 
 vi.mock('../context/AuthContext.jsx', () => ({
   useAuth: vi.fn(),
@@ -69,6 +72,7 @@ function renderPage() {
 describe('AttendancePage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    apiClient.mockResolvedValue([]);
     // Dùng thứ Hai theo lịch Việt Nam để ca có tiết chạy được cả khi CI chạy cuối tuần.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-07T08:00:00+07:00'));
@@ -76,6 +80,16 @@ describe('AttendancePage', () => {
     handleSaveAttendance.mockResolvedValue({ success: true });
   });
   afterEach(() => vi.useRealTimers());
+
+  it('hiện cảnh báo cấm thi của lớp chủ nhiệm khi vượt ngưỡng năm học', async () => {
+    useAuth.mockReturnValue(gvcnAuth);
+    fetchSchedulePageData.mockResolvedValue(makeScheduleWithToday());
+    fetchStudents.mockResolvedValue([]);
+    apiClient.mockResolvedValue([{ studentCode: 'HS01', studentName: 'Học sinh A', absentSessions: 46 }]);
+    renderPage();
+    expect(await screen.findByText(/Cảnh báo cấm thi/)).toBeVisible();
+    expect(screen.getByText('Học sinh A · 46 buổi')).toBeVisible();
+  });
 
   it('đọc lại các mã vắng hiện tại và lịch sử, giữ trạng thái đi trễ', async () => {
     useAuth.mockReturnValue(gvcnAuth);

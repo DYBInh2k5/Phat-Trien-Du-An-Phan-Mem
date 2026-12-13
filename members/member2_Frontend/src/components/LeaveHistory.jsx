@@ -59,10 +59,10 @@ export function LeaveHistory({ studentCode, refresh = 0 }) {
 
 /**
  * Hiển thị cảnh báo vượt 45 buổi theo phạm vi lớp hoặc học sinh.
- * @param {Object} props - Mã học sinh tùy chọn và năm học.
+ * @param {Object} props - Mã học sinh, năm học và tín hiệu tải lại sau khi lưu điểm danh.
  * @returns {JSX.Element|null} Cảnh báo khi có dữ liệu vượt ngưỡng.
  */
-export function AttendanceWarnings({ studentCode, schoolYear }) {
+export function AttendanceWarnings({ studentCode, schoolYear, refresh }) {
   const [items, setItems] = useState([]);
   useEffect(() => {
     const controller = new AbortController();
@@ -74,9 +74,9 @@ export function AttendanceWarnings({ studentCode, schoolYear }) {
       .then((data) => { if (!controller.signal.aborted && Array.isArray(data)) setItems(data); })
       .catch(() => {});
     return () => controller.abort();
-  }, [studentCode, schoolYear]);
+  }, [studentCode, schoolYear, refresh]);
   return items.length ? <section className="rounded border border-amber-300 bg-amber-50 p-3">
-    <h3 className="font-semibold">Cảnh báo nghỉ quá 45 buổi trong năm học</h3>
+    <h3 className="font-semibold">Cảnh báo cấm thi · Nghỉ quá 45 buổi trong năm học</h3>
     <ul>{items.map((item) => <li key={item.studentCode}>{item.studentName} · {item.absentSessions} buổi</li>)}</ul>
   </section> : null;
 }

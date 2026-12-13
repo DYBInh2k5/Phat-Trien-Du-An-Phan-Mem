@@ -111,7 +111,7 @@ export class LeaveRequestRepository {
         const params = [request.student_code, request.class_name, request.from_date, request.to_date];
         await db.query(`UPDATE attendances SET status='EXCUSED', late_minutes=0
           WHERE student_code=$1 AND class_name=$2 AND att_date BETWEEN $3 AND $4
-            AND status IN ('ABSENT','UNEXCUSED')`, params);
+            AND status IN ('ABSENT','UNEXCUSED','ABSENT_NO_PERMISSION','ABSENT_UNEXCUSED','ABSENT_PERMISSION','ABSENT_EXCUSED')`, params);
         await db.query(`INSERT INTO attendances
           (student_code, class_name, att_date, student_id, student_name, period, status, recorded_by)
           SELECT $1,$2,day::date::text,$5,$6,0,'EXCUSED',$7

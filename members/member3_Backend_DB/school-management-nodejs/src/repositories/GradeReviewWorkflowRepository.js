@@ -273,7 +273,7 @@ export class GradeReviewWorkflowRepository {
       let next = row.workflow_state;
       let finalScore = null;
       let auditGrade = null;
-      const note = String(data.note ?? '').trim().slice(0, 2000);
+      const note = typeof data.note === 'string' ? data.note.trim().slice(0, 2000) : '';
       if (data.action === 'assign') {
         const grader = Number(data.graderId);
         // Chỉ nguồn gốc của đúng ô điểm được dùng để xác minh người chấm ban đầu.
@@ -314,7 +314,8 @@ export class GradeReviewWorkflowRepository {
         next = 'GRADED';
       } else {
         next = data.action === 'reject' ? 'REJECTED' : 'COMPLETED';
-        if (!note && (data.action === 'reject' || independentReviewer)) {
+        // Mọi quyết định đều cần lý do trước khi ghi điểm và nhật ký, kể cả của BGH.
+        if (!note) {
           rejectReview(400, 'Hãy nhập lý do hoặc ghi chú cho quyết định phúc khảo.');
         }
         if (next === 'COMPLETED') {

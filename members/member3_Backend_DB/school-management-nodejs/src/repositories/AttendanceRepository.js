@@ -30,14 +30,19 @@ export class AttendanceRepository {
       SELECT min(start_date)::text AS first_day, max(end_date)::text AS last_day
       FROM academic_terms WHERE school_year = COALESCE($1, (SELECT school_year FROM academic_terms WHERE is_current))
     )
-    , sessions AS (
+    , records AS (
+      -- Chuẩn hóa mã vắng của các phiên bản cũ trước khi gộp tiết thành buổi.
+      SELECT student_code, att_date, period, status IN ('EXCUSED','UNEXCUSED','ABSENT',
+        'ABSENT_PERMISSION','ABSENT_NO_PERMISSION','ABSENT_EXCUSED','ABSENT_UNEXCUSED') AS absent
+      FROM attendances
+    ), sessions AS (
       SELECT a.student_code, s.full_name, s.class_name, a.att_date, a.period > 5 AS afternoon
-      FROM attendances a JOIN students s ON s.student_code = a.student_code AND s.deleted_at IS NULL
+      FROM records a JOIN students s ON s.student_code = a.student_code AND s.deleted_at IS NULL
       CROSS JOIN year_bounds b WHERE a.att_date BETWEEN b.first_day AND b.last_day
         AND ($2::text IS NULL OR s.class_name=$2) AND ($3::text IS NULL OR a.student_code=$3)
       GROUP BY a.student_code, s.full_name, s.class_name, a.att_date, a.period > 5
-      HAVING coalesce(bool_or(a.status IN ('EXCUSED','UNEXCUSED','ABSENT')) FILTER (WHERE a.period=0),
-        bool_and(a.status IN ('EXCUSED','UNEXCUSED','ABSENT')))
+      HAVING coalesce(bool_or(a.absent) FILTER (WHERE a.period=0),
+        bool_and(a.absent))
     )
     SELECT student_code AS "studentCode", full_name AS "studentName", class_name AS "className",
       count(*)::int AS "absentSessions"

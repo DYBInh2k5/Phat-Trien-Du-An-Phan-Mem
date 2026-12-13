@@ -1,3 +1,6 @@
+/** Kho học phí giữ kỳ do dịch vụ xác định khi lưu vào bộ nhớ.
+ * Nhóm HTQLLH / Codex, cập nhật 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -421,9 +424,9 @@ export class TuitionRepository {
         studentName: t.studentName,
         class_name: t.className,
         className: t.className,
-        semester: t.semester || 'HK1',
-        school_year: t.schoolYear || '2025-2026',
-        schoolYear: t.schoolYear || '2025-2026',
+        semester: t.semester,
+        school_year: t.schoolYear,
+        schoolYear: t.schoolYear,
         item_name: t.itemName || t.item_name || null,
         itemName: t.itemName || t.item_name || null,
         amount_due: Number(t.amountDue) || 0,

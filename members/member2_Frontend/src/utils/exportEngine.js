@@ -1,3 +1,6 @@
+/** Tiện ích Excel dùng kỳ được chọn cho biểu mẫu và dữ liệu nhập thiếu kỳ.
+ * Nhóm HTQLLH / Codex, cập nhật 13/12/2026.
+ */
 import * as XLSX from 'xlsx';
 // Cập nhật 12/12/2026 (Codex): Excel dùng cùng nhãn trạng thái và mang theo hạn đóng.
 import { tuitionStatusKey, tuitionStatuses } from './tuitionDisplay.js';
@@ -581,8 +584,8 @@ export function exportTuitionsToExcel(tuitions = [], meta = {}) {
         'Mã học sinh': r.student_code ?? r.studentCode ?? '',
         'Họ và tên': r.full_name ?? r.fullName ?? r.student_name ?? r.studentName ?? '',
         'Lớp': r.class_name ?? r.className ?? '',
-        'Học kỳ': r.semester ?? 'HK1',
-        'Năm học': r.school_year ?? r.schoolYear ?? '2024-2025',
+        'Học kỳ': r.semester ?? '',
+        'Năm học': r.school_year ?? r.schoolYear ?? '',
         'Khoản thu': r.item_name ?? r.itemName ?? '',
         'Hạn đóng': r.due_date ?? r.dueDate ?? '',
         'Phải nộp (VNĐ)': amountDue,
@@ -616,16 +619,17 @@ export function exportTuitionsToExcel(tuitions = [], meta = {}) {
 
 /**
  * Tải file Excel mẫu (.xlsx) dùng cho chức năng Import hàng loạt khoản thu học phí.
+ * @param {Object} term - Năm học và học kỳ đang chọn để điền dữ liệu mẫu.
  * @returns {boolean} true nếu tải xuống thành công
  */
-export function downloadTuitionImportTemplate() {
+export function downloadTuitionImportTemplate({ semester, schoolYear }) {
   try {
     const guideRows = [
       { 'A': 'HƯỚNG DẪN IMPORT KHOẢN THU HỌC PHÍ HÀNG LOẠT' },
       { 'A': '' },
       { 'A': '1. Điền dữ liệu vào sheet "DuLieuMau", giữ nguyên dòng tiêu đề cột đầu tiên.' },
       { 'A': '2. Cột bắt buộc: MaHocSinh (VD: HS001), PhaiNop (số tiền > 0, không chứa dấu phẩy chữ).' },
-      { 'A': '3. Các cột tùy chọn: HoTen, Lop, KhoanThu, HocKy (HK1/HK2), NamHoc (VD: 2024-2025), DaNop (mặc định 0), HanDong (YYYY-MM-DD).' },
+      { 'A': '3. Các cột tùy chọn: HoTen, Lop, KhoanThu, HocKy (HK1/HK2), NamHoc, DaNop (mặc định 0), HanDong (YYYY-MM-DD).' },
       { 'A': '4. Nếu bỏ trống HoTen/Lop, hệ thống sẽ tự động tra cứu theo MaHocSinh trong CSDL.' },
     ];
     const wsGuide = XLSX.utils.json_to_sheet(guideRows, { skipHeader: true });
@@ -636,9 +640,9 @@ export function downloadTuitionImportTemplate() {
         'MaHocSinh': 'HS001',
         'HoTen': 'Nguyễn Thị Ánh',
         'Lop': '10A1',
-        'KhoanThu': 'Học phí HK2 2024-2025',
-        'HocKy': 'HK2',
-        'NamHoc': '2024-2025',
+        'KhoanThu': `Học phí ${semester} ${schoolYear}`,
+        'HocKy': semester,
+        'NamHoc': schoolYear,
         'PhaiNop': 1500000,
         'DaNop': 0,
         'HanDong': '',
@@ -648,8 +652,8 @@ export function downloadTuitionImportTemplate() {
         'HoTen': 'Trần Văn Bảo',
         'Lop': '10A1',
         'KhoanThu': 'Phí bán trú tháng 12',
-        'HocKy': 'HK1',
-        'NamHoc': '2024-2025',
+        'HocKy': semester,
+        'NamHoc': schoolYear,
         'PhaiNop': 850000,
         'DaNop': 0,
         'HanDong': '',
@@ -692,9 +696,10 @@ const TUITION_COLUMN_ALIASES = {
  * Đọc và parse file Excel import khoản thu học phí thành danh sách bản ghi chuẩn.
  * Hỗ trợ cả file mẫu (MaHocSinh, PhaiNop) lẫn file xuất từ hệ thống (Phải nộp (VNĐ), Đã nộp (VNĐ)).
  * @param {File} file - File Excel người dùng tải lên
+ * @param {Object} term - Kỳ dùng khi thiếu cột năm học hoặc học kỳ.
  * @returns {Promise<Array<Object>>} Danh sách bản ghi kèm _row và _error
  */
-export function parseTuitionImportFile(file) {
+export function parseTuitionImportFile(file, { semester, schoolYear }) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Không thể đọc file Excel.'));
@@ -769,8 +774,8 @@ export function parseTuitionImportFile(file) {
             studentName: getField('studentName'),
             className:   getField('className'),
             itemName:    getField('itemName') || 'Học phí học kỳ',
-            semester:    getField('semester') || 'HK1',
-            schoolYear:  getField('schoolYear') || '2024-2025',
+            semester:    getField('semester') || semester,
+            schoolYear:  getField('schoolYear') || schoolYear,
             amountDue,
             amountPaid,
             dueDate: dueDate || null,

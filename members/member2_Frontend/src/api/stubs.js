@@ -55,12 +55,22 @@ export const fetchStudents = async (className) => {
   return null;
 };
 
-export const fetchGradeBook = async (studentCode, className, subjectName) => {
+/**
+ * Lấy sổ điểm theo phạm vi được cấp và kỳ đang xem.
+ * @param {string} studentCode - Mã học sinh.
+ * @param {string} [className] - Bộ lọc lớp.
+ * @param {string} [subjectName] - Bộ lọc môn.
+ * @param {Object} [term] - Học kỳ và năm học.
+ * @returns {Promise<Object[]|null>} Điểm trong phạm vi hoặc null khi không có dữ liệu.
+ */
+export const fetchGradeBook = async (studentCode, className, subjectName, term) => {
   try {
     let query = [];
     if (studentCode) query.push(`studentCode=${encodeURIComponent(studentCode)}`);
     if (className) query.push(`className=${encodeURIComponent(className)}`);
     if (subjectName) query.push(`subjectName=${encodeURIComponent(subjectName)}`);
+    if (term?.semester) query.push(`semester=${encodeURIComponent(term.semester)}`);
+    if (term?.schoolYear) query.push(`schoolYear=${encodeURIComponent(term.schoolYear)}`);
     const qStr = query.length > 0 ? `?${query.join('&')}` : '';
     const data = await apiClient(`/gradebook${qStr}`);
     if (Array.isArray(data) && data.length > 0) return data;
@@ -372,8 +382,8 @@ export const fetchAttendanceSummary = async ({ dateFrom, dateTo, className } = {
  * { classes, subjects, students, gradeRows }
  * @param {{ className, semester, schoolYear }} params
  */
-export const fetchGradebookPageData = async ({ className, semester = 'HK1', schoolYear = '2024-2025' }) => {
-  const qs = new URLSearchParams({ className, semester, schoolYear }).toString();
+export const fetchGradebookPageData = async ({ className, semester, schoolYear }) => {
+  const qs = new URLSearchParams({ className, semester: semester ?? "", schoolYear: schoolYear ?? "" }).toString();
   const data = await apiClient(`/gradebook/page-data?${qs}`);
   if (!data?.success) throw new Error(data?.message || 'Lỗi khi tải dữ liệu sổ điểm');
   return data;
@@ -545,9 +555,9 @@ export const handleLockAllGradeBooks = createStub('handleLockAllGradeBooks', '/g
  * @param {{ semester: string, schoolYear: string }} filters
  * @returns {{ gradeBookList, hoclucByGrade, classNames, avgBySubject, submissionRate, scoreDistribution }}
  */
-export const fetchBGHReportData = async ({ semester = 'HK1', schoolYear = '2024-2025' } = {}) => {
+export const fetchBGHReportData = async ({ semester, schoolYear } = {}) => {
   const data = await apiClient(
-    `/reports/bgh?semester=${encodeURIComponent(semester)}&schoolYear=${encodeURIComponent(schoolYear)}`
+    `/reports/bgh?semester=${encodeURIComponent(semester ?? '')}&schoolYear=${encodeURIComponent(schoolYear ?? '')}`
   );
   if (!data?.success) throw new Error(data?.message || 'Lỗi khi tải dữ liệu báo cáo');
   return data;
@@ -1201,8 +1211,8 @@ export const promoteStudents = async (payload) => {
  * @param {{ className: string, schoolYear?: string }} params
  * @returns {Promise<Array<Object>>}
  */
-export const fetchAnnualGradebookSummary = async ({ className, schoolYear = '2024-2025' }) => {
-  const qs = new URLSearchParams({ className, schoolYear }).toString();
+export const fetchAnnualGradebookSummary = async ({ className, schoolYear }) => {
+  const qs = new URLSearchParams({ className, schoolYear: schoolYear ?? '' }).toString();
   const data = await apiClient(`/gradebooks/annual-summary?${qs}`);
   if (!data?.success) throw new Error(data?.message || 'Không tải được tổng kết cả năm');
   return data.data ?? [];

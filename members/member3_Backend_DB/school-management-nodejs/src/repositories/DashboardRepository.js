@@ -26,7 +26,7 @@ export class DashboardRepository {
    */
   async getAnalytics({ role, username, userId, classes, schoolYear, semester }) {
     const finance = role === 'BGH';
-    const [attendance, fees, notifications, activities] = await Promise.all([
+    const [attendance, fees, notifications, activities, ranks] = await Promise.all([
       query(`WITH bounds AS (
         SELECT start_date, LEAST(end_date, CURRENT_DATE) AS end_date FROM academic_terms
         WHERE CASE WHEN $2::text IS NULL OR $3::text IS NULL THEN is_current
@@ -58,8 +58,33 @@ export class DashboardRepository {
         ORDER BY sent_at DESC,id DESC LIMIT 5`, [username, role, String(userId)]),
       query(`SELECT id, action, entity, timestamp AS time FROM audit_logs WHERE $2::boolean OR username=$1
         ORDER BY timestamp DESC,id DESC LIMIT 5`, [username, finance]),
+      // Chỉ BGH xem phân bố toàn trường. Chọn tối đa ba kỳ kết thúc ở kỳ đang xem.
+      // Mỗi học sinh có điểm đóng góp một lần mỗi kỳ, theo ngưỡng của báo cáo học lực.
+      finance ? query(`WITH terms AS (
+        SELECT school_year, semester, start_date FROM academic_terms
+        WHERE start_date <= (SELECT start_date FROM academic_terms WHERE
+          CASE WHEN $1::text IS NULL OR $2::text IS NULL THEN is_current
+               ELSE school_year=$1 AND semester=$2 END)
+        ORDER BY start_date DESC LIMIT 3
+      ), scores AS (
+        SELECT t.start_date, t.school_year, t.semester, g.student_code, avg(g.average_score) AS gpa
+        FROM terms t JOIN grade_books g USING (school_year, semester)
+        JOIN students s ON s.student_code=g.student_code AND s.deleted_at IS NULL AND s.status='ACTIVE'
+        WHERE g.deleted_at IS NULL AND g.average_score IS NOT NULL
+        GROUP BY t.start_date,t.school_year,t.semester,g.student_code
+      )
+      SELECT semester || ' ' || school_year AS name,
+        count(*) FILTER (WHERE gpa >= 9)::int AS "Xuất sắc",
+        count(*) FILTER (WHERE gpa >= 8 AND gpa < 9)::int AS "Giỏi",
+        count(*) FILTER (WHERE gpa >= 6.5 AND gpa < 8)::int AS "Khá",
+        count(*) FILTER (WHERE gpa >= 5 AND gpa < 6.5)::int AS "Trung bình",
+        count(*) FILTER (WHERE gpa >= 3.5 AND gpa < 5)::int AS "Yếu",
+        count(*) FILTER (WHERE gpa < 3.5)::int AS "Kém"
+      FROM scores GROUP BY start_date,school_year,semester ORDER BY start_date`,
+      [schoolYear ?? null, semester ?? null]) : null,
     ]);
     return {
+      ...(finance && { academicDistribution: ranks?.rows ?? [] }),
       attendanceTrend: attendance?.rows ?? [], feeCollectionTrend: fees?.rows ?? [],
       recentNotifications: notifications?.rows ?? [], recentActivities: activities?.rows ?? [],
     };

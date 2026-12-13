@@ -1,3 +1,6 @@
+/** Thực thể điểm giữ nguyên kỳ của dữ liệu gốc, tầng lưu trữ xử lý kỳ còn thiếu.
+ * Nhóm HTQLLH / Codex, cập nhật 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -34,8 +37,8 @@ export class GradeBook {
     this.class_name = this.className;
     this.subjectName = data.subjectName || data.subject_name;     // Tên môn học (Toán, Ngữ văn)
     this.subject_name = this.subjectName;
-    this.semester = data.semester || 'HK1';                       // Học kỳ: HK1 / HK2
-    this.schoolYear = data.schoolYear || data.school_year || '2024-2025'; // Niên khóa
+    this.semester = data.semester || null;                       // Học kỳ: HK1 / HK2
+    this.schoolYear = data.schoolYear || data.school_year || null; // Niên khóa
     this.school_year = this.schoolYear;
 
     // Các cột điểm thành phần theo Quy chế Thông tư 22

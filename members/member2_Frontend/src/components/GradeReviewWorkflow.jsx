@@ -34,7 +34,7 @@ function schoolDate(timestamp) {
  * @param {Object} props - Vai trò, học kỳ mặc định và tín hiệu tải lại.
  * @returns {React.ReactElement} Nội dung quản lý phúc khảo.
  */
-export default function GradeReviewWorkflow({ role, revision = 0, semester = 'HK1', schoolYear = '2024-2025', onRefresh }) {
+export default function GradeReviewWorkflow({ role, revision = 0, semester, schoolYear, onRefresh }) {
   const admin = role === 'BGH';
   const student = role === 'HS';
   const [data, setData] = useState({});
@@ -283,7 +283,7 @@ function ReviewCard({ row, admin, student, graders, busy, save }) {
       )}
       {(admin || row.canDecide) && state === 'GRADED' && (
         <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-          <label>Ghi chú quyết định<input name="note" className={input} maxLength={2000} required={!admin} /></label>
+          <label>Ghi chú quyết định<input name="note" className={input} maxLength={2000} required pattern=".*\S.*" title="Nhập lý do duyệt hoặc từ chối" /></label>
           <button type="submit" value="publish" disabled={busy} className={button}>Duyệt và công bố</button>
           <button type="submit" value="reject" disabled={busy} className={button}>Từ chối kết quả</button>
         </form>

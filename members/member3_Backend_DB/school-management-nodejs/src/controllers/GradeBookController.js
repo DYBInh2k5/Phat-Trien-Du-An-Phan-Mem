@@ -18,6 +18,7 @@
 /**
  * Lớp GradeBookController - Bộ điều khiển HTTP sổ điểm điện tử
  */
+import { resolveAcademicTerm } from '../utils/academicTerm.js';
 export class GradeBookController {
   /**
    * Khởi tạo GradeBookController với GradeBookService được tiêm qua Constructor DI
@@ -36,7 +37,7 @@ export class GradeBookController {
    */
   async getPageData(req, res) {
     try {
-      let { className, semester = 'HK1', schoolYear = '2024-2025' } = req.query;
+      let { className } = req.query;
       if (req.user?.role === 'GVCN') {
         if (req.gvcnClassName === '__NO_CLASS__') {
           return res.status(403).json({ success: false, message: 'GVCN chưa được phân công lớp chủ nhiệm.', code: 'GVCN_NOT_ASSIGNED' });
@@ -48,6 +49,7 @@ export class GradeBookController {
       }
       // Gắn phạm vi theo ID trong phiên đã xác thực, không lấy từ tham số của trình duyệt.
       const teacherUserId = req.user?.role === 'GV' ? req.user.id : undefined;
+      const { semester, schoolYear } = await resolveAcademicTerm(req.query);
       const data = await this.gradeBookService.getGradebookPageData(className, semester, schoolYear, teacherUserId);
       return res.json({ success: true, ...data });
     } catch (err) {
@@ -364,7 +366,8 @@ export class GradeBookController {
    */
   async sendReportEmail(req, res) {
     try {
-      const { studentCode, to, semester = 'HK1', schoolYear = '2025-2026' } = req.body || {};
+      const { studentCode, to } = req.body || {};
+      const { semester, schoolYear } = await resolveAcademicTerm(req.body);
       if (!studentCode) {
         return res.status(400).json({ success: false, message: 'Thiếu mã học sinh (studentCode).' });
       }
@@ -404,7 +407,8 @@ export class GradeBookController {
    */
   async getAnnualSummary(req, res) {
     try {
-      const { className = '10A1', schoolYear = '2024-2025' } = req.query;
+      const { className = '10A1' } = req.query;
+      const { schoolYear } = await resolveAcademicTerm(req.query);
       const teacherUserId = req.user?.role === 'GV' ? req.user.id : undefined;
       const summary = await this.gradeBookService.getAnnualSummary(className, schoolYear, teacherUserId);
       return res.json({ success: true, className, schoolYear, data: summary });

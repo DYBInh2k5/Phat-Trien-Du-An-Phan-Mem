@@ -1,3 +1,6 @@
+/** Dịch vụ học phí xác định kỳ khi tạo khoản thu và giữ kỳ gốc khi sửa.
+ * Nhóm HTQLLH / Codex, cập nhật 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -14,6 +17,7 @@
  * ==============================================================================
  */
 
+import { resolveAcademicTerm } from '../utils/academicTerm.js';
 import crypto from 'crypto';
 // Cập nhật 12/12/2026 (Codex): xác thực hạn đóng và tính trạng thái từ công nợ.
 import { Tuition, validateTuitionDueDate } from '../entities/Tuition.js';
@@ -181,8 +185,8 @@ export class TuitionService {
    * @param {string} [payload.studentName] - Họ tên học sinh (tự tra cứu nếu bỏ trống)
    * @param {string} [payload.className] - Tên lớp (tự tra cứu nếu bỏ trống)
    * @param {string} [payload.itemName] - Tên khoản thu (VD: Học phí HK1)
-   * @param {string} [payload.semester='HK1'] - Học kỳ
-   * @param {string} [payload.schoolYear='2024-2025'] - Năm học
+   * @param {string} [payload.semester] - Học kỳ
+   * @param {string} [payload.schoolYear] - Năm học
    * @param {number|string} payload.amountDue - Số tiền phải nộp (> 0)
    * @param {number|string} [payload.amountPaid=0] - Số tiền đã nộp ban đầu (>= 0)
    * @param {Object|null} [currentUser=null] - Tài khoản BGH thực hiện thao tác
@@ -214,8 +218,7 @@ export class TuitionService {
       studentName: studentName || studentCode,
       className,
       itemName: String(payload.itemName ?? payload.item_name ?? 'Học phí học kỳ').trim(),
-      semester: String(payload.semester || 'HK1').trim(),
-      schoolYear: String(payload.schoolYear ?? payload.school_year ?? '2024-2025').trim(),
+      ...await resolveAcademicTerm(payload),
       amountDue,
       amountPaid,
       dueDate,
@@ -283,8 +286,11 @@ export class TuitionService {
       studentCode,
       studentName: profile ? profile.studentName : payload.studentName ?? payload.student_name ?? existing.studentName,
       className: profile ? profile.className : payload.className ?? payload.class_name ?? existing.className,
-      semester: payload.semester ?? existing.semester ?? 'HK1',
-      schoolYear: payload.schoolYear ?? payload.school_year ?? existing.schoolYear ?? '2024-2025',
+      // Khi sửa khoản thu cũ, ưu tiên kỳ đã lưu trên khoản thu.
+      ...await resolveAcademicTerm({
+        semester: payload.semester ?? existing.semester,
+        schoolYear: payload.schoolYear ?? payload.school_year ?? existing.schoolYear ?? existing.school_year,
+      }),
       itemName: payload.itemName ?? payload.item_name ?? existing.itemName,
       amountDue,
       amountPaid,
@@ -465,7 +471,7 @@ export class TuitionService {
       bankAccountNo,
       status: 'OPEN',
       expiresAt,
-      note: `Thanh toan hoc phi ${tuition.studentCode} - ${tuition.semester || 'HK1'}`,
+      note: `Thanh toan hoc phi ${tuition.studentCode} - ${tuition.semester || ''}`,
     });
 
     // Sinh mã QR động SePay (https://qr.sepay.vn/img) để phụ huynh quét và đối soát qua Webhook SePay
@@ -649,7 +655,7 @@ export class TuitionService {
             parentName: parent.full_name,
             studentCode,
             studentName: result.tuition.studentName || result.tuition.student_name,
-            itemName: result.tuition.itemName || result.tuition.item_name || `Học phí ${result.tuition.semester || 'HK1'}`,
+            itemName: result.tuition.itemName || result.tuition.item_name || `Học phí ${result.tuition.semester || ''}`,
             amount: result.payment?.amount,
             receiptNo: result.receiptNo,
             orderCode,
@@ -727,8 +733,8 @@ export class TuitionService {
       studentCode: payment.student_code,
       studentName: tuition?.studentName || tuition?.student_name || 'Học sinh',
       className: tuition?.className || tuition?.class_name || '—',
-      semester: tuition?.semester || 'HK1',
-      schoolYear: tuition?.schoolYear || tuition?.school_year || '2024-2025',
+      semester: tuition?.semester || '',
+      schoolYear: tuition?.schoolYear || tuition?.school_year || '',
       paymentMethod: payment.payment_method || 'VIETQR',
       bankTransactionId: payment.bank_transaction_id,
       note: payment.note,

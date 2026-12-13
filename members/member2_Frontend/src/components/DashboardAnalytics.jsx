@@ -10,12 +10,10 @@ import { apiClient } from '../api/client.js';
 import { useSemester } from '../context/SemesterContext.jsx';
 
 /**
- * Tải và hiển thị thống kê, thông báo và hoạt động của học kỳ đang xem.
- * @param {Object} [props] - Tùy chọn hiển thị thống kê.
- * @param {boolean} [props.showFees=false] - Bật biểu đồ học phí ở Dashboard BGH.
- * @returns {JSX.Element} Khu vực thống kê trong dashboard.
+ * Chia sẻ một lần tải thống kê cho các biểu đồ cùng kỳ trên trang BGH.
+ * @returns {Object} Dữ liệu và thông báo lỗi cho các khối thống kê.
  */
-export default function DashboardAnalytics({ showFees = false }) {
+export function useDashboardAnalytics() {
   const { semester, schoolYear, id } = useSemester() ?? {};
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -32,5 +30,15 @@ export default function DashboardAnalytics({ showFees = false }) {
     return () => controller.abort();
   }, [id, semester, schoolYear]);
 
+  return { data, error };
+}
+
+/**
+ * Hiển thị thống kê của giáo viên.
+ * @param {Object} props - Cấu hình hiển thị học phí.
+ * @returns {JSX.Element} Khu vực thống kê.
+ */
+export default function DashboardAnalytics({ showFees = false }) {
+  const { data, error } = useDashboardAnalytics();
   return <DashboardAnalyticsPanel data={data} error={error} showFees={showFees} />;
 }

@@ -21,6 +21,7 @@
 
 // Cập nhật 12/12/2026 (Codex): nhập hạn đóng và hiển thị trạng thái trễ.
 // Cập nhật 13/12/2026 (Codex): ẩn phản hồi không tìm thấy mã trong lúc tra cứu tự động.
+import { useSemester } from '../../context/SemesterContext.jsx';
 import { formatTuitionDueDate, tuitionStatusKey, tuitionStatuses } from '../../utils/tuitionDisplay.js';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
@@ -166,6 +167,7 @@ function KpiCard({ icon, label, value, sub, color = '#2563eb', bgColor = '#eff4f
  * @returns {JSX.Element} Màn hình quản lý học phí.
  */
 export default function BGHTuitionPage() {
+  const { semester, schoolYear } = useSemester();
   const [records,         setRecords]         = useState([]);
   // Tách riêng trạng thái nạp lần đầu (hiển thị Skeleton) và trạng thái làm dịu nền > 180ms (giữ nguyên dữ liệu cũ, chống chớp giao diện)
   const [initialLoading,  setInitialLoading]  = useState(true);
@@ -212,8 +214,8 @@ export default function BGHTuitionPage() {
     studentName: '',
     className: '',
     itemName: 'Học phí học kỳ',
-    semester: 'HK1',
-    schoolYear: '2024-2025',
+    semester,
+    schoolYear,
     amountDue: '',
     dueDate: '',
     amountPaid: '0',
@@ -355,8 +357,8 @@ export default function BGHTuitionPage() {
       studentName: '',
       className: '',
       itemName: 'Học phí học kỳ',
-      semester: 'HK1',
-      schoolYear: '2024-2025',
+      semester,
+      schoolYear,
       amountDue: '',
       dueDate: '',
       amountPaid: '0',
@@ -376,8 +378,8 @@ export default function BGHTuitionPage() {
       studentName: record.student_name || record.studentName || '',
       className:   record.class_name   || record.className   || '',
       itemName:    record.item_name    || record.itemName    || 'Học phí học kỳ',
-      semester:    record.semester     || 'HK1',
-      schoolYear:  record.school_year  || record.schoolYear  || '2024-2025',
+      semester:    record.semester     || semester,
+      schoolYear:  record.school_year  || record.schoolYear  || schoolYear,
       amountDue:   String(record.amount_due  ?? record.amountDue  ?? ''),
       dueDate: String(record.due_date ?? record.dueDate ?? '').slice(0, 10),
       amountPaid:  String(record.amount_paid ?? record.amountPaid ?? '0'),
@@ -412,7 +414,7 @@ export default function BGHTuitionPage() {
         className:   formData.className.trim() || undefined,
         itemName:    formData.itemName.trim() || 'Học phí học kỳ',
         semester:    formData.semester,
-        schoolYear:  formData.schoolYear.trim() || '2024-2025',
+        schoolYear:  formData.schoolYear.trim() || schoolYear,
         amountDue,
         dueDate: formData.dueDate || null,
         amountPaid:  Number.isFinite(amountPaid) && amountPaid >= 0 ? amountPaid : 0,
@@ -465,7 +467,7 @@ export default function BGHTuitionPage() {
     setImportResult(null);
     setImportFileName(file.name);
     try {
-      const parsed = await parseTuitionImportFile(file);
+      const parsed = await parseTuitionImportFile(file, { semester, schoolYear });
       setImportRows(parsed);
     } catch (err) {
       setImportRows([]);
@@ -568,7 +570,7 @@ export default function BGHTuitionPage() {
         <div>
           <h1 className="text-headline-md font-semibold text-[#0f172a]">Quản lý Học phí</h1>
           <p className="text-body-sm text-[#64748b] mt-0.5">
-            Tổng hợp tình trạng thu học phí toàn trường — Niên khóa 2024–2025
+            Tổng hợp tình trạng thu học phí toàn trường — Tất cả học kỳ
           </p>
         </div>
 
@@ -979,7 +981,7 @@ export default function BGHTuitionPage() {
                 <input
                   type="text"
                   required
-                  placeholder="VD: Học phí HK1 2024-2025"
+                  placeholder={`VD: Học phí ${semester} ${schoolYear}`}
                   value={formData.itemName}
                   onChange={(e) => setFormData({ ...formData, itemName: e.target.value })}
                   className="w-full border border-[#cbd5e1] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#004ac6]"
@@ -1002,7 +1004,7 @@ export default function BGHTuitionPage() {
                   <label className="block text-xs font-semibold text-[#475569] mb-1">Năm học</label>
                   <input
                     type="text"
-                    placeholder="2024-2025"
+                    placeholder={schoolYear}
                     value={formData.schoolYear}
                     onChange={(e) => setFormData({ ...formData, schoolYear: e.target.value })}
                     className="w-full border border-[#cbd5e1] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#004ac6]"
@@ -1093,7 +1095,7 @@ export default function BGHTuitionPage() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={downloadTuitionImportTemplate}
+                    onClick={() => downloadTuitionImportTemplate({ semester, schoolYear })}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-xs font-semibold text-[#0f172a] cursor-pointer"
                   >
                     <span className="material-symbols-outlined text-[16px]">download</span>

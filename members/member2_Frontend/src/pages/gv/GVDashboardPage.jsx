@@ -634,7 +634,7 @@ export default function GVDashboardPage() {
           <span className="material-symbols-outlined text-[16px] text-blue-600" aria-hidden="true">
             calendar_today
           </span>
-          Học kỳ 1 • 2025–2026
+          {semester} • {schoolYear}
         </span>
       </div>
 
@@ -682,7 +682,7 @@ export default function GVDashboardPage() {
               <h2 className="text-sm sm:text-base font-bold text-[#0f172a]">Điểm số gần đây (Theo TT 22)</h2>
             </div>
             <span className="text-xs text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-md font-bold">
-              Lớp 10A1 · HK1
+              {semester} · {schoolYear}
             </span>
           </div>
 

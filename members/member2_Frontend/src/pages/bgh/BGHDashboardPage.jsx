@@ -19,7 +19,8 @@
  * ==============================================================================
  */
 
-import DashboardAnalytics from '../../components/DashboardAnalytics.jsx';
+import { useDashboardAnalytics } from '../../components/DashboardAnalytics.jsx';
+import DashboardAnalyticsPanel from '../../components/DashboardAnalyticsPanel.jsx';
 import { useState, useEffect } from 'react';
 import {
   AreaChart, Area,
@@ -187,31 +188,6 @@ function AlertItem({ icon, iconColor, iconBg, title, description, severity }) {
   );
 }
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-/**
- * Tạo dữ liệu giả cho BarChart học lực từ danh sách HS học lực yếu (và một số mock).
- * Trong production, backend cần trả về phân bố đầy đủ.
- * @param {Array} lowGpaStudents - HS học lực yếu từ API
- * @param {number} totalStudents - Tổng học sinh
- * @returns {Array<{name, Xuất sắc, Giỏi, Khá, 'Trung bình', Yếu}>}
- */
-function buildAcademicData(lowGpaStudents = [], totalStudents = 0) {
-  const weak  = lowGpaStudents.length;
-  const rest  = Math.max(0, totalStudents - weak);
-  // Phân bổ ước tính: 15% XS, 25% Giỏi, 35% Khá, 25% TB, còn lại Yếu
-  const xs    = Math.round(rest * 0.15);
-  const gioi  = Math.round(rest * 0.25);
-  const kha   = Math.round(rest * 0.35);
-  const tb    = Math.max(0, rest - xs - gioi - kha);
-  // Trả về 2 học kỳ để BarChart grouped có 2 nhóm
-  return [
-    { name: 'HK1 2023-24', 'Xuất sắc': Math.round(xs * 0.9), 'Giỏi': Math.round(gioi * 0.9), 'Khá': Math.round(kha * 0.95), 'Trung bình': Math.round(tb * 1.1), 'Yếu': Math.round(weak * 1.2) },
-    { name: 'HK2 2023-24', 'Xuất sắc': Math.round(xs * 0.95), 'Giỏi': Math.round(gioi * 0.95), 'Khá': Math.round(kha * 1.0), 'Trung bình': Math.round(tb * 1.05), 'Yếu': Math.round(weak * 1.1) },
-    { name: 'HK1 2024-25', 'Xuất sắc': xs, 'Giỏi': gioi, 'Khá': kha, 'Trung bình': tb, 'Yếu': weak },
-  ];
-}
-
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 /**
@@ -258,7 +234,8 @@ export default function BGHDashboardPage() {
 
   // Dữ liệu cho các chart
   const trendData      = data?.attendanceTrend ?? [];
-  const academicData   = buildAcademicData(data?.lowGpaStudents, data?.totalStudents);
+  const analytics = useDashboardAnalytics();
+  const academicData = analytics.data?.academicDistribution ?? [];
 
   // Sparkline data cho từng KPI
   const sparkStudents  = makeSparkData(data?.totalStudents ?? 0, 5);
@@ -400,7 +377,7 @@ export default function BGHDashboardPage() {
       </section>
 
       {/* ══════════════════════════════════════════════════════════════════════ */}
-      <DashboardAnalytics showFees />
+      <DashboardAnalyticsPanel {...analytics} showFees />
       {/* SECTION 3: BIỂU ĐỒ AREA + BAR                                         */}
       {/* ══════════════════════════════════════════════════════════════════════ */}
       {error && (
@@ -510,13 +487,15 @@ export default function BGHDashboardPage() {
             </div>
             <div>
               <h2 className="text-[14px] font-semibold text-[#0f172a]">Phân bố học lực</h2>
-              <p className="text-[11px] text-[#64748b]">Theo số học sinh · 3 học kỳ gần nhất</p>
+              <p className="text-[11px] text-[#64748b]">Theo số học sinh · Tối đa 3 kỳ đến {semesterLabel}</p>
             </div>
           </div>
 
           <div className="px-4 py-5">
-            {loading ? (
+            {!analytics.data && !analytics.error ? (
               <SkeletonBlock className="h-56 rounded-lg" />
+            ) : !academicData.length ? (
+              <p className="py-12 text-center text-sm text-slate-500">{analytics.error || 'Chưa có điểm trong các kỳ này.'}</p>
             ) : (
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={academicData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }} barSize={12}>
@@ -543,6 +522,7 @@ export default function BGHDashboardPage() {
                   <Bar dataKey="Khá"        fill={CHART_COLORS.average}   radius={[3, 3, 0, 0]} />
                   <Bar dataKey="Trung bình" fill={CHART_COLORS.fair}      radius={[3, 3, 0, 0]} />
                   <Bar dataKey="Yếu"        fill={CHART_COLORS.weak}      radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="Kém" fill="#9f1239" radius={[3, 3, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}

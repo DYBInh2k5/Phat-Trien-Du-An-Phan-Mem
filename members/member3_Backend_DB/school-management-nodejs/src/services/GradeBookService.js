@@ -19,6 +19,7 @@
  * ==============================================================================
  */
 
+import { resolveAcademicTerm } from '../utils/academicTerm.js';
 import { GradeBook } from '../entities/GradeBook.js';
 import { normalizeSubjectKey as normalizeAssignedSubject } from '../domain/gradeIdentity.js';
 
@@ -451,11 +452,11 @@ export class GradeBookService {
       throw new Error('Kho dữ liệu đơn phúc khảo (gradeReviewRequestRepo) chưa được cấu hình.');
     }
 
+    ({ semester, schoolYear } = await resolveAcademicTerm({ semester, schoolYear }));
     const record = await this.gradeReviewRequestRepo.create({
       studentCode,
       subjectName,
-      semester: semester ?? 'HK1',
-      schoolYear: schoolYear ?? '2024-2025',
+      semester, schoolYear,
       reason: reason ?? '',
       currentScore: currentScore ?? null,
     });
@@ -552,11 +553,10 @@ export class GradeBookService {
    * @returns {Promise<{ targetEmail: string }>}
    * @throws {Error} Khi thiếu địa chỉ email phụ huynh hoặc chưa cấu hình emailGateway
    */
-  async sendReportEmail({ studentCode, to, semester = 'HK1', schoolYear = '2025-2026', userContext = null }) {
-    const allGrades = await this.getGrades({ studentCode });
-    const filteredGrades = semester
-      ? allGrades.filter((g) => !g.semester || g.semester === semester)
-      : allGrades;
+  async sendReportEmail({ studentCode, to, semester, schoolYear, userContext = null }) {
+    // Không ghép điểm của cùng một học kỳ ở nhiều năm vào phiếu gửi phụ huynh.
+    ({ semester, schoolYear } = await resolveAcademicTerm({ semester, schoolYear }));
+    const filteredGrades = await this.getGrades({ studentCode, semester, schoolYear });
 
     const parentInfo = this.userRepo
       ? await this.userRepo.findParentEmailByStudentCode(studentCode)
@@ -814,11 +814,12 @@ export class GradeBookService {
    * Tổng hợp bảng điểm Cả Năm (HK1 + 2×HK2)/3 và xếp loại Thông tư 22 cho cả lớp
    * @async
    * @param {string} className - Tên lớp học
-   * @param {string} [schoolYear='2024-2025'] - Năm học
+   * @param {string} [schoolYear] - Năm học
    * @param {number} [teacherUserId] - Phạm vi phân công nếu người xem là GVBM.
    * @returns {Promise<Array<Object>>}
    */
-  async getAnnualSummary(className, schoolYear = '2024-2025', teacherUserId) {
+  async getAnnualSummary(className, schoolYear, teacherUserId) {
+    if (!schoolYear) ({ schoolYear } = await resolveAcademicTerm());
     const [hk1Rows, hk2Rows] = await Promise.all([
       this.gradeBookRepo.findByClassNameAndSemester(className, 'HK1', schoolYear, teacherUserId),
       this.gradeBookRepo.findByClassNameAndSemester(className, 'HK2', schoolYear, teacherUserId),

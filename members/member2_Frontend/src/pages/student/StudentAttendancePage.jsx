@@ -2,12 +2,15 @@
  * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
  */
 import { useState, useMemo, useEffect } from 'react';
+import { AttendanceWarnings } from '../../components/LeaveHistory.jsx';
+import { useSemester } from '../../context/SemesterContext.jsx';
 import { apiClient } from '../../api/client.js';
 import { submitLeaveRequest } from '../../api/stubs.js';
 
 const STATUS_MAP = {
   present: { label: 'Có mặt',   cls: 'bg-[#f0fdf4] text-[#15803d] border-[#86efac]',  icon: 'check_circle' },
   late:    { label: 'Đi trễ',   cls: 'bg-[#fff7ed] text-[#c2410c] border-[#fdba74]',  icon: 'schedule' },
+  excused: { label: 'Vắng có phép', cls: 'bg-amber-50 text-amber-800 border-amber-200', icon: 'event_busy' },
   absent:  { label: 'Vắng mặt', cls: 'bg-[#fef2f2] text-[#b91c1c] border-[#fca5a5]', icon: 'cancel' },
 };
 
@@ -16,7 +19,11 @@ const STATUS_MAP = {
  * @returns {JSX.Element} Trang tra cứu chuyên cần của học sinh.
  */
 export default function StudentAttendancePage() {
-  const [attendanceRecords, setAttendanceRecords] = useState([]);
+  const { startDate, endDate, schoolYear } = useSemester();
+  const [records, setAttendanceRecords] = useState([]);
+  // Lượt điểm danh chỉ thuộc kỳ được chọn, còn cảnh báo cấm thi tính theo cả năm.
+  const attendanceRecords = useMemo(() => records.filter(({ date }) =>
+    (!startDate || date >= startDate) && (!endDate || date <= endDate)), [records, startDate, endDate]);
   const [loading, setLoading] = useState(true);
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
   const [leaveForm, setLeaveForm] = useState({ fromDate: '', toDate: '', reason: 'Lý do sức khỏe / Ốm đau', detail: '' });
@@ -32,7 +39,9 @@ export default function StudentAttendancePage() {
           const mapped = data.map(row => ({
             date:   row.att_date  ?? row.date   ?? '',
             period: row.session   ?? row.period  ?? 'Buổi sáng',
-            status: (row.status ?? 'present').toLowerCase(),
+            status: ['EXCUSED', 'ABSENT_PERMISSION', 'ABSENT_EXCUSED'].includes(row.status) ? 'excused'
+              : ['UNEXCUSED', 'ABSENT_NO_PERMISSION', 'ABSENT_UNEXCUSED'].includes(row.status) ? 'absent'
+              : (row.status ?? '').toLowerCase(),
             note:   row.note ?? '',
           }));
           setAttendanceRecords(mapped);
@@ -47,7 +56,7 @@ export default function StudentAttendancePage() {
   const stats = useMemo(() => {
     const total   = attendanceRecords.length;
     const present = attendanceRecords.filter(r => r.status === 'present').length;
-    const absent  = attendanceRecords.filter(r => r.status === 'absent').length;
+    const absent  = attendanceRecords.filter(r => r.status === 'absent' || r.status === 'excused').length;
     const late    = attendanceRecords.filter(r => r.status === 'late').length;
     return { total, present, absent, late, rate: total > 0 ? ((present + late) / total * 100).toFixed(1) : '—' };
   }, [attendanceRecords]);
@@ -96,13 +105,14 @@ export default function StudentAttendancePage() {
         </button>
       </div>
 
+      <AttendanceWarnings schoolYear={schoolYear} />
       {/* Stats KPI */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: 'Tỷ lệ chuyên cần', value: loading ? '…' : stats.rate + '%', icon: 'percent', cls: 'text-[#15803d]' },
-          { label: 'Buổi có mặt',  value: loading ? '…' : stats.present, icon: 'check_circle', cls: 'text-[#15803d]' },
-          { label: 'Buổi vắng',    value: loading ? '…' : stats.absent,  icon: 'cancel',       cls: stats.absent > 0 ? 'text-[#dc2626]' : 'text-[#15803d]' },
-          { label: 'Buổi đi trễ', value: loading ? '…' : stats.late,    icon: 'schedule',     cls: stats.late > 0 ? 'text-[#c2410c]' : 'text-[#15803d]' },
+          { label: 'Tỷ lệ chuyên cần', value: loading ? '…' : stats.total ? stats.rate + '%' : '—', icon: 'percent', cls: 'text-[#15803d]' },
+          { label: 'Lượt có mặt',  value: loading ? '…' : stats.present, icon: 'check_circle', cls: 'text-[#15803d]' },
+          { label: 'Lượt vắng',    value: loading ? '…' : stats.absent,  icon: 'cancel',       cls: stats.absent > 0 ? 'text-[#dc2626]' : 'text-[#15803d]' },
+          { label: 'Lượt đi trễ', value: loading ? '…' : stats.late,    icon: 'schedule',     cls: stats.late > 0 ? 'text-[#c2410c]' : 'text-[#15803d]' },
         ].map(k => (
           <div key={k.label} className="bg-white rounded-xl border border-[#e2e8f0] shadow-elevation-1 p-4">
             <div className="flex items-center justify-between mb-2">
@@ -142,7 +152,7 @@ export default function StudentAttendancePage() {
                 {attendanceRecords.length === 0 ? (
                   <tr><td colSpan={4} className="px-4 py-10 text-center text-[#94a3b8]">Chưa có dữ liệu điểm danh.</td></tr>
                 ) : attendanceRecords.map((r, i) => {
-                  const st = STATUS_MAP[r.status] ?? STATUS_MAP.present;
+                  const st = STATUS_MAP[r.status] ?? { label: 'Chưa xác định', cls: '', icon: 'help' };
                   const d = new Date(r.date);
                   return (
                     <tr key={i} className={`border-b border-[#f1f5f9] hover:bg-[#f8fafc] transition-colors ${r.status === 'absent' ? 'bg-[#fef2f2]/30' : ''}`} style={{ height: '48px' }}>

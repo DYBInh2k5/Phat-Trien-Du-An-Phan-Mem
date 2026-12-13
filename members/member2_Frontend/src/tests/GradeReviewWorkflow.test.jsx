@@ -14,6 +14,22 @@ vi.mock('../api/gradeReviews.js', async (importOriginal) => ({
 
 beforeEach(() => vi.resetAllMocks());
 
+it('BGH phải giải thích quyết định trước khi công bố điểm', async () => {
+  gradeReviewApi.mockImplementation(async (path) => path === '/requests'
+    ? [{ id: 18, workflow_state: 'GRADED', subject_name: 'Toán' }] : []);
+  render(<GradeReviewWorkflow role="BGH" />);
+  const note = await screen.findByLabelText('Ghi chú quyết định');
+  expect(note).toBeRequired();
+  fireEvent.change(note, { target: { value: '   ' } });
+  expect(note).toBeInvalid();
+  fireEvent.change(note, { target: { value: 'Đã kiểm tra bài chấm lại' } });
+  expect(note).toBeValid();
+  fireEvent.click(screen.getByRole('button', { name: 'Duyệt và công bố' }));
+  await waitFor(() => expect(gradeReviewApi).toHaveBeenCalledWith('/requests/18', {
+    method: 'PATCH', body: { action: 'publish', note: 'Đã kiểm tra bài chấm lại' },
+  }));
+});
+
 it('hiện nút quyết định cho người duyệt, giữ lý do khi gửi PATCH', async () => {
   gradeReviewApi.mockResolvedValueOnce([
     { id: 8, workflow_state: 'GRADED', subject_name: 'Toán', canDecide: true, canGrade: false },
