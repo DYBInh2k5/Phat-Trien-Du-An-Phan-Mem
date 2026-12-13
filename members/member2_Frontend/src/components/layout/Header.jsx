@@ -459,7 +459,9 @@ function SemesterSelector() {
 // ─── Main Header component ────────────────────────────────────────────────────
 
 /**
- * UserMenu — Avatar + dropdown Hồ sơ / Đổi mật khẩu / Đăng xuất.
+ * Hiển thị thông tin tài khoản và nút thao tác trên thanh tiêu đề.
+ * @param {Object} props - Người dùng, vai trò và hàm đăng xuất.
+ * @returns {JSX.Element} Menu phiên đăng nhập.
  */
 function UserMenu({ user, role, onLogout }) {
   const [open, setOpen] = useState(false);
@@ -554,13 +556,19 @@ function UserMenu({ user, role, onLogout }) {
 }
 
 /**
- * Header Enterprise — HSU Digital Campus
- * @param {{ title: string }} props
+ * Hiển thị tiêu đề màn hình, kỳ học và menu phiên của người dùng.
+ * @param {Object} props - Thuộc tính của thanh tiêu đề.
+ * @param {string} [props.title] - Tiêu đề màn hình đang mở.
+ * @returns {JSX.Element} Thanh tiêu đề ứng dụng.
  */
 export default function Header({ title }) {
   const { user, role, logout } = useAuth();
   const navigate = useNavigate();
 
+  /**
+   * Kết thúc phiên trước khi điều hướng sang trang đăng nhập.
+   * @returns {Promise<void>} Cập nhật điều hướng hoặc báo lỗi đăng xuất.
+   */
   async function handleLogout() {
     try { await logout(); }
     catch { window.alert('Chưa thể đăng xuất. Vui lòng thử lại.'); return; }

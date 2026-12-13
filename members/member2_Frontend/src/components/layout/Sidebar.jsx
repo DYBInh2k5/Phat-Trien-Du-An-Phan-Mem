@@ -1,3 +1,6 @@
+/** Tầng bố cục React. Điều hướng theo quyền và quản lý thao tác đăng xuất trên menu.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -183,8 +186,11 @@ function WaveDecor() {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 /**
- * Sidebar Enterprise — Navy HSU Digital Campus
- * @param {{ isCollapsed: boolean, onToggle: Function }} props
+ * Hiển thị nhóm menu theo vai trò và điều khiển trạng thái thu gọn.
+ * @param {Object} props - Trạng thái và hàm đổi bố cục.
+ * @param {boolean} props.isCollapsed - Menu đang thu gọn.
+ * @param {Function} props.onToggle - Đổi trạng thái thu gọn.
+ * @returns {JSX.Element} Thanh điều hướng dọc.
  */
 export default function Sidebar({ isCollapsed, onToggle }) {
   const { role, user, permissions, logout } = useAuth();
@@ -231,6 +237,10 @@ export default function Sidebar({ isCollapsed, onToggle }) {
     return () => { cancelled = true; clearInterval(t); };
   }, [role]);
 
+  /**
+   * Đăng xuất từ menu và chỉ rời màn hình khi phiên đã được kết thúc.
+   * @returns {Promise<void>} Kết quả điều hướng hoặc thông báo lỗi.
+   */
   async function handleLogout() {
     try { await logout(); }
     catch { window.alert('Chưa thể đăng xuất. Vui lòng thử lại.'); return; }

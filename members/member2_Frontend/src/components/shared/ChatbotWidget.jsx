@@ -122,7 +122,11 @@ export default function ChatbotWidget() {
     return { x: 1, y: 1 };
   });
 
-  /** Theo dõi một con trỏ và giữ đúng điểm người dùng nắm trên nút. */
+  /**
+   * Ghi nhận vị trí con trỏ và khóa sự kiện vào nút kéo đang thao tác.
+   * @param {import("react").PointerEvent<HTMLButtonElement>} event - Sự kiện bắt đầu kéo.
+   * @returns {void}
+   */
   function startDrag(event) {
     if (!event.isPrimary || event.button !== 0) return;
     const rect = event.currentTarget.getBoundingClientRect();
@@ -132,13 +136,23 @@ export default function ChatbotWidget() {
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
-  /** Chỉ tính là kéo sau khi con trỏ đi quá ngưỡng rung tay khi bấm. */
+  /**
+   * Cập nhật vị trí nút chatbot khi vượt ngưỡng chuyển động để phân biệt kéo với nhấn.
+   * @param {import("react").PointerEvent<HTMLButtonElement>} event - Tọa độ con trỏ đang kéo.
+   * @returns {void}
+   */
   function moveDrag(event) {
     const start = drag.current;
     if (!start || start.id !== event.pointerId) return;
     if (!start.point && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 5) return;
     const button = event.currentTarget;
     const area = button.parentElement.getBoundingClientRect();
+    /**
+     * Quy đổi tọa độ kéo sang tỉ lệ 0–1 để vị trí giữ được khi khung thay đổi kích thước.
+     * @param {number} offset - Khoảng cách đến mép khung.
+     * @param {number} range - Chiều dài có thể kéo.
+     * @returns {number} Tọa độ chuẩn hóa.
+     */
     const ratio = (offset, range) => Math.max(0, Math.min(1, offset / Math.max(1, range)));
     start.point = {
       x: ratio(event.clientX - area.left - start.offsetX, area.width - button.offsetWidth),
@@ -148,7 +162,11 @@ export default function ChatbotWidget() {
     setPosition(start.point);
   }
 
-  /** Chỉ ghi bộ nhớ một lần khi kết thúc thao tác kéo. */
+  /**
+   * Kết thúc thao tác kéo và lưu tọa độ vào bộ nhớ trình duyệt.
+   * @param {import("react").PointerEvent<HTMLButtonElement>} event - Sự kiện kết thúc thao tác kéo.
+   * @returns {void}
+   */
   function finishDrag(event) {
     const start = drag.current;
     if (!start || start.id !== event.pointerId) return;

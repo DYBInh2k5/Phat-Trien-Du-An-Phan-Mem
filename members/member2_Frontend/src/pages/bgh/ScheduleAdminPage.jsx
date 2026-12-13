@@ -1,3 +1,6 @@
+/** Tầng giao diện React. Quản lý thời khóa biểu theo lớp và chỉ ra tài nguyên bị trùng.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * ScheduleAdminPage — Xếp thời khóa biểu Admin (BGH)
  *
@@ -60,6 +63,10 @@ function SkeletonCell() {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Tải lịch từng tuần và hiển thị lớp, phòng hoặc giáo viên bị trùng.
+ * @returns {JSX.Element} Lưới thời khóa biểu và biểu mẫu chỉnh tiết học.
+ */
 export default function ScheduleAdminPage() {
   const [weekStart, setWeekStart] = useState(currentWeekStart);
 

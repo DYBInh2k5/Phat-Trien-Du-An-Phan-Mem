@@ -1,3 +1,6 @@
+/** Tầng giao diện React. Tải thống kê theo kỳ và chuyển kết quả cho khối hiển thị dùng chung.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * Biểu đồ thống kê theo quyền của tài khoản. React, Nhóm HTQLLH / Codex, 13/12/2026.
  */

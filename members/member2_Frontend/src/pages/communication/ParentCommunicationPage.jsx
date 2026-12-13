@@ -695,6 +695,10 @@ function ConversationThread({
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
+/**
+ * Hiển thị thông báo và hội thoại phụ huynh trong phạm vi của tài khoản hiện tại.
+ * @returns {JSX.Element} Sổ liên lạc, bộ lọc và khung hội thoại.
+ */
 export default function ParentCommunicationPage() {
   const { user, role } = useAuth();
   const isParent = role === 'PH';

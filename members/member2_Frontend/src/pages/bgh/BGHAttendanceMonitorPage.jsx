@@ -169,6 +169,10 @@ function normalizeSummaryCounts(row) {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Tổng hợp chuyên cần và cảnh báo học sinh theo bộ lọc của BGH.
+ * @returns {JSX.Element} Màn hình giám sát chuyên cần.
+ */
 export default function BGHAttendanceMonitorPage() {
   const defaults = useMemo(defaultDateRange, []);
 

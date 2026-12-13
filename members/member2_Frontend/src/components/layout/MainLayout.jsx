@@ -1,3 +1,6 @@
+/** Tầng bố cục React. Ghép thanh điều hướng, thanh tiêu đề và nội dung theo vai trò.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU

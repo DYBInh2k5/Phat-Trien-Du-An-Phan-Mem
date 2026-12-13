@@ -1,3 +1,6 @@
+/** Tầng truy cập PostgreSQL. Đọc và cập nhật thông báo trong phạm vi tài khoản.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -42,6 +45,9 @@ function matchesRecipient(notif, username, role) {
   return recs.includes(username) || (role && recs.includes(role));
 }
 
+/**
+ * Lọc thông báo theo người nhận và ghi trạng thái đã đọc.
+ */
 export class NotificationRepository {
   /**
    * Tạo một notification mới (gửi đơn lẻ).

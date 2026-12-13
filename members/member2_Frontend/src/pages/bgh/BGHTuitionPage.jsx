@@ -1,3 +1,6 @@
+/** Tầng giao diện React. Quản lý khoản thu, phân trang và tra cứu lớp khi lập khoản học phí.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -157,6 +160,10 @@ function KpiCard({ icon, label, value, sub, color = '#2563eb', bgColor = '#eff4f
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Tra cứu và cập nhật khoản thu, biên lai và số liệu học phí của BGH.
+ * @returns {JSX.Element} Màn hình quản lý học phí.
+ */
 export default function BGHTuitionPage() {
   const [records,         setRecords]         = useState([]);
   // Tách riêng trạng thái nạp lần đầu (hiển thị Skeleton) và trạng thái làm dịu nền > 180ms (giữ nguyên dữ liệu cũ, chống chớp giao diện)
@@ -334,7 +341,8 @@ export default function BGHTuitionPage() {
   }, [page, totalPages]);
 
   /**
-   * Mở modal thêm khoản thu học phí mới
+   * Khởi tạo biểu mẫu khoản thu mới và mở hộp thoại nhập học phí.
+   * @returns {void}
    */
   const handleOpenCreateModal = () => {
     setLookupMessage('');

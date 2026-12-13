@@ -1,3 +1,6 @@
+/** Tầng giao diện React. Quản lý hồ sơ, kết chuyển và liên kết phụ huynh.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * StudentListPage — Danh sách học sinh toàn trường
  *
@@ -244,7 +247,9 @@ function Pagination({ page, totalPages, total, limit, onPageChange }) {
 }
 
 /**
- * Modal biểu mẫu Thêm/Sửa học sinh.
+ * Cho phép nhập hồ sơ và chọn cách liên kết với phụ huynh.
+ * @param {Object} props - Trạng thái mở, chế độ, dữ liệu học sinh, danh mục lớp và hàm xử lý biểu mẫu.
+ * @returns {JSX.Element|null} Hộp thoại thêm hoặc sửa hồ sơ.
  */
 function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit }) {
   const { role } = useAuth();
@@ -318,6 +323,11 @@ function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit })
     return null;
   }
 
+  /**
+   * Kiểm tra hồ sơ, kiểm tra lựa chọn phụ huynh rồi gửi dữ liệu cho màn hình quản lý.
+   * @param {import("react").FormEvent<HTMLFormElement>} e - Sự kiện gửi biểu mẫu.
+   * @returns {Promise<void>} Hoàn tất lưu hồ sơ hoặc hiển thị lỗi.
+   */
   async function handleSubmit(e) {
     e.preventDefault();
     if (mode !== 'edit' && parentMode === 'existing' && !parentIds.length) {

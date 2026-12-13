@@ -1,3 +1,6 @@
+/** Tầng hạ tầng kiểm toán. Ghi sự kiện và truy vấn nhật ký với bộ lọc và phân trang.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU

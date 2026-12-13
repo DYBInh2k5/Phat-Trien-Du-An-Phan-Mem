@@ -9,10 +9,11 @@ const accountFields = 'id, username, full_name, email, is_active, created_at';
 const relationships = new Set(['Cha', 'Mẹ', 'Người giám hộ', 'Ông', 'Bà', 'Anh/Chị', 'Khác', 'Phụ huynh']);
 
 /**
- * Báo lỗi nghiệp vụ cho tầng HTTP.
- * @param {number} statusCode - Mã HTTP.
- * @param {string} message - Mô tả lỗi an toàn.
- * @throws {Error} Lỗi nghiệp vụ.
+ * Dừng thao tác quản lý phụ huynh bằng lỗi có mã HTTP.
+ * @param {number} statusCode - Mã phản hồi HTTP.
+ * @param {string} message - Lý do từ chối.
+ * @returns {never} Luôn kết thúc bằng ngoại lệ.
+ * @throws {Error} Lỗi nghiệp vụ có statusCode để tầng HTTP trả đúng mã.
  */
 export function parentError(statusCode, message) {
   throw Object.assign(new Error(message), { statusCode });
@@ -165,6 +166,12 @@ export class ParentManagementRepository {
       parentError(400, 'Tên, tài khoản, email hoặc mật khẩu riêng (tối thiểu 12 ký tự) không hợp lệ.');
     }
     const passwordHash = await bcrypt.hash(password, 12);
+    /**
+     * Tạo tài khoản và các liên kết ban đầu trong cùng một giao dịch.
+     * @param {import("pg").PoolClient} db - Kết nối của giao dịch quản lý phụ huynh.
+     * @returns {Promise<Object>} Tài khoản vừa được tạo.
+     * @throws {Error} Khi ghi tài khoản hoặc liên kết thất bại.
+     */
     const persist = async (db) => {
       const { rows: [row] } = await db.query(
         `INSERT INTO users (username,password,full_name,email,role,is_active) VALUES ($1,$2,$3,$4,'PH',$5)

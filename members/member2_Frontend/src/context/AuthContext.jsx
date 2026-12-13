@@ -1,3 +1,6 @@
+/** Tầng ngữ cảnh React. Quản lý phiên đăng nhập và quyền tài khoản dùng chung.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU

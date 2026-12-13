@@ -488,6 +488,10 @@ const gradeColumns = [
   },
 ];
 
+/**
+ * Hiển thị lớp đang dạy, lịch dạy và thống kê theo phạm vi giáo viên bộ môn.
+ * @returns {JSX.Element} Dashboard dành cho giáo viên bộ môn.
+ */
 export default function GVDashboardPage() {
   const { semester, schoolYear } = useSemester() ?? {};
   const [loading, setLoading] = useState(true);
@@ -503,6 +507,10 @@ export default function GVDashboardPage() {
   useEffect(() => {
     let isMounted = true;
 
+    /**
+     * Tải số liệu giảng dạy và lịch theo kỳ được chọn.
+     * @returns {Promise<void>} Cập nhật kết quả tải hoặc trạng thái lỗi.
+     */
     async function loadDashboardData() {
       setLoading(true);
       try {

@@ -1,3 +1,6 @@
+/** Tầng giao diện React. Kiểm tra biểu mẫu đặt lại mật khẩu và gửi yêu cầu kèm mã xác nhận.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../../api/client.js';
@@ -9,6 +12,10 @@ const PASSWORD_MIN = 6;
 const PASSWORD_MAX = 24;
 const TOKEN_REGEX = /^[a-f0-9]{64}$/;
 
+/**
+ * Hiển thị biểu mẫu xác nhận đặt lại mật khẩu từ đường dẫn đã cấp.
+ * @returns {JSX.Element} Biểu mẫu đặt lại mật khẩu.
+ */
 export default function ResetPasswordPage() {
     const { logout } = useAuth();
     const navigate = useNavigate();
@@ -34,6 +41,11 @@ export default function ResetPasswordPage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    /**
+     * Kiểm tra mật khẩu mới rồi gửi yêu cầu đặt lại mật khẩu.
+     * @param {import("react").FormEvent<HTMLFormElement>} e - Sự kiện gửi biểu mẫu.
+     * @returns {Promise<void>} Cập nhật thông báo hoặc điều hướng sau khi xử lý.
+     */
     async function handleSubmit(e) {
         e.preventDefault();
         setError('');

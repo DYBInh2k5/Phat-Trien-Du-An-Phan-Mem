@@ -111,6 +111,11 @@ function SkeletonRow({ cols = 6 }) {
 
 // ─── Users tab ────────────────────────────────────────────────────────────────
 
+/**
+ * Hiển thị một trang tài khoản với các thao tác quản trị được truyền từ màn hình cài đặt.
+ * @param {Object} props - Danh sách tài khoản, trạng thái tải và các hàm xử lý thêm, sửa, vô hiệu hóa, xóa.
+ * @returns {JSX.Element} Bảng tài khoản có phân trang.
+ */
 function UsersTab({ accounts, loading, onAdd, onEdit, onDeactivate, onDelete }) {
   // Giới hạn trang khi tài khoản cuối trang bị xóa.
   const [requestedPage, setPage] = useState(1);
@@ -415,6 +420,10 @@ function PermissionsTab({ currentPermissions, onPermissionsSaved }) {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Quản lý tài khoản, quyền và danh mục học vụ của BGH.
+ * @returns {JSX.Element} Màn hình cài đặt chia theo tab.
+ */
 export default function SystemSettingsPage() {
   const [activeTab,   setActiveTab]   = useState('users');
   const { permissions, updatePermissions } = useAuth();
@@ -535,6 +544,11 @@ export default function SystemSettingsPage() {
     setModalForm((prev) => ({ ...prev, [field]: value }));
 
   // ── Submit ────────────────────────────────────────────────────────────────
+  /**
+   * Kiểm tra biểu mẫu, lưu tài khoản rồi đồng bộ phân công lớp khi cần.
+   * @param {import("react").FormEvent<HTMLFormElement>} e - Sự kiện gửi biểu mẫu tài khoản.
+   * @returns {Promise<void>} Cập nhật danh sách hoặc hiển thị lỗi lưu.
+   */
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSaving(true);

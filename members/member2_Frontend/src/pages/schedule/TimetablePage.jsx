@@ -126,6 +126,10 @@ function SlotCell({ slot, isTeacherView = false }) {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Hiển thị lịch tuần theo lớp học hoặc giáo viên đang đăng nhập.
+ * @returns {JSX.Element} Bộ chọn tuần và lưới thời khóa biểu.
+ */
 export default function TimetablePage() {
   const { role, user } = useAuth();
   const term = useSemester();

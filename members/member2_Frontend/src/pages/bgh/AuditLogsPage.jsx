@@ -108,6 +108,10 @@ function SkeletonRow() {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Tra cứu nhật ký kiểm toán của BGH theo bộ lọc và trang đang chọn.
+ * @returns {JSX.Element} Bộ lọc, bảng nhật ký và thanh phân trang.
+ */
 export default function AuditLogsPage() {
   // ── Filter state ──────────────────────────────────────────────────────────
   const [filterAction,   setFilterAction]   = useState('');
@@ -190,6 +194,10 @@ export default function AuditLogsPage() {
     exportToExcel('NhatKy_KiemToan_HTQLLH', 'AuditLogs', headers, rows);
   }
 
+  /**
+   * Xóa toàn bộ bộ lọc và quay lại trang nhật ký đầu tiên.
+   * @returns {void}
+   */
   function resetFilters() {
     setPage(1);
     setFilterAction(''); setFilterUsername(''); setFilterEntity('');

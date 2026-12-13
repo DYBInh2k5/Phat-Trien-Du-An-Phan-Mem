@@ -13,6 +13,11 @@ const field = 'w-full rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text
 const action = 'rounded-lg bg-[#004ac6] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50';
 const secondary = 'rounded-lg border border-[#cbd5e1] px-3 py-2 text-sm font-semibold text-[#004ac6] disabled:opacity-50';
 // Dùng bộ Material Symbols hiện có của hệ thống, ẩn tên biểu tượng khỏi trình đọc màn hình.
+/**
+ * Hiển thị biểu tượng thao tác cho trình duyệt và ẩn phần trang trí khỏi trình đọc màn hình.
+ * @param {string} name - Tên biểu tượng Material Symbols.
+ * @returns {JSX.Element} Biểu tượng giao diện.
+ */
 const icon = name => <span aria-hidden="true" className="material-symbols-outlined text-[18px] leading-none">{name}</span>;
 const stats = [
   ['total', 'Tổng phụ huynh', 'groups', 'bg-blue-50 text-blue-700'],
@@ -244,6 +249,11 @@ export default function ParentManagementPage() {
     link: 'Liên kết học sinh', import: 'Nhập liên kết từ Excel', status: 'Xác nhận trạng thái', unlink: 'Hủy liên kết' };
   const statusAction = panel?.parent?.is_active ? 'Khóa tài khoản' : 'Mở khóa tài khoản';
   const id = panel?.parent?.id;
+  /**
+   * Tạo đường dẫn tới liên kết của phụ huynh đang mở với một học sinh.
+   * @param {string} code - Mã học sinh cần mã hóa để dùng trong URL.
+   * @returns {string} Đường dẫn API của liên kết.
+   */
   const linkPath = (code) => '/parents/' + id + '/students/' + encodeURIComponent(code);
 
   return <section className="space-y-5">

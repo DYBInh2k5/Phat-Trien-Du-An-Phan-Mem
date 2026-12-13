@@ -198,7 +198,13 @@ export const fetchTuitionsPaginated = async ({ page = 1, limit = 20, search = ''
   };
 };
 
-/** Lấy danh sách lớp, giới hạn theo phân công khi mở sổ điểm danh bộ môn. */
+/**
+ * Lấy danh mục lớp hoặc chỉ lớp đã phân công cho giáo viên đang đăng nhập.
+ * @param {Object} [options] - Tùy chọn nguồn danh sách lớp.
+ * @param {boolean} [options.teachingOnly=false] - Giới hạn phạm vi theo lớp đang dạy.
+ * @returns {Promise<Array<Object>>} Danh sách lớp từ API.
+ * @throws {Error} Khi API danh mục lớp trả lỗi.
+ */
 export const fetchClasses = async ({ teachingOnly = false } = {}) => {
   try {
     const data = await apiClient(teachingOnly ? '/classes/teaching' : '/classes');
@@ -754,9 +760,12 @@ export const fetchGVCNDashboard = async () => {
 };
 
 /**
- * Duyệt hoặc từ chối đơn xin nghỉ học.
- * @param {number} id - ID đơn xin nghỉ
- * @param {'approve'|'reject'} action
+ * Gửi quyết định duyệt hoặc từ chối đơn nghỉ cho lớp chủ nhiệm.
+ * @param {string|number} id - Mã đơn nghỉ.
+ * @param {string} action - Quyết định xử lý đơn.
+ * @param {string} [reviewNote] - Ghi chú cho người gửi đơn.
+ * @returns {Promise<Object>} Phản hồi xử lý đơn nghỉ.
+ * @throws {Error} Khi API từ chối hoặc không lưu được quyết định.
  */
 export const processLeaveRequest = async (id, action, reviewNote) => {
   const data = await apiClient(`/dashboard/gvcn/leave-requests/${id}`, {

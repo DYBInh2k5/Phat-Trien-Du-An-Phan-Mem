@@ -1,3 +1,6 @@
+/** Tầng ngữ cảnh React. Tái sử dụng kỳ hiện hành và lựa chọn học kỳ giữa các màn hình.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * Nguồn kỳ học dùng chung của các cổng React. Nhóm HTQLLH / Codex, 13/12/2026.
  */

@@ -40,6 +40,9 @@ let memUsers = [
   { id: 14, username: 'ph_an', password: '$2a$10$2Q47hukwGijAzpQfdBGuveD.XYOPCdNlKAkcan3sY2DqSy.S4X1cq', full_name: 'Phạm Thị An (Phụ huynh)', role: 'PH', email: 'an.pt@gmail.com', is_active: true, token_version: 0 }
 ];
 
+/**
+ * Truy cập hồ sơ tài khoản, thông tin xác thực và liên kết người dùng.
+ */
 export class UserRepository {
   async findByUsername(username) {
     const res = await query('SELECT * FROM users WHERE username = $1', [username]);

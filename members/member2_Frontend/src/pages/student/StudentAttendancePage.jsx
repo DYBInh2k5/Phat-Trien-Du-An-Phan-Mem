@@ -1,3 +1,6 @@
+/** Tầng giao diện React. Tra cứu chuyên cần và gửi đơn nghỉ của học sinh đang đăng nhập.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 import { useState, useMemo, useEffect } from 'react';
 import { apiClient } from '../../api/client.js';
 import { submitLeaveRequest } from '../../api/stubs.js';
@@ -8,6 +11,10 @@ const STATUS_MAP = {
   absent:  { label: 'Vắng mặt', cls: 'bg-[#fef2f2] text-[#b91c1c] border-[#fca5a5]', icon: 'cancel' },
 };
 
+/**
+ * Hiển thị chuyên cần, cảnh báo và lịch sử đơn nghỉ của học sinh đang đăng nhập.
+ * @returns {JSX.Element} Trang tra cứu chuyên cần của học sinh.
+ */
 export default function StudentAttendancePage() {
   const [attendanceRecords, setAttendanceRecords] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -45,6 +52,11 @@ export default function StudentAttendancePage() {
     return { total, present, absent, late, rate: total > 0 ? ((present + late) / total * 100).toFixed(1) : '—' };
   }, [attendanceRecords]);
 
+  /**
+   * Gửi đơn nghỉ theo hồ sơ được xác định từ phiên học sinh.
+   * @param {import("react").FormEvent<HTMLFormElement>} e - Sự kiện gửi đơn nghỉ.
+   * @returns {Promise<void>} Hiển thị kết quả gửi đơn hoặc lỗi biểu mẫu.
+   */
   const handleLeaveSubmit = async (e) => {
     e.preventDefault();
     setLeaveError('');

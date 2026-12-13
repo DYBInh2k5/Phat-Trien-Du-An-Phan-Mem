@@ -374,9 +374,10 @@ WHERE username='hs.anh' AND role='HS' AND email='anh.hs001@student.hsu.edu.vn'
         }
 
         await query(`
+          -- Dữ liệu mẫu dùng lượt đầu giờ period=0 và khóa theo tiết của lược đồ chuẩn.
           INSERT INTO attendances (student_code, student_name, class_name, att_date, status, note)
           VALUES ($1, $2, $3, $4, $5, $6)
-          ON CONFLICT (student_code, class_name, att_date) DO UPDATE SET
+          ON CONFLICT (student_code, class_name, att_date, period) DO UPDATE SET
             status = EXCLUDED.status,
             note = EXCLUDED.note
         `, [st.code, st.name, st.class, d, status, note]);

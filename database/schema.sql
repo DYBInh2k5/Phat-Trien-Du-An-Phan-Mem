@@ -7,7 +7,8 @@
 --               + Schema v2 Enterprise 3NF/UUIDv7 (v2_enterprise) của Member 4.
 -- Hướng dẫn chạy trên PostgreSQL Local / Extension PostgreSQL:
 --   - Chỉ cần kết nối và chạy DUY NHẤT tệp database/schema.sql này.
---   - PHẦN I (schema "public"): 20 bảng Production v1 đang chạy với Node.js Backend.
+--   - PHẦN I (schema "public"): lược đồ v1 đang chạy với Node.js Backend. Các mốc
+--     PUBLIC BOOTSTRAP và PUBLIC DEMO DATA cho phép dùng chung DDL khi khởi động.
 --   - PHẦN II (schema "v2_enterprise"): 26 bảng 3NF + 10 Views + UUIDv7 + Trigger
 --     Audit Log bất biến + Dữ liệu tham chiếu mới (cô lập trong schema v2_enterprise
 --     để không xung đột tên bảng với public).
@@ -18,8 +19,9 @@ BEGIN;
 SET search_path TO public;
 
 -- #############################################################################
--- PHẦN I: SCHEMA PRODUCTION v1 (SCHEMA "public" - 20 BẢNG + SEED DATA)
+-- PHẦN I: SCHEMA PRODUCTION v1 (SCHEMA "public" + SEED DATA)
 -- #############################################################################
+-- BEGIN PUBLIC BOOTSTRAP
 -- 1. Bảng Danh mục Môn học (subjects)
 CREATE TABLE IF NOT EXISTS subjects (
   id SERIAL PRIMARY KEY,
@@ -29,13 +31,15 @@ CREATE TABLE IF NOT EXISTS subjects (
   evaluation_mode VARCHAR(20) NOT NULL DEFAULT 'SCORE' CHECK (evaluation_mode IN ('SCORE', 'COMMENT'))
 );
 
+-- Bổ sung chế độ đánh giá cho danh mục môn tạo trước khi hỗ trợ Đ/CĐ.
+ALTER TABLE subjects ADD COLUMN IF NOT EXISTS evaluation_mode VARCHAR(20) NOT NULL DEFAULT 'SCORE';
+
 -- 2. Bảng Danh mục Lớp học (school_classes)
 CREATE TABLE IF NOT EXISTS school_classes (
   id SERIAL PRIMARY KEY,
   class_name VARCHAR(30) UNIQUE NOT NULL,
   grade_level INT NOT NULL,
-  gvcn_name VARCHAR(100),
-  homeroom_teacher_id INT
+  gvcn_name VARCHAR(100)
 );
 
 -- 3. Bảng Tài khoản Người dùng (users)
@@ -51,6 +55,28 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Các bảng tạo bởi bootstrap cũ có thể chưa có cột dùng cho xác thực.
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS email VARCHAR(255),
+  ADD COLUMN IF NOT EXISTS token_version INT NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
+
+ALTER TABLE school_classes ADD COLUMN IF NOT EXISTS homeroom_teacher_id INT REFERENCES users(id);
+DO $homeroom_fk$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='public.school_classes'::regclass AND conname='school_classes_homeroom_teacher_id_fkey'
+  ) THEN
+    -- Kiểm tra các phân công mới và giữ nguyên bản ghi lịch sử chưa được đối soát.
+    ALTER TABLE school_classes ADD CONSTRAINT school_classes_homeroom_teacher_id_fkey
+      FOREIGN KEY (homeroom_teacher_id) REFERENCES users(id) NOT VALID;
+  END IF;
+END;
+$homeroom_fk$;
+CREATE UNIQUE INDEX IF NOT EXISTS school_classes_homeroom_unique
+  ON school_classes (homeroom_teacher_id) WHERE homeroom_teacher_id IS NOT NULL;
+
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique_idx
   ON users (LOWER(email)) WHERE email IS NOT NULL;
 
@@ -63,6 +89,8 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
   used_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user_id ON password_reset_tokens(user_id);
 
 -- 5. Bảng Hồ Sơ Học Sinh (students)
 CREATE TABLE IF NOT EXISTS students (
@@ -87,6 +115,13 @@ CREATE TABLE IF NOT EXISTS students (
 -- Bổ sung cột PBI-36 an toàn nếu bảng students đã tồn tại từ trước
 ALTER TABLE students ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ DEFAULT NULL;
 ALTER TABLE students ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
+
+-- PBI-36: đồng bộ CHECK cũ với trạng thái INACTIVE dùng khi nghỉ học hoặc xóa mềm.
+-- Giữ trạng thái chuyển trường, tốt nghiệp và chấp nhận dữ liệu cũ viết chữ thường.
+ALTER TABLE public.students
+  DROP CONSTRAINT IF EXISTS students_status_check,
+  ADD CONSTRAINT students_status_check
+    CHECK (UPPER(status) IN ('ACTIVE', 'INACTIVE', 'TRANSFERRED', 'GRADUATED'));
 
 -- 6. Bảng Sổ Điểm Điện Tử TT22 (grade_books)
 CREATE TABLE IF NOT EXISTS grade_books (
@@ -118,6 +153,24 @@ CREATE TABLE IF NOT EXISTS grade_books (
 -- Bổ sung cột PBI-36 an toàn nếu bảng grade_books đã tồn tại từ trước
 ALTER TABLE grade_books ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ DEFAULT NULL;
 ALTER TABLE grade_books ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
+
+-- Giữ khóa UPSERT hiện có trên CSDL nâng cấp, kể cả tên ràng buộc của bootstrap cũ.
+ALTER TABLE grade_books
+  ADD COLUMN IF NOT EXISTS school_year VARCHAR(20),
+  ADD COLUMN IF NOT EXISTS score_oral_2 NUMERIC(3,1),
+  ADD COLUMN IF NOT EXISTS score_15m_2 NUMERIC(3,1),
+  ADD COLUMN IF NOT EXISTS teacher_name VARCHAR(100);
+DO $grade_books_key$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conrelid='public.grade_books'::regclass
+      AND conname IN ('uq_grade_books_unique', 'uq_grade_books_student_subject_class_sem_year')
+  ) THEN
+    ALTER TABLE grade_books ADD CONSTRAINT uq_grade_books_unique
+      UNIQUE (student_code, subject_name, class_name, semester, school_year);
+  END IF;
+END;
+$grade_books_key$;
 
 -- Ô chưa nhập phải là NULL, kể cả trên CSDL đã khởi tạo bằng phiên bản cũ.
 ALTER TABLE grade_books
@@ -198,6 +251,26 @@ CREATE TABLE IF NOT EXISTS attendances (
   CONSTRAINT uq_attendance_student_date_period UNIQUE (student_code, class_name, att_date, period)
 );
 
+-- Các bản ghi điểm danh cũ thuộc lượt đầu giờ. Giữ dữ liệu khi mở rộng khóa theo tiết.
+ALTER TABLE attendances
+  ADD COLUMN IF NOT EXISTS period INT NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS subject_name VARCHAR(100),
+  ADD COLUMN IF NOT EXISTS recorded_by VARCHAR(100),
+  ADD COLUMN IF NOT EXISTS late_minutes INT DEFAULT 0,
+  DROP CONSTRAINT IF EXISTS uq_attendances_student_class_date,
+  DROP CONSTRAINT IF EXISTS uq_attendance_student_date;
+DO $attendance_key$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conrelid='public.attendances'::regclass
+      AND conname IN ('uq_attendance_student_date_period', 'uq_attendances_student_class_date_period')
+  ) THEN
+    ALTER TABLE attendances ADD CONSTRAINT uq_attendance_student_date_period
+      UNIQUE (student_code, class_name, att_date, period);
+  END IF;
+END;
+$attendance_key$;
+
 -- 8. Bảng Đơn Xin Nghỉ Học (leave_requests)
 CREATE TABLE IF NOT EXISTS leave_requests (
   id SERIAL PRIMARY KEY,
@@ -228,7 +301,9 @@ CREATE TABLE IF NOT EXISTS tuitions (
 );
 
 -- Hạn đóng theo ngày Việt Nam; bản ghi cũ chưa đặt hạn giữ NULL.
-ALTER TABLE tuitions ADD COLUMN IF NOT EXISTS due_date DATE;
+ALTER TABLE tuitions
+  ADD COLUMN IF NOT EXISTS due_date DATE,
+  ADD COLUMN IF NOT EXISTS item_name VARCHAR(150);
 CREATE INDEX IF NOT EXISTS idx_tuitions_due_date ON tuitions(due_date)
   WHERE due_date IS NOT NULL;
 
@@ -385,6 +460,12 @@ CREATE TABLE IF NOT EXISTS notifications (
   status VARCHAR(20) NOT NULL DEFAULT 'sent'
 );
 
+ALTER TABLE notifications
+  ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS sender_role VARCHAR(30),
+  ADD COLUMN IF NOT EXISTS related_class VARCHAR(30),
+  ADD COLUMN IF NOT EXISTS related_semester VARCHAR(10);
+
 -- 16. Bảng Tin Nhắn Sổ Liên Lạc (parent_messages)
 CREATE TABLE IF NOT EXISTS parent_messages (
   id SERIAL PRIMARY KEY,
@@ -397,6 +478,14 @@ CREATE TABLE IF NOT EXISTS parent_messages (
   sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   read_at TIMESTAMPTZ
 );
+
+-- Đưa tin nhắn từ BGH về đúng kênh trên các CSDL tạo trước khi phân luồng.
+ALTER TABLE parent_messages
+  ADD COLUMN IF NOT EXISTS conversation_type VARCHAR(20) NOT NULL DEFAULT 'GVCN',
+  ADD COLUMN IF NOT EXISTS sender_id INT REFERENCES users(id),
+  ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ;
+UPDATE parent_messages SET conversation_type = 'BGH'
+WHERE from_role = 'bgh' AND conversation_type IS DISTINCT FROM 'BGH';
 
 -- 17. Bảng Cài Đặt Hệ Thống & Ma Trận Phân Quyền (system_settings)
 CREATE TABLE IF NOT EXISTS system_settings (
@@ -478,6 +567,7 @@ CREATE INDEX IF NOT EXISTS idx_conduct_records_class   ON conduct_records(class_
 -- =============================================================================
 -- DỮ LIỆU MẪU BAN ĐẦU (SEED DATA - PASSWORD HASH: password123)
 -- =============================================================================
+-- BEGIN PUBLIC DEMO DATA
 INSERT INTO subjects (code, name, credits) VALUES
 ('MATH', 'Toán Học', 2),
 ('LIT', 'Ngữ Văn', 2),
@@ -534,7 +624,23 @@ SET homeroom_teacher_id = u.id
 FROM users u
 WHERE sc.class_name = '10A1'
   AND u.username = 'gvcn01'
-  AND sc.homeroom_teacher_id IS NULL;
+  AND sc.homeroom_teacher_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM school_classes assigned WHERE assigned.homeroom_teacher_id = u.id);
+-- END PUBLIC DEMO DATA
+
+-- Gắn GVCN khi tên khớp duy nhất và giáo viên chưa phụ trách lớp khác.
+WITH candidates AS (
+  SELECT sc.id AS class_id, u.id AS teacher_id,
+    count(*) OVER (PARTITION BY sc.id) AS teachers_per_class,
+    count(*) OVER (PARTITION BY u.id) AS classes_per_teacher
+  FROM school_classes sc
+  JOIN users u ON u.role = 'GVCN' AND starts_with(u.full_name, sc.gvcn_name)
+  WHERE sc.homeroom_teacher_id IS NULL AND NULLIF(btrim(sc.gvcn_name), '') IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM school_classes assigned WHERE assigned.homeroom_teacher_id = u.id)
+)
+UPDATE school_classes sc SET homeroom_teacher_id = candidates.teacher_id
+FROM candidates
+WHERE sc.id = candidates.class_id AND teachers_per_class = 1 AND classes_per_teacher = 1;
 
 -- -----------------------------------------------------------------------------
 -- MỞ RỘNG CÁC TRƯỜNG HỒ SƠ, NGHIỆP VỤ & BẢNG CÒN THIẾU (PBI-46, PBI-62, PROFILE AVATAR)
@@ -720,6 +826,15 @@ BEGIN
 END
 $schedule_seed_migration$;
 
+-- Bổ sung các ô lịch mẫu còn thiếu từ tuần gần nhất, giữ ô đã được chỉnh sửa.
+INSERT INTO schedule_templates (class_id, day_of_week, period, subject_name, teacher_name, room)
+SELECT DISTINCT ON (class_id, day_of_week, period)
+  class_id, day_of_week, period, subject_name, teacher_name, room
+FROM schedules
+WHERE subject_name IS NOT NULL
+ORDER BY class_id, day_of_week, period, week_start DESC
+ON CONFLICT (class_id, day_of_week, period) DO NOTHING;
+
 -- KAN-180, Nhóm HTQLLH / Codex, 13/12/2026: thông báo cùng giao dịch ghi chuyên cần.
 CREATE OR REPLACE FUNCTION public.notify_unexcused_attendance() RETURNS trigger
 LANGUAGE plpgsql AS $attendance_alert$
@@ -743,6 +858,7 @@ $attendance_alert$;
 DROP TRIGGER IF EXISTS trg_attendance_notify_unexcused ON public.attendances;
 CREATE TRIGGER trg_attendance_notify_unexcused AFTER INSERT OR UPDATE OF status ON public.attendances
 FOR EACH ROW EXECUTE FUNCTION public.notify_unexcused_attendance();
+-- END PUBLIC BOOTSTRAP
 
 
 -- #############################################################################

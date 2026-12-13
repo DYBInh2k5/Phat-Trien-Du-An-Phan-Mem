@@ -520,7 +520,13 @@ app.post('/api/attendance/save', authenticateToken, staffRead, resolveTeachingCl
 // 6. Leave Requests Routes
 app.get('/api/leave-requests', authenticateToken, authorizeRoles('BGH','GVCN','HS','PH'), resolveOwnStudent, resolveGvcnClass, (req, res) => leaveRequestController.getLeaveRequests(req, res));
 app.post('/api/leave-requests', authenticateToken, authorizeRoles('HS','PH'), resolveOwnStudent, (req, res) => leaveRequestController.submitLeaveRequest(req, res));
-/** Đối chiếu lớp ghi trên đơn nghỉ với phân công chủ nhiệm. */
+/**
+ * Đối chiếu lớp ghi trên đơn nghỉ với lớp đã phân công cho GVCN.
+ * @param {import("express").Request} req - Yêu cầu có mã đơn và phạm vi lớp từ middleware.
+ * @param {import("express").Response} res - Phản hồi HTTP khi đơn ngoài phạm vi.
+ * @param {import("express").NextFunction} next - Chuyển tiếp khi được phép hoặc gặp lỗi truy vấn.
+ * @returns {Promise<import("express").Response|void>} Phản hồi từ chối hoặc chuyển tiếp yêu cầu.
+ */
 async function checkLeaveClass(req, res, next) {
   if (req.user.role !== 'GVCN') return next();
   try {

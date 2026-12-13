@@ -35,6 +35,9 @@ function findMemIdx(studentCode, className, attDate, period) {
   );
 }
 
+/**
+ * Truy cập bản ghi chuyên cần, phân biệt lượt đầu giờ và lượt theo tiết.
+ */
 export class AttendanceRepository {
   /**
    * Đếm buổi vắng theo ngày/buổi trong năm học hiện hành hoặc được chọn.

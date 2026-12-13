@@ -1,0 +1,10 @@
+**
+!database/
+!database/schema.sql
+!members/
+!members/member3_Backend_DB/
+!members/member3_Backend_DB/school-management-nodejs/
+!members/member3_Backend_DB/school-management-nodejs/package*.json
+!members/member3_Backend_DB/school-management-nodejs/server.js
+!members/member3_Backend_DB/school-management-nodejs/src/
+!members/member3_Backend_DB/school-management-nodejs/src/**

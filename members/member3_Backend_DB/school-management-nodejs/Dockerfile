@@ -1,21 +1,18 @@
-# Dockerfile for HTQLLH Node.js Express Clean Architecture Backend
+# Đóng gói backend Node.js và lược đồ PostgreSQL chuẩn từ thư mục gốc dự án.
+# Nhóm HTQLLH / Codex, cập nhật 13/12/2026.
 FROM node:18-alpine
 
 WORKDIR /app
 
-# Copy package files and install dependencies
-COPY package*.json ./
-RUN npm install --omit=dev
+COPY members/member3_Backend_DB/school-management-nodejs/package*.json ./
+RUN npm ci --omit=dev
 
-# Copy application source code
-COPY . .
+COPY members/member3_Backend_DB/school-management-nodejs/src ./src
+COPY members/member3_Backend_DB/school-management-nodejs/server.js ./server.js
+COPY database/schema.sql ./database/schema.sql
 
-# Expose port 8081
 EXPOSE 8081
-
-# Environment variables default
 ENV PORT=8081
 ENV NODE_ENV=production
 
-# Start application server
 CMD ["node", "server.js"]

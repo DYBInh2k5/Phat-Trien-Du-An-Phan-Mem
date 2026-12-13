@@ -21,8 +21,8 @@ services:
 
   backend-api:
     build:
-      context: ./members/member3_Backend_DB/school-management-nodejs
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: members/member3_Backend_DB/school-management-nodejs/Dockerfile
     container_name: htqllh_backend
     restart: always
     ports:

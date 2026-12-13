@@ -1,3 +1,6 @@
+/** Tầng giao diện React. Hiển thị lịch sử đơn nghỉ, cảnh báo chuyên cần và đọc ảnh minh chứng.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * Trình bày đơn nghỉ và cảnh báo chuyên cần từ API được phân quyền.
  * Giao diện React, Nhóm HTQLLH / Codex, 13/12/2026.

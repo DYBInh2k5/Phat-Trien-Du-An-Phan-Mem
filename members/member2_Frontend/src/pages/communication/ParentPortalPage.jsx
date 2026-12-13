@@ -97,6 +97,10 @@ export default function ParentPortalPage() {
   }, [revision]);
   useEffect(() => {
     // Quay lại tab sau khi BGH cập nhật quan hệ: đọc lại quyền trước khi hiện hồ sơ.
+    /**
+     * Yêu cầu tải lại liên kết khi người dùng quay lại cửa sổ.
+     * @returns {void}
+     */
     const validate = () => setRevision((n) => n + 1);
     window.addEventListener('focus', validate);
     return () => window.removeEventListener('focus', validate);
@@ -333,6 +337,11 @@ function ParentStudentPortal({ child }) {
   };
 
   // UC-PAR-06: Leave request
+  /**
+   * Gửi đơn nghỉ và tệp minh chứng cho hồ sơ con đang được chọn.
+   * @param {import("react").FormEvent<HTMLFormElement>} e - Sự kiện gửi đơn nghỉ.
+   * @returns {Promise<void>} Cập nhật trạng thái gửi và lịch sử đơn nghỉ.
+   */
   const handleLeaveSubmit = async (e) => {
     e.preventDefault();
     if (!leaveReason.trim() || leaveSubmitted) return;

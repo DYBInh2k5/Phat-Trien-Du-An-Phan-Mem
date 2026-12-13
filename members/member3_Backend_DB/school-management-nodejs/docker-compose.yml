@@ -20,7 +20,9 @@ services:
       retries: 5
 
   backend-api:
-    build: .
+    build:
+      context: ../../..
+      dockerfile: members/member3_Backend_DB/school-management-nodejs/Dockerfile
     container_name: htqllh_backend
     restart: always
     ports:

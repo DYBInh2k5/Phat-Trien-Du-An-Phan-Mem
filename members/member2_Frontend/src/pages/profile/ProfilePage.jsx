@@ -311,6 +311,10 @@ function ChangePasswordModal({ onClose }) {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Hiển thị hồ sơ cá nhân và các thao tác cập nhật được phép cho phiên đăng nhập.
+ * @returns {JSX.Element} Trang hồ sơ và tùy chọn tài khoản.
+ */
 export default function ProfilePage() {
   const { user, role, updateUser } = useAuth();
 

@@ -1,21 +1,26 @@
 /** Tầng truy cập dữ liệu PostgreSQL. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
-const { Client } = require('d:/HSU/2631Semester 1(2026-2027)/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/node_modules/pg');
+const { createRequire } = require('node:module');
+const { resolve } = require('node:path');
 
+const backendRequire = createRequire(resolve(__dirname, '../members/member3_Backend_DB/school-management-nodejs/package.json'));
+const { Client } = backendRequire('pg');
+
+/**
+ * Nạp dữ liệu minh họa sau khi lược đồ PostgreSQL chuẩn đã được áp dụng.
+ * @returns {Promise<void>} Hoàn tất khi ghi xong dữ liệu hoặc báo lỗi kết nối.
+ * @throws {Error} Khi thiếu DATABASE_URL hoặc kết nối PostgreSQL thất bại.
+ */
 async function populateFullNeonData() {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) throw new Error('Cần cấu hình DATABASE_URL để nạp dữ liệu mẫu.');
   const client = new Client({
-    connectionString: 'postgresql://neondb_owner:npg_rgyP6vbZsR7U@ep-wispy-rain-be6an41h-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require',
+    connectionString,
     ssl: { rejectUnauthorized: false }
   });
 
   await client.connect();
-  console.log('✅ Kết nối Neon PostgreSQL thành công. Bắt đầu bổ sung cấu trúc & nạp dữ liệu đầy đủ...');
-
-  // 1. Đảm bảo cấu trúc cột đầy đủ
-  await client.query(`
-    ALTER TABLE students ADD COLUMN IF NOT EXISTS conduct_rank VARCHAR(30) DEFAULT 'Tốt';
-    ALTER TABLE students ADD COLUMN IF NOT EXISTS avatar TEXT;
-  `);
-  console.log('✅ Đã cập nhật bổ sung cột conduct_rank và avatar vào bảng students.');
+  // Tập lệnh chỉ nạp dữ liệu. Lược đồ được quản lý trong database/schema.sql.
+  console.log('Đã kết nối PostgreSQL. Bắt đầu nạp dữ liệu mẫu.');
 
   // Hash của 123456
   const pass123456 = '$2a$10$FSxwXONhCEW5Gd/lW85We.8yc4nndH0ua7RbLzffFkpeifaWbbuoK';
@@ -256,7 +261,7 @@ async function populateFullNeonData() {
       await client.query(`
         INSERT INTO attendances (student_code, student_name, class_name, att_date, status, note)
         VALUES ($1, $2, $3, $4, $5, $6)
-        ON CONFLICT (student_code, class_name, att_date) DO UPDATE SET status = EXCLUDED.status, note = EXCLUDED.note
+        ON CONFLICT (student_code, class_name, att_date, period) DO UPDATE SET status = EXCLUDED.status, note = EXCLUDED.note
       `, [st.code, st.name, st.class, d, stt, nt]);
     }
   }
@@ -384,4 +389,7 @@ async function populateFullNeonData() {
   await client.end();
 }
 
-populateFullNeonData().catch(console.error);
+populateFullNeonData().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

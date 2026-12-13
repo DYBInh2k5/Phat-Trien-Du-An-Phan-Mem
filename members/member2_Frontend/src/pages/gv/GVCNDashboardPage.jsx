@@ -445,6 +445,10 @@ function fmtPoints(delta) {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Tải tổng quan của lớp chủ nhiệm, chuyên cần và danh sách cần xử lý.
+ * @returns {JSX.Element} Dashboard dành cho giáo viên chủ nhiệm.
+ */
 export default function GVCNDashboardPage() {
   const navigate = useNavigate();
 

@@ -75,18 +75,9 @@ function SkeletonBlock({ className = '' }) {
 }
 
 /**
- * KPI Card với icon màu, delta tăng/giảm, mini sparkline area chart.
- *
- * @param {{ label, value, icon, iconBg, iconColor, delta, deltaPositive, sparkData, unit }} props
- *   - label: nhãn chỉ số
- *   - value: giá trị hiển thị (string)
- *   - icon: tên Material Symbol
- *   - iconBg: class Tailwind màu nền icon (vd: 'bg-[#eff4ff]')
- *   - iconColor: class Tailwind màu icon (vd: 'text-[#2563eb]')
- *   - delta: chuỗi chênh lệch (vd: '+2.5%')
- *   - deltaPositive: boolean — true = xanh lá, false = đỏ
- *   - sparkData: Array<{v: number}> — dữ liệu sparkline
- *   - sparkColor: màu đường sparkline
+ * Hiển thị một chỉ số và biểu đồ xu hướng nhỏ khi có chuỗi dữ liệu.
+ * @param {Object} props - Nhãn, giá trị, biểu tượng, mức thay đổi và chuỗi dữ liệu.
+ * @returns {JSX.Element} Thẻ chỉ số tổng quan.
  */
 function KpiCardSparkline({ label, value, icon, iconBg, iconColor, delta, deltaPositive, sparkData = [], sparkColor = '#2563eb' }) {
   return (
@@ -223,6 +214,10 @@ function buildAcademicData(lowGpaStudents = [], totalStudents = 0) {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Tải số liệu và bố trí các khối tổng quan dành cho Ban Giám Hiệu.
+ * @returns {JSX.Element} Màn hình tổng quan BGH.
+ */
 export default function BGHDashboardPage() {
   const { user } = useAuth();
   const { label: semesterLabel } = useSemester();

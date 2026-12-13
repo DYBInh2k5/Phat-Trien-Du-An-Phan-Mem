@@ -32,6 +32,10 @@ export function createParentScope({ parentStudentRepo, paymentRepo, tuitionRepo 
     const checkout = route.match(/^POST \/api\/tuition\/(\d+)\/checkout$/);
     const orderRoute = route.match(/^GET \/api\/tuition\/payments\/([a-z0-9_-]+)\/status$/i);
     const claimsPayment = route === 'POST /api/tuition/payments/claim';
+    /**
+     * Trả lỗi khi một yêu cầu truy cập hồ sơ nằm ngoài các liên kết đã cấp.
+     * @returns {import("express").Response} Phản hồi HTTP 403.
+     */
     const reject = () => res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập dữ liệu này.' });
 
     if (!(scoped.has(route) || conduct || exam || receipt || checkout || orderRoute || claimsPayment)) return reject();

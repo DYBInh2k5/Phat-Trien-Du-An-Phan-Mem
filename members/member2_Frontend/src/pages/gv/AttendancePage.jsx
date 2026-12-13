@@ -129,6 +129,10 @@ function SummaryBar({ summary, total }) {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
+/**
+ * Cho giáo viên nhập điểm danh theo lớp, môn và tiết được phân công.
+ * @returns {JSX.Element} Màn hình điểm danh của giáo viên.
+ */
 export default function AttendancePage() {
   const { role, user, isRestoringSession } = useAuth();
   const term = useSemester();

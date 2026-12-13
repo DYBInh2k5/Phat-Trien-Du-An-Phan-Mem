@@ -1,3 +1,6 @@
+/** Tầng kiểm thử Node.js. Kiểm tra phạm vi hồ sơ và nghiệp vụ liên kết phụ huynh.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * Kiểm thử tích hợp kho phụ huynh trên PostgreSQL tạm và kiểm tra phạm vi phiên.
  * Tác giả: Nhóm HTQLLH / Codex, cập nhật 12/12/2026.
@@ -14,7 +17,17 @@ test('Các mã học sinh trong cùng request phải thống nhất', async () =
   } });
   const req = { user: { id: 1 }, method: 'GET', originalUrl: '/api/gradebook',
     query: { studentCode: 'A', studentId: 'B' }, get: () => undefined };
-  const res = { status(code) { assert.equal(code, 403); return this; }, json() {} };
+  const res = {
+    /**
+     * Xác nhận middleware trả mã cấm truy cập cho yêu cầu có mã học sinh mâu thuẫn.
+     * @param {number} code - Mã phản hồi HTTP.
+     * @returns {Object} Chính phản hồi giả để tiếp tục gọi json.
+     * @throws {AssertionError} Khi middleware trả mã khác 403.
+     */
+    status(code) { assert.equal(code, 403); return this; },
+    /** @returns {void} Bỏ qua thân phản hồi trong ca chỉ kiểm tra mã HTTP. */
+    json() {},
+  };
   await scope(req, res, () => assert.fail('Request mâu thuẫn phải bị từ chối'));
 });
 

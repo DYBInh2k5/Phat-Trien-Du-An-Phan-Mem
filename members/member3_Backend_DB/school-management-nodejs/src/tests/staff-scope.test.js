@@ -1,3 +1,6 @@
+/** Tầng kiểm thử Node.js. Xác nhận phạm vi tra cứu theo phân công của giáo viên.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * Kiểm thử tích hợp HTTP cho phân quyền trường học, webhook và thu hồi phiên.
  * Tầng kiểm thử backend · Nhóm dự án · cập nhật 13/12/2026.
@@ -40,7 +43,16 @@ test('Phân công giảng dạy, quyền phụ huynh, chữ ký thanh toán và 
   await pool.query('INSERT INTO students(student_code,full_name,class_name) VALUES($1,$1,$2)', [studentCode, className]);
   await pool.query('INSERT INTO schedule_templates(class_id,day_of_week,period,teacher_name) VALUES($1,1,1,$2)', [className, teacher]);
   const [gv, ph] = rows.map(user => jwt.sign({ ...user, tv: 0 }, process.env.JWT_SECRET, { expiresIn: '1m' }));
-  /** Gửi yêu cầu nghiệp vụ tới máy chủ thử nghiệm, dùng đúng phiên của từng vai trò. */
+  /**
+   * Gọi máy chủ kiểm thử bằng phiên tương ứng với vai trò của ca chạy.
+   * @param {string} path - Đường dẫn API tương đối.
+   * @param {string} token - Token của phiên thử nghiệm.
+   * @param {string} [method="GET"] - Phương thức HTTP.
+   * @param {string} [body] - JSON đã tuần tự hóa.
+   * @param {Object} [headers] - Các header bổ sung cho yêu cầu.
+   * @returns {Promise<Response>} Phản hồi từ máy chủ thử nghiệm.
+   * @throws {Error} Khi không gửi được yêu cầu.
+   */
   const request = (path, token, method = 'GET', body, headers = {}) => fetch(
     'http://127.0.0.1:' + server.address().port + '/api' + path,
     { method, body, headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json', ...headers } },

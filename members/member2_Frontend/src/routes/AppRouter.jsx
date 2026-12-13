@@ -1,3 +1,6 @@
+/** Tầng điều hướng React. Ghép tuyến ứng dụng với bố cục và quyền truy cập tương ứng.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -65,6 +68,10 @@ function PageLoadingFallback() {
   );
 }
 
+/**
+ * Ghép các tuyến xác thực, bố cục và trang nghiệp vụ với quyền truy cập tương ứng.
+ * @returns {JSX.Element} Cây điều hướng của ứng dụng.
+ */
 export default function AppRouter() {
   const { isAuthenticated, role } = useAuth();
 

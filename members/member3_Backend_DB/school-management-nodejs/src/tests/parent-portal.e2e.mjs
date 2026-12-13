@@ -1,3 +1,6 @@
+/** Tầng kiểm thử trình duyệt. Kiểm tra chuyển hồ sơ và thu hồi quyền ở cổng phụ huynh.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * Kiểm thử Chrome cho cổng phụ huynh, sử dụng API Express và PostgreSQL thử nghiệm.
  * Nhóm HTQLLH / Codex, 12/12/2026. Chạy từ thư mục gốc trên cụm dữ liệu dùng một lần.
@@ -49,6 +52,10 @@ try {
   await select.selectOption(codes[1]);
   await page.reload();
   assert.equal(await select.inputValue(), codes[1]);
+  /**
+   * Gọi API bảng điểm cho hồ sơ phụ huynh đang kiểm tra ở hai thời điểm cấp và thu hồi quyền.
+   * @returns {Promise<Response>} Phản hồi HTTP của bảng điểm.
+   */
   const grades = () => fetch(api + '/gradebook?studentCode=' + codes[1], { headers: { Authorization: 'Bearer ' + auth.token } });
   assert.equal((await grades()).status, 200);
   await repo.transaction(db => repo.changeLink(db, parent.id, codes[1], {}, 'unlink', actor));
