@@ -359,7 +359,7 @@ export default function ProfilePage() {
     if (form.fullName.trim().length > 100) return 'Họ tên không quá 100 ký tự.';
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))
       return 'Địa chỉ email không hợp lệ.';
-    if (form.phone && !/^[0-9+\s\-]{7,20}$/.test(form.phone.trim()))
+    if (form.phone && !/^[0-9+\s-]{7,20}$/.test(form.phone.trim()))
       return 'Số điện thoại không hợp lệ (7–20 chữ số).';
     return null;
   }
