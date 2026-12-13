@@ -1,4 +1,4 @@
-/** server.js — Cập nhật sổ điểm học kỳ, nhóm HTQLLH / Codex, 10/12/2026. */
+/** server.js — Composition Root hệ thống, nhóm HTQLLH / Codex, cập nhật 13/12/2026 khi hợp nhất phân quyền tuyến API. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -422,7 +422,13 @@ app.use('/api', createParentManagementRouter({
 }));
 
 // 2. Students Routes
-// Giới hạn truy vấn của GV theo phân công cố định hoặc lịch của tuần hiện tại.
+/**
+ * Giới hạn truy vấn của GVBM theo phân công cố định hoặc lịch của tuần hiện tại.
+ * @param {import('express').Request} req - Yêu cầu đã xác thực.
+ * @param {import('express').Response} res - Phản hồi HTTP.
+ * @param {import('express').NextFunction} next - Chuyển quyền điều khiển hoặc lỗi truy vấn.
+ * @returns {Promise<void>} Luồng tiếp tục sau khi xác định phạm vi lớp.
+ */
 async function resolveTeachingClasses(req, res, next) {
   if (req.user.role !== 'GV') return next();
   try {
@@ -456,7 +462,7 @@ app.use('/api/gradebook/reviews', createGradeReviewRouter({
 
 // 4. GradeBook Routes
 app.get('/api/gradebook', authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.getGradeBookPaginated(req, res));
-app.get('/api/gradebook/page-data', authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.getPageData(req, res));
+app.get('/api/gradebook/page-data', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), resolveGvcnClass, (req, res) => gradeBookController.getPageData(req, res));
 app.get('/api/gradebooks/annual-summary', authenticateToken, (req, res) => gradeBookController.getAnnualSummary(req, res));
 app.post('/api/gradebook/save', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), resolveGvcnClass, (req, res) => gradeBookController.saveGrades(req, res));
 app.post('/api/gradebook/save-spreadsheet', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), resolveGvcnClass, (req, res) => gradeBookController.saveSpreadsheet(req, res));
@@ -465,7 +471,13 @@ app.post('/api/gradebook/unlock', authenticateToken, authorizeRoles('BGH', 'GVCN
 app.post('/api/gradebook/send-report-email', authenticateToken, authorizeRoles('BGH', 'GVCN'), (req, res) => gradeBookController.sendReportEmail(req, res));
 
 // 5. Attendance Routes
-// Tra mã từ tài khoản trong DB. Không dùng họ tên có thể chỉnh sửa làm căn cứ cấp quyền.
+/**
+ * Tra hồ sơ học sinh từ mã liên kết với tài khoản đã xác thực.
+ * @param {import('express').Request} req - Yêu cầu đã xác thực.
+ * @param {import('express').Response} res - Phản hồi HTTP khi thiếu hồ sơ.
+ * @param {import('express').NextFunction} next - Chuyển quyền điều khiển hoặc lỗi truy vấn.
+ * @returns {Promise<void>} Hồ sơ được gắn vào yêu cầu trước khi tiếp tục.
+ */
 async function resolveOwnStudent(req, res, next) {
   if (req.user.role !== 'HS') return next();
   try {
@@ -543,8 +555,9 @@ app.put('/api/subjects/:id', authenticateToken, requireBGH, (req, res) => subjec
 app.delete('/api/subjects/:id', authenticateToken, requireBGH, (req, res) => subjectController.deleteSubject(req, res));
 
 // 9. Dashboard Routes
-app.get('/api/dashboard/bgh', authenticateToken, (req, res) => dashboardController.getBGHDashboard(req, res));
-app.get('/api/dashboard/gvcn', authenticateToken, (req, res) => dashboardController.getGVCNDashboard(req, res));
+// Giữ quyền đọc dashboard từ upstream và phạm vi duyệt đơn của GVCN.
+app.get('/api/dashboard/bgh', authenticateToken, requireBGH, (req, res) => dashboardController.getBGHDashboard(req, res));
+app.get('/api/dashboard/gvcn', authenticateToken, authorizeRoles('BGH', 'GVCN'), resolveGvcnClass, (req, res) => dashboardController.getGVCNDashboard(req, res));
 app.patch('/api/dashboard/gvcn/leave-requests/:id', authenticateToken, homeroomWrite, resolveGvcnClass, checkLeaveClass, (req, res) => dashboardController.processLeaveRequest(req, res));
 
 // 10. Schedule Routes

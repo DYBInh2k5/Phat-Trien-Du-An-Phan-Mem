@@ -49,10 +49,10 @@ export class ScheduleController {
         });
       }
 
-      // GVBM (GV): chỉ trả về lịch giảng dạy của chính giáo viên đó
+      // GVBM (GV): chỉ trả về lịch giảng dạy của chính giáo viên đó (JWT dùng field `name`)
       if (role === 'GV') {
         const data = await this.scheduleService.getTeacherSchedulePageData(
-          req.user?.fullName || req.user?.username,
+          req.user?.name || req.user?.fullName || req.user?.username,
           weekStart
         );
         return res.json({ success: true, ...data });
@@ -61,7 +61,9 @@ export class ScheduleController {
       // GVCN: chỉ được xem thời khóa biểu lớp mình chủ nhiệm
       let targetClassId = classId;
       if (role === 'GVCN') {
-        const ownedClass = req.gvcnClassName || req.user?.className;
+        const ownedClass = req.gvcnClassName && req.gvcnClassName !== '__NO_CLASS__'
+          ? req.gvcnClassName
+          : req.user?.className;
         if (!ownedClass) {
           return res.status(403).json({
             success: false,
@@ -160,18 +162,27 @@ export class ScheduleController {
       const role = req.user?.role;
       const { classId } = req.query;
 
-      // HS và PH dùng /api/student/schedule
+      // HS và PH: cho phép xem lịch học của đúng lớp mình trên StudentSchedulePage
       if (role === 'HS' || role === 'PH') {
-        return res.status(403).json({
-          success: false,
-          message: 'Bạn không có quyền truy cập lịch mẫu của lớp khác.',
-        });
+        const ownClass = req.user?.className;
+        if (ownClass && classId && classId !== ownClass) {
+          return res.status(403).json({
+            success: false,
+            message: `Bạn chỉ được xem thời khóa biểu lớp ${ownClass}.`,
+          });
+        }
+        const safeClass = ownClass || classId;
+        if (!safeClass) {
+          return res.status(400).json({ success: false, message: 'Thiếu tham số classId' });
+        }
+        const templates = await this.scheduleService.getTemplatesByClass(safeClass);
+        return res.json({ success: true, templates, scope: 'STUDENT' });
       }
 
-      // GVBM (GV): chỉ trả về các tiết do chính giáo viên này giảng dạy ở các lớp
+      // GVBM (GV): chỉ trả về các tiết do chính giáo viên này giảng dạy (JWT dùng field `name`)
       if (role === 'GV') {
         const templates = await this.scheduleService.getTemplatesByTeacher(
-          req.user?.fullName || req.user?.username
+          req.user?.name || req.user?.fullName || req.user?.username
         );
         return res.json({ success: true, templates, scope: 'TEACHER' });
       }
@@ -179,7 +190,9 @@ export class ScheduleController {
       // GVCN: chỉ được xem thời khóa biểu lớp mình chủ nhiệm
       let targetClassId = classId;
       if (role === 'GVCN') {
-        const ownedClass = req.gvcnClassName || req.user?.className;
+        const ownedClass = req.gvcnClassName && req.gvcnClassName !== '__NO_CLASS__'
+          ? req.gvcnClassName
+          : req.user?.className;
         if (!ownedClass) {
           return res.status(403).json({
             success: false,

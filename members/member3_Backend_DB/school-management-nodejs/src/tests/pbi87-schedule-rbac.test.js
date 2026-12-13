@@ -117,13 +117,17 @@ describe('PBI-87: Phân quyền phạm vi Thời khóa biểu (GVBM / GVCN / HS 
     assert.equal(res.body.success, false);
   });
 
-  it('HS / PH bị chặn 403 trên API quản trị TKB', async () => {
-    const req = { user: { role: 'HS' }, query: { classId: '10A1' } };
-    const res = createMockRes();
-    await controller.getTemplates(req, res);
+  it('HS bị chặn 403 khi xem TKB lớp khác, nhưng được xem đúng lớp mình', async () => {
+    const reqOther = { user: { role: 'HS', className: '10A1' }, query: { classId: '12A1' } };
+    const resOther = createMockRes();
+    await controller.getTemplates(reqOther, resOther);
+    assert.equal(resOther.statusCode, 403);
 
-    assert.equal(res.statusCode, 403);
-    assert.equal(res.body.success, false);
+    const reqOwn = { user: { role: 'HS', className: '10A1' }, query: { classId: '10A1' } };
+    const resOwn = createMockRes();
+    await controller.getTemplates(reqOwn, resOwn);
+    assert.equal(resOwn.statusCode, 200);
+    assert.equal(resOwn.body.scope, 'STUDENT');
   });
 
   it('BGH được xem toàn bộ TKB các lớp và giáo viên', async () => {
