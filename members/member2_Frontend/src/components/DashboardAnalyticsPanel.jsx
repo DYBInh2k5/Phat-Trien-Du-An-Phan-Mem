@@ -1,11 +1,12 @@
 /**
  * Trình bày thống kê và hoạt động của Ban Giám Hiệu và giáo viên ở tầng giao diện React.
- * Nhóm HTQLLH / Codex, 13/12/2026.
+ * Nhóm HTQLLH / Codex, 13/12/2026. Tách chuyên cần từng ngày cho BGH.
  */
 import { useId } from 'react';
 import {
-  Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
+import WeeklyAttendanceChart from './WeeklyAttendanceChart.jsx';
 
 const currency = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
 const compactAmount = new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 });
@@ -80,12 +81,13 @@ function AnalyticsCardHeader({ title, icon, description }) {
  * @returns {JSX.Element} Biểu đồ, chú giải hoặc trạng thái chưa có dữ liệu.
  */
 function AnalyticsChart({ rows = [], isFees = false, compactEmpty = false }) {
+  const gradientId = `weekly-attendance-${useId().replace(/:/g, '')}`;
   const title = isFees ? 'Thu học phí theo tháng' : 'Chuyên cần theo tuần';
   const valueKey = isFees ? 'amount' : 'rate';
   const periodKey = isFees ? 'month' : 'week';
   const label = isFees ? 'Học phí đã thu' : 'Tỉ lệ chuyên cần';
   const color = isFees ? '#0f766e' : '#2563eb';
-  const Chart = isFees ? BarChart : LineChart;
+  const Chart = isFees ? BarChart : AreaChart;
 
   // SQL trả null khi tuần chưa có điểm danh. Giá trị 0 vẫn là một điểm hợp lệ.
   const hasValues = rows.some((row) => Number.isFinite(row[valueKey]));
@@ -99,6 +101,14 @@ function AnalyticsChart({ rows = [], isFees = false, compactEmpty = false }) {
             <ResponsiveContainer width="100%" minWidth={0} height={200}>
               {/* Chừa chỗ cho nhãn ngày ở rìa phải và nhãn tiền bên trái. */}
               <Chart data={rows} margin={{ top: 8, right: 24, left: 0, bottom: 0 }}>
+                {!isFees && (
+                  <defs>
+                    <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={color} stopOpacity={0.25} />
+                      <stop offset="95%" stopColor={color} stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                )}
                 <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
                 <XAxis
                   {...axisStyle}
@@ -129,7 +139,9 @@ function AnalyticsChart({ rows = [], isFees = false, compactEmpty = false }) {
                 {isFees ? (
                   <Bar dataKey={valueKey} fill={color} maxBarSize={34} radius={[4, 4, 0, 0]} isAnimationActive={false} />
                 ) : (
-                  <Line dataKey={valueKey} stroke={color} strokeWidth={2} dot={{ r: 3, fill: '#fff' }} activeDot={{ r: 5 }} isAnimationActive={false} />
+                  // Ngắt đường và vùng tô ở tuần chưa ghi nhận, giữ điểm chuyên cần 0%.
+                  <Area dataKey={valueKey} stroke={color} strokeWidth={2} fill={`url(#${gradientId})`}
+                    baseValue={0} connectNulls={false} dot={{ r: 3, fill: '#fff' }} activeDot={{ r: 5 }} isAnimationActive={false} />
                 )}
               </Chart>
             </ResponsiveContainer>
@@ -195,7 +207,7 @@ function AnalyticsFeed({ rows = [], isActivity = false }) {
 /**
  * Bố trí card chuyên cần, thông báo và hoạt động trên các Dashboard nghiệp vụ.
  * @param {Object} props - Kết quả thống kê và trạng thái lỗi khi tải.
- * @param {boolean} [props.showFees=false] - Hiển thị biểu đồ học phí trong Dashboard BGH.
+ * @param {boolean} [props.showFees=false] - Dùng bố cục BGH với chuyên cần từng ngày và học phí.
  * @returns {JSX.Element} Khối thống kê theo kỳ, tự đổi số cột khi không đủ chỗ.
  */
 export default function DashboardAnalyticsPanel({ data, error, showFees = false }) {
@@ -206,7 +218,12 @@ export default function DashboardAnalyticsPanel({ data, error, showFees = false 
       {data ? (
         <>
           <div className={gridClass}>
-            <AnalyticsChart rows={data.attendanceTrend} compactEmpty={!showFees} />
+            {showFees ? (
+              <article className={cardClass} aria-label="Chuyên cần theo tuần">
+                <AnalyticsCardHeader title="Chuyên cần theo tuần" icon="calendar_month" description="Tỷ lệ chuyên cần từng ngày học" />
+                <WeeklyAttendanceChart />
+              </article>
+            ) : <AnalyticsChart rows={data.attendanceTrend} compactEmpty />}
             {showFees && <AnalyticsChart rows={data.feeCollectionTrend} isFees />}
           </div>
           <div className={showFees ? gridClass : gridClass + ' items-start'}>
