@@ -405,9 +405,9 @@ const sensitiveWriteLimiter = rateLimit({
 });
 
 // 2. Students Routes
-app.get('/api/students', authenticateToken, resolveGvcnClass, (req, res) => studentController.getStudentsPaginated(req, res));
+app.get('/api/students', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), resolveGvcnClass, (req, res) => studentController.getStudentsPaginated(req, res));
 app.post('/api/students/promote', sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => studentController.promoteStudents(req, res));
-app.get('/api/students/:id', authenticateToken, resolveGvcnClass, (req, res) => studentController.getStudentById(req, res));
+app.get('/api/students/:id', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), resolveGvcnClass, (req, res) => studentController.getStudentById(req, res));
 app.post('/api/students/import', authenticateToken, requireBGH, (req, res) => studentController.importStudents(req, res));
 app.post('/api/students', authenticateToken, resolveGvcnClass, (req, res) => studentController.createStudent(req, res));
 app.put('/api/students/:id', authenticateToken, resolveGvcnClass, (req, res) => studentController.updateStudent(req, res));
@@ -426,7 +426,7 @@ app.use('/api/gradebook/reviews', createGradeReviewRouter({
 
 // 4. GradeBook Routes
 app.get('/api/gradebook', authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.getGradeBookPaginated(req, res));
-app.get('/api/gradebook/page-data', authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.getPageData(req, res));
+app.get('/api/gradebook/page-data', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), resolveGvcnClass, (req, res) => gradeBookController.getPageData(req, res));
 app.get('/api/gradebooks/annual-summary', authenticateToken, (req, res) => gradeBookController.getAnnualSummary(req, res));
 app.post('/api/gradebook/save', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), resolveGvcnClass, (req, res) => gradeBookController.saveGrades(req, res));
 app.post('/api/gradebook/save-spreadsheet', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), resolveGvcnClass, (req, res) => gradeBookController.saveSpreadsheet(req, res));
@@ -435,7 +435,7 @@ app.post('/api/gradebook/unlock', authenticateToken, authorizeRoles('BGH', 'GVCN
 app.post('/api/gradebook/send-report-email', authenticateToken, authorizeRoles('BGH', 'GVCN'), (req, res) => gradeBookController.sendReportEmail(req, res));
 
 // 5. Attendance Routes
-app.get('/api/attendance', authenticateToken, resolveGvcnClass, (req, res) => attendanceController.getAttendance(req, res));
+app.get('/api/attendance', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), resolveGvcnClass, (req, res) => attendanceController.getAttendance(req, res));
 app.get('/api/attendance/summary', authenticateToken, (req, res) => attendanceController.getAttendanceSummary(req, res));
 app.post('/api/attendance/save', authenticateToken, resolveGvcnClass, (req, res) => attendanceController.saveAttendance(req, res));
 
@@ -474,8 +474,8 @@ app.put('/api/subjects/:id', authenticateToken, requireBGH, (req, res) => subjec
 app.delete('/api/subjects/:id', authenticateToken, requireBGH, (req, res) => subjectController.deleteSubject(req, res));
 
 // 9. Dashboard Routes
-app.get('/api/dashboard/bgh', authenticateToken, (req, res) => dashboardController.getBGHDashboard(req, res));
-app.get('/api/dashboard/gvcn', authenticateToken, (req, res) => dashboardController.getGVCNDashboard(req, res));
+app.get('/api/dashboard/bgh', authenticateToken, requireBGH, (req, res) => dashboardController.getBGHDashboard(req, res));
+app.get('/api/dashboard/gvcn', authenticateToken, authorizeRoles('BGH', 'GVCN'), resolveGvcnClass, (req, res) => dashboardController.getGVCNDashboard(req, res));
 app.patch('/api/dashboard/gvcn/leave-requests/:id', authenticateToken, (req, res) => dashboardController.processLeaveRequest(req, res));
 
 // 10. Schedule Routes

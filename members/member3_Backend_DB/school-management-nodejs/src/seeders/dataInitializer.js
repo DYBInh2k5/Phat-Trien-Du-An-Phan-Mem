@@ -117,7 +117,7 @@ export async function seedDemoData() {
     // 2. DANH MỤC LỚP HỌC (SCHOOL_CLASSES) - ĐỦ 3 KHỐI 10, 11, 12
     // --------------------------------------------------------------------------
     const classes = [
-      { className: '10A1', gradeLevel: 10, gvcnName: 'Lê Minh Châu', gvcnUsername: 'gvcn01' },
+      { className: '10A1', gradeLevel: 10, gvcnName: 'Lê Minh Châu', gvcnUsername: 'gvcn.10a1' },
       { className: '10A2', gradeLevel: 10, gvcnName: 'Phạm Thị Dung', gvcnUsername: 'gvcn.10a2' },
       { className: '11B1', gradeLevel: 11, gvcnName: 'Hoàng Văn Em', gvcnUsername: 'gvcn.11b1' },
       { className: '12A1', gradeLevel: 12, gvcnName: 'Trần Thị Mai', gvcnUsername: 'gvcn.12a1' },
