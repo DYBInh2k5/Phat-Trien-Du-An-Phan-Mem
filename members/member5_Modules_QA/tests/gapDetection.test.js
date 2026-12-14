@@ -309,12 +309,13 @@ const CHECKS = [
     present: () => /requireBGH/.test(serverRouteLine('post', '/api/reports/bgh/lock-all')),
   },
   {
-    id: 'G37', jira: 'KAN-199 / PBI-81', name: 'POST /api/gradebook/lock chặn HS/PH',
-    where: 'server.js — authorizeRoles(\'BGH\', \'GVCN\', \'GV\') và không có HS/PH',
-    why: 'Khóa sổ môn học thuộc giáo viên; HS/PH chỉ được đọc.',
+    id: 'G37', jira: 'KAN-199 / PBI-81', name: 'POST /api/gradebook/lock chặn GV/HS/PH',
+    where: 'server.js — authorizeRoles(\'BGH\', \'GVCN\'), không có GV/HS/PH',
+    why: 'Khóa sổ môn học thuộc về giáo viên chủ nhiệm và BGH; GV bộ môn / HS / PH chỉ được đọc.',
     present: () => {
       const line = serverRouteLine('post', '/api/gradebook/lock');
-      return /authorizeRoles\('BGH',\s*'GVCN',\s*'GV'\)/.test(line) && !/'(HS|PH)'/.test(line);
+      // Chính sách hiện hành (14/12/2026): chỉ BGH và GVCN được chốt sổ môn học.
+      return /authorizeRoles\('BGH',\s*'GVCN'\)/.test(line) && !/'(GV|HS|PH)'/.test(line);
     },
   },
   {

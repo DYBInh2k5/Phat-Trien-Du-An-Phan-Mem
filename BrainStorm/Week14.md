@@ -61,7 +61,7 @@ mất khi refactor mà không ai phát hiện.
 | `POST /api/reports/bgh/approve` | `requireBGH` | Ký duyệt sổ điểm một lớp |
 | `POST /api/reports/bgh/lock-all` | `requireBGH` | Khóa sổ toàn trường |
 | `POST /api/reports/bgh/approve-unlock` | `requireBGH` | Duyệt yêu cầu mở khóa |
-| `POST /api/gradebook/lock` | `BGH` / `GVCN` / `GV` | Không mở cho HS/PH |
+| `POST /api/gradebook/lock` | `BGH` / `GVCN` | GV bộ môn / HS / PH bị chặn |
 | `GET /api/cron/daily-alerts` | `CRON_SECRET` hoặc JWT BGH | `verifyCronOrBGH` |
 | `GET /api/gradebooks/annual-summary` | JWT hợp lệ | Tổng kết Cả năm TT22 |
 
@@ -74,11 +74,11 @@ có xét cả môn đánh giá bằng nhận xét Đ/CĐ.
 | Bộ kiểm thử | Kết quả |
 | :--- | :--- |
 | `npm run test:qa` (Unit/Integration) | **302 / 302 PASS** · 0 FAIL · 0 SKIP |
-| `npm run test:playwright` (E2E) | **31 / 31 PASS** |
-| `npm run test:gaps` (phát hiện khoảng trống) | 42 mục — **30 OK / 12 thiếu** |
+| `npm run test:playwright` (E2E) | **32 / 32 PASS** |
+| `npm run test:gaps` (phát hiện khoảng trống) | 42 mục — **31 OK / 11 thiếu** |
 | `npm run build` (frontend) | PASS |
 
-Bộ QA tăng từ 261 → **302 ca**; Playwright từ 23 → **31 ca** (thêm spec `08-rbac-hardened.spec.js`).
+Bộ QA tăng từ 261 → **302 ca**; Playwright từ 23 → **32 ca** (thêm spec `08-rbac-hardened.spec.js`).
 
 ### 4. Khoảng trống ghi nhận (chưa xử lý — thuộc member2/3/4)
 - **G40**: API `/api/gradebooks/annual-summary` đã có nhưng **chưa màn hình nào hiển thị**

@@ -1,4 +1,4 @@
-﻿# TÀI LIỆU KIỂM THỬ TỰ ĐỘNG — MEMBER 5
+# TÀI LIỆU KIỂM THỬ TỰ ĐỘNG — MEMBER 5
 
 ```
 ================================================================================
@@ -182,7 +182,7 @@ Endpoint được khóa hồi quy:
 | `POST /api/reports/bgh/approve` | `requireBGH` | Ký duyệt sổ điểm một lớp |
 | `POST /api/reports/bgh/lock-all` | `requireBGH` | Khóa sổ toàn trường |
 | `POST /api/reports/bgh/approve-unlock` | `requireBGH` | Duyệt yêu cầu mở khóa |
-| `POST /api/gradebook/lock` | `BGH`/`GVCN`/`GV` | Không mở cho HS/PH |
+| `POST /api/gradebook/lock` | `BGH`/`GVCN` | Không mở cho GV/HS/PH |
 | `GET /api/cron/daily-alerts` | `CRON_SECRET` hoặc JWT BGH | `verifyCronOrBGH` |
 | `GET /api/gradebooks/annual-summary` | JWT hợp lệ | Tổng kết Cả năm TT22 |
 

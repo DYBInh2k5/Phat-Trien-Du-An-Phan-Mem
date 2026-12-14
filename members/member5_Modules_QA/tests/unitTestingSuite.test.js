@@ -1196,10 +1196,13 @@ export function runSystemUnitTests() {
     /requireBGH/.test(reportLockAllLine), true);
   assertEqual('Test 50e: POST /api/reports/bgh/approve-unlock yêu cầu Ban Giám Hiệu',
     /requireBGH/.test(reportUnlockLine), true);
-  assertEqual('Test 50f: POST /api/gradebook/lock chỉ cho BGH/GVCN/GV',
-    /authorizeRoles\('BGH',\s*'GVCN',\s*'GV'\)/.test(gradeLockLine), true);
-  assertEqual('Test 50g: POST /api/gradebook/lock không mở cho HS/PH',
-    /'(HS|PH)'/.test(gradeLockLine), false);
+  // LƯU Ý (14/12/2026): main đã siết thêm — /api/gradebook/lock chỉ còn
+  // BGH và GVCN (GV bị loại), khớp quy định "chỉ giáo viên chủ nhiệm được
+  // chốt sổ môn học của lớp mình". Test khóa lại chính sách mới này.
+  assertEqual('Test 50f: POST /api/gradebook/lock chỉ cho BGH/GVCN',
+    /authorizeRoles\('BGH',\s*'GVCN'\)/.test(gradeLockLine), true);
+  assertEqual('Test 50g: POST /api/gradebook/lock không mở cho GV/HS/PH',
+    /'(GV|HS|PH)'/.test(gradeLockLine), false);
   assertEqual('Test 50h: GET /api/cron/daily-alerts dùng verifyCronOrBGH',
     /verifyCronOrBGH/.test(cronLine), true);
   assertEqual('Test 50i: verifyCronOrBGH có nhánh CRON_SECRET cho Vercel Cron',
@@ -1213,7 +1216,8 @@ export function runSystemUnitTests() {
   // Dùng rbacMiddleware.js của member4 (không dựng lại logic) để xác nhận
   // HS/PH/GVCN không thể chạm vào các thao tác quản trị.
   const bghOnlyQA = authorizeRoles('BGH');
-  const gradeLockQA = authorizeRoles('BGH', 'GVCN', 'GV');
+  // Khớp chính sách hiện hành trên main: khóa sổ môn học = BGH + GVCN.
+  const gradeLockQA = authorizeRoles('BGH', 'GVCN');
 
   assertEqual('Test 51a: HS gọi thao tác chỉ-BGH → 403',
     callMiddlewareQA(bghOnlyQA, { user: { role: ROLES.HS } }).status, 403);
@@ -1233,8 +1237,8 @@ export function runSystemUnitTests() {
     callMiddlewareQA(gradeLockQA, { user: { role: ROLES.PH } }).status, 403);
   assertEqual('Test 51i: GVCN được khóa sổ môn học lớp mình → đi tiếp',
     callMiddlewareQA(gradeLockQA, { user: { role: ROLES.GVCN } }).nextCalled, true);
-  assertEqual('Test 51j: GV được khóa sổ môn học → đi tiếp',
-    callMiddlewareQA(gradeLockQA, { user: { role: ROLES.GV } }).nextCalled, true);
+  assertEqual('Test 51j: GV (bộ môn) KHÔNG được khóa sổ môn học → 403',
+    callMiddlewareQA(gradeLockQA, { user: { role: ROLES.GV } }).status, 403);
 
   // ─── Test 52 — KAN-199: Bộ gap detection phải phủ các endpoint mới ───────
   // Bảo đảm báo cáo khoảng trống (gapDetection.test.js) không bị bỏ quên khi
