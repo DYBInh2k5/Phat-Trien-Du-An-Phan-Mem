@@ -1,4 +1,4 @@
-# Tiến Độ & Lộ Trình Thực Hiện Dự Án HTQLLH (Timeline & Roadmap)
+﻿# Tiến Độ & Lộ Trình Thực Hiện Dự Án HTQLLH (Timeline & Roadmap)
 
 Dự án: **Hệ thống Quản lý Lớp học & Học vụ (HTQLLH / School Management System)**  
 Môn học: **Phát triển dự án phần mềm (SW320DV01)** - Đại học Hoa Sen (HSU)  
@@ -35,7 +35,7 @@ Trưởng nhóm & Quản lý: **Võ Duy Bình (PM / Lead BA)**
 | **Tuần 11**<br>(23/11 - 29/11/2026) | **HOÀN THÀNH**: Live API Security Audit phát hiện 7 lỗ hổng BOLA/RBAC; Tích hợp Gmail SMTP Nodemailer biên lai học phí + quên mật khẩu (PBI-37); VietQR Demo Sandbox camera scan (PBI-38); Tạo PBI-40→44 đầy đủ trên Jira KAN-157→161 + ClickUp + Trello; **319/319 Unit Tests PASS (100% Xanh)** & **Live E2E Verification PASS (100%)** | [Week11.md](BrainStorm/Week11.md) | **HOÀN THÀNH TOÀN DIỆN (100% XANH)** | Huỳnh Trung Tính, Võ Hoàng Sơn & Cả nhóm |
 | **Tuần 12**<br>(30/11 - 06/12/2026) | **ĐANG THỰC HIỆN**: Đóng gói Docker, Docker Compose & CI/CD GitHub Actions; Vá BOLA/RBAC (PBI-40); CRUD Học sinh + Excel Import/Export (PBI-41); Import Excel Gradebook (PBI-42); CRUD Học phí + Excel (PBI-43); CRUD Lớp/Môn + Xuất Excel Chuyên cần (PBI-44); Release Tag v1.0.0 (PBI-39) | [Week12.md](BrainStorm/Week12.md) | **ĐANG THỰC HIỆN** | Cả nhóm |
 | **Tuần 13**<br>(07/12 - 13/12/2026) | Báo cáo Thẩm định Kỹ thuật & Nghiệm thu Người dùng UAT Toàn diện (43 Use Cases) | [Week13.md](BrainStorm/Week13.md) | **KẾ HOẠCH** | Nguyễn Minh Quốc Bảo (Tester) & Võ Duy Bình |
-| **Tuần 14**<br>(14/12 - 20/12/2026) | Đóng gói Bản phát hành Release v1.0 & Cẩm nang Hướng dẫn Sử dụng (User Manual) | [Week14.md](BrainStorm/Week14.md) | **KẾ HOẠCH** | Võ Duy Bình (PM) & Cả nhóm |
+| **Tuần 14**<br>(14/12 - 20/12/2026) | Đóng gói Bản phát hành Release v1.0 & Cẩm nang Hướng dẫn Sử dụng (User Manual) | [Week14.md](BrainStorm/Week14.md) | **ĐANG THỰC HIỆN** | Võ Duy Bình (PM) & Cả nhóm |
 | **Tuần 15**<br>(21/12 - 27/12/2026) | **TỔNG KẾT & HOÀN THIỆN TOÀN DIỆN SẢN PHẨM (PRODUCTION-READY)**: CRUD Học sinh + Excel Import/Export, Pagination Server-side, Layout Navy HSU Enterprise, BGH Dashboard Recharts, AuditLogsPage, ProfilePage, ErrorBoundary, Notifications Broadcast, Điểm danh 2 cấp UAT-06, Đánh giá KPI 5 Thành viên (100% Hoàn thành), Kịch bản Thuyết trình Đồ án, Nâng cấp CSDL Schema v2 Enterprise 26 bảng 3NF (Member 4) & Đồng bộ chuẩn hóa 84 Issues/Epics trên Jira Cloud KAN bằng REST API | [Week15.md](BrainStorm/Week15.md) | **HOÀN THÀNH (100% PASS)** | Toàn thể 5 thành viên nhóm |
 
 ---
@@ -73,6 +73,7 @@ Ngày 13/12/2026, hợp nhất trên `pr/my-contributions`: hoàn thiện BGH du
 13. **Tuần 13 (Nghiệm thu UAT)**: Thẩm định toàn diện 43 Use Cases đạt kết quả Pass 100%.
 14. **Tuần 14 (Release Packaging & Hướng dẫn Sử dụng)**: Đóng gói Release v1.0, biên soạn `docs/DEPLOYMENT_GUIDE.md` và `docs/API_SPECIFICATION.md`.
 15. **Tuần 15 (Tổng kết Đồ án, Hoàn thiện Sản phẩm, Tích hợp Playwright & Đề xuất Nâng cấp CSDL Schema v2)**: CRUD Học sinh + Excel Import/Export, Pagination Server-side, Layout Navy HSU Enterprise, BGH Dashboard Recharts, AuditLogsPage, ProfilePage, ErrorBoundary, Notifications Broadcast, Điểm danh 2 cấp UAT-06, Đánh giá KPI 5 thành viên (20% mỗi người - 100% hoàn thành), bộ kiểm thử Playwright E2E độc lập (23/23 tests pass 100%), đề xuất nâng cấp CSDL Schema v2 3NF (26 bảng, UUIDv7, Append-only Audit, 8 Views Thông tư 22) và hoàn thiện báo cáo cuối kỳ.
+16. **Tuần 14 (Hồi quy KAN-199 / PBI-81)**: Member 5 (Nguyễn Minh Quốc Bảo) bổ sung 41 ca hồi quy trong `unitTestingSuite.test.js` (Test 48–52: công thức ĐTBmcn Cả năm TT22, xếp loại Điều 9, hợp đồng RBAC trên `server.js`, hành vi middleware 5 vai trò), thêm G33–G42 cho `gapDetection.test.js` và 8 ca E2E mới trong `playwright/specs/08-rbac-hardened.spec.js`. Kết quả: QA **302/302 PASS**, Playwright **31/31 PASS**, gap detection **30 OK / 12 thiếu**.
 
 ---
 
