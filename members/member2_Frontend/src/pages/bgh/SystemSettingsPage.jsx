@@ -24,6 +24,7 @@ import {
   updateUser,
   deactivateUser,
   deleteUser,
+  resetUserPasswordByAdmin,
   fetchPermissions,
   savePermissions,
   fetchClasses,
@@ -125,7 +126,7 @@ function SkeletonRow({ cols = 6 }) {
  * @param {Object} props - Danh sách tài khoản, trạng thái tải và các hàm xử lý thêm, sửa, vô hiệu hóa, xóa.
  * @returns {JSX.Element} Bảng tài khoản có phân trang.
  */
-function UsersTab({ accounts, loading, onAdd, onEdit, onDeactivate, onDelete }) {
+function UsersTab({ accounts, loading, onAdd, onEdit, onDeactivate, onDelete, onResetPassword }) {
   // Giới hạn trang khi tài khoản cuối trang bị xóa.
   const [requestedPage, setPage] = useState(1);
   const page = Math.min(requestedPage, Math.ceil(accounts.length / PAGE_SIZE) || 1);
@@ -169,6 +170,23 @@ function UsersTab({ accounts, loading, onAdd, onEdit, onDeactivate, onDelete }) 
       cellClassName: 'text-center',
       render: (v) => (
         <StatusBadge status={v ? 'active' : 'inactive'} label={v ? 'Hoạt động' : 'Vô hiệu'} />
+      ),
+    },
+    {
+      key: '_security',
+      header: 'Bảo mật',
+      className: 'text-center',
+      cellClassName: 'text-center',
+      render: (_v, row) => (
+        <button
+          type="button"
+          onClick={() => onResetPassword(row)}
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#bfdbfe] text-[#1d4ed8] bg-[#eff6ff] text-label-sm font-medium hover:bg-[#dbeafe] transition-colors"
+          title="Đặt lại mật khẩu tài khoản này"
+        >
+          <span className="material-symbols-outlined text-[14px]">lock_reset</span>
+          Đặt lại MK
+        </button>
       ),
     },
     {
@@ -1271,6 +1289,23 @@ export default function SystemSettingsPage() {
     }
   }, []);
 
+  // ── Reset Password by BGH (PBI-113) ─────────────────────────────────────
+  const handleResetPassword = useCallback(async (user) => {
+    const newPass = window.prompt(`Nhập mật khẩu mới cho "${user.name}" (${user.username}) (tối thiểu 6 ký tự):`, '123456');
+    if (newPass === null) return;
+    if (newPass.trim().length < 6) {
+      setError('Mật khẩu mới phải có ít nhất 6 ký tự.');
+      return;
+    }
+    try {
+      await resetUserPasswordByAdmin(user.id, newPass.trim());
+      setError(null);
+      window.alert(`Đã đặt lại mật khẩu cho ${user.username} thành công.`);
+    } catch (err) {
+      setError(err.message || 'Đặt lại mật khẩu thất bại.');
+    }
+  }, []);
+
   // ── Delete ────────────────────────────────────────────────────────────────
   const handleDelete = useCallback(async (user) => {
     if (!window.confirm(`Xác nhận xóa tài khoản "${user.name}" (${user.username})? Hành động này không thể hoàn tác.`)) return;
@@ -1334,6 +1369,7 @@ export default function SystemSettingsPage() {
           onEdit={openEditModal}
           onDeactivate={handleDeactivate}
           onDelete={handleDelete}
+          onResetPassword={handleResetPassword}
         />
       )}
       {activeTab === 'permissions' && (

@@ -391,4 +391,43 @@ export class StudentService {
       updated,
     };
   }
+
+  /**
+   * Lấy danh sách học sinh đã xóa mềm trong Thùng rác (PBI-106)
+   * @async
+   * @returns {Promise<Array<Object>>}
+   */
+  async getDeletedStudents() {
+    return this.studentRepo.findDeleted();
+  }
+
+  /**
+   * Khôi phục học sinh đã xóa mềm và ghi nhận Audit Log (PBI-106)
+   * @async
+   * @param {number|string} id - ID hoặc mã học sinh
+   * @param {Object} [actor] - Thông tin người thực hiện
+   * @returns {Promise<Object>} Hồ sơ học sinh sau khi khôi phục
+   * @throws {Error} Khi không tìm thấy học sinh trong thùng rác
+   */
+  async restoreStudent(id, actor = {}) {
+    const restored = await this.studentRepo.restoreById(id);
+    if (!restored) {
+      const err = new Error('Không tìm thấy học sinh đã xóa để khôi phục.');
+      err.code = 'NOT_FOUND';
+      throw err;
+    }
+    if (this.auditLogger?.log) {
+      this.auditLogger.log({
+        action: 'RESTORE_STUDENT',
+        user: actor.username || 'bgh',
+        role: actor.role || 'BGH',
+        entity: 'students',
+        entityId: String(id),
+        previousValue: { status: 'INACTIVE' },
+        newValue: { status: 'ACTIVE', deleted_at: null },
+        ipAddress: actor.ipAddress || '127.0.0.1',
+      });
+    }
+    return restored;
+  }
 }

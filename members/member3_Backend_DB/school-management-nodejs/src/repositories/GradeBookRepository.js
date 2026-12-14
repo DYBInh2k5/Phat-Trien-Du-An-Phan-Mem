@@ -411,11 +411,12 @@ export class GradeBookRepository {
       const params = [
         gb.scoreOral, gb.score15m, gb.score1Hour, gb.scoreMidTerm, gb.scoreFinalTerm,
         gb.averageScore, gb.gradeLetter, gb.status || 'APPROVED', gb.id,
-        gb.scoreOral2 ?? null, gb.score15m2 ?? null,
+        gb.scoreOral2 ?? null, gb.score15m2 ?? null, gb.teacherComment ?? gb.teacher_comment ?? null,
       ];
       let sql = `UPDATE grade_books SET score_oral = $1, score_15m = $2, score_1hour = $3,
             score_mid_term = $4, score_final_term = $5, average_score = $6,
-            grade_letter = $7, status = $8, score_oral_2 = $10, score_15m_2 = $11, version = version + 1
+            grade_letter = $7, status = $8, score_oral_2 = $10, score_15m_2 = $11,
+            teacher_comment = COALESCE($12, teacher_comment), version = version + 1
          WHERE id = $9 AND deleted_at IS NULL`;
       if (hasExpectedVersion) {
         params.push(parseInt(gb.version, 10));
@@ -442,8 +443,8 @@ export class GradeBookRepository {
       `INSERT INTO grade_books
          (student_id, student_code, student_name, class_name, subject_name,
           semester, school_year, score_oral, score_oral_2, score_15m, score_15m_2,
-          score_1hour, score_mid_term, score_final_term, average_score, grade_letter, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+          score_1hour, score_mid_term, score_final_term, average_score, grade_letter, status, teacher_comment)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
        ON CONFLICT (student_code, subject_name, class_name, semester, school_year)
        DO UPDATE SET
          score_oral       = EXCLUDED.score_oral,
@@ -455,14 +456,16 @@ export class GradeBookRepository {
          score_final_term = EXCLUDED.score_final_term,
          average_score    = EXCLUDED.average_score,
          grade_letter     = EXCLUDED.grade_letter,
-         status           = EXCLUDED.status
+         status           = EXCLUDED.status,
+         teacher_comment  = COALESCE(EXCLUDED.teacher_comment, grade_books.teacher_comment)
        RETURNING *`,
       [gb.studentId ?? null, gb.studentCode, gb.studentName, gb.className, gb.subjectName,
        semester, schoolYear,
        gb.scoreOral, gb.scoreOral2 ?? null,
        gb.score15m,  gb.score15m2  ?? null,
        gb.score1Hour, gb.scoreMidTerm, gb.scoreFinalTerm,
-       gb.averageScore, gb.gradeLetter, gb.status || 'APPROVED']
+       gb.averageScore, gb.gradeLetter, gb.status || 'APPROVED',
+       gb.teacherComment ?? gb.teacher_comment ?? null]
     );
     if (res && res.rows && res.rows.length > 0) return res.rows[0];
     return gb;

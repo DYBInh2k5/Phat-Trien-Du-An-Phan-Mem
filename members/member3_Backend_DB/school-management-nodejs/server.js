@@ -451,7 +451,9 @@ async function resolveTeachingClasses(req, res, next) {
 const staffRead = authorizeRoles('BGH','GVCN','GV');
 const homeroomWrite = authorizeRoles('BGH','GVCN');
 app.get('/api/students', authenticateToken, staffRead, resolveTeachingClasses, resolveGvcnClass, (req, res) => studentController.getStudentsPaginated(req, res));
+app.get('/api/students/trash', authenticateToken, requireBGH, (req, res) => studentController.getDeletedStudents(req, res));
 app.post('/api/students/promote', sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => studentController.promoteStudents(req, res));
+app.post('/api/students/:id/restore', sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => studentController.restoreStudent(req, res));
 app.get('/api/students/:id', authenticateToken, staffRead, resolveTeachingClasses, resolveGvcnClass, (req, res) => studentController.getStudentById(req, res));
 app.post('/api/students/import', authenticateToken, requireBGH, (req, res) => studentController.importStudents(req, res));
 app.post('/api/students', authenticateToken, homeroomWrite, resolveGvcnClass, (req, res) => studentController.createStudent(req, res));
@@ -625,8 +627,8 @@ app.get('/api/schedules', authenticateToken, resolveOwnStudent, resolveGvcnClass
 app.post('/api/schedules', authenticateToken, requireBGH, (req, res) => scheduleController.saveSlot(req, res));
 app.delete('/api/schedules', authenticateToken, requireBGH, (req, res) => scheduleController.deleteSlot(req, res));
 
-// 11. Report Routes (BGH)
-app.get('/api/reports/bgh', authenticateToken, (req, res) => reportController.getReportData(req, res));
+// 11. Report Routes (BGH / GVCN / GV - chặn HS/PH truy cập báo cáo quản trị)
+app.get('/api/reports/bgh', authenticateToken, staffRead, (req, res) => reportController.getReportData(req, res));
 app.post('/api/reports/bgh/approve', authenticateToken, requireBGH, (req, res) => reportController.approveClass(req, res));
 app.post('/api/reports/bgh/lock-all', authenticateToken, requireBGH, (req, res) => reportController.lockAll(req, res));
 app.post('/api/reports/bgh/approve-unlock', authenticateToken, requireBGH, (req, res) => reportController.approveBGHUnlock(req, res));
@@ -644,6 +646,7 @@ app.post('/api/users', authenticateToken, requireBGH, (req, res) => userControll
 app.put('/api/users/:id', authenticateToken, requireBGH, (req, res) => userController.updateUser(req, res));
 app.patch('/api/users/:id/deactivate', authenticateToken, requireBGH, (req, res) => userController.deactivateUser(req, res));
 app.delete('/api/users/:id', authenticateToken, requireBGH, (req, res) => userController.deleteUser(req, res));
+app.post('/api/users/:id/reset-password', sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => userController.resetUserPassword(req, res));
 
 // Dùng chung kỳ học cho các cổng và chỉ cho BGH thay đổi.
 app.use('/api', createAcademicTermRouter({ authenticateToken, requireBGH }));
@@ -702,6 +705,19 @@ app.post('/api/storage/upload', sensitiveWriteLimiter, authenticateToken, async 
     return res.json({ success: true, data: uploaded });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/gradebooks/suggest-comment', sensitiveWriteLimiter, authenticateToken, staffWrite, async (req, res) => {
+  try {
+    const { studentName, subjectName, averageScore, gradeLetter } = req.body ?? {};
+    const result = await aiAssistantService.askAssistant({
+      prompt: `Gợi ý 1 câu nhận xét học bạ ngắn gọn, mang tính khích lệ theo Thông tư 22 cho học sinh ${studentName || ''} môn ${subjectName || ''}.`,
+      studentContext: { gpa: averageScore, rank: gradeLetter, subject: subjectName },
+    });
+    return res.json({ success: true, comment: result.reply, provider: result.provider });
+  } catch (err) {
+    return res.status(400).json({ success: false, message: err.message });
   }
 });
 

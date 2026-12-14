@@ -106,4 +106,26 @@ export class UserController {
       return res.status(status).json({ success: false, message: err.message });
     }
   }
+
+  /**
+   * POST /api/users/:id/reset-password - BGH đặt lại mật khẩu tài khoản (PBI-113)
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async resetUserPassword(req, res) {
+    try {
+      const { newPassword } = req.body ?? {};
+      const updated = await this.userService.resetPasswordByAdmin(Number(req.params.id), newPassword);
+      return res.json({
+        success: true,
+        message: 'Đã đặt lại mật khẩu và thu hồi phiên đăng nhập cũ thành công.',
+        data: updated,
+      });
+    } catch (err) {
+      console.error('[UserController] resetUserPassword error:', err);
+      const status = err.message.includes('Không tìm thấy') ? 404 : 400;
+      return res.status(status).json({ success: false, message: err.message });
+    }
+  }
 }

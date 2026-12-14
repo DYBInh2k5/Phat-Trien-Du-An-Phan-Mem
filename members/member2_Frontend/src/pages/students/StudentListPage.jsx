@@ -36,6 +36,8 @@ import {
   importStudents,
   recalculateStudentGPA,
   promoteStudents,
+  fetchDeletedStudents,
+  restoreDeletedStudent,
 } from '../../api/stubs.js';
 import {
   exportStudentsToExcel,
@@ -1025,6 +1027,40 @@ export default function StudentListPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [importOpen,   setImportOpen]   = useState(false);
   const [promoteOpen,  setPromoteOpen]  = useState(false);
+  const [trashOpen,    setTrashOpen]    = useState(false);
+  const [trashItems,   setTrashItems]   = useState([]);
+  const [trashLoading, setTrashLoading] = useState(false);
+  const [restoringId,  setRestoringId]  = useState(null);
+
+  /** Mở modal Thùng rác và tải danh sách học sinh đã xóa mềm (PBI-106) */
+  const openTrashModal = async () => {
+    setTrashOpen(true);
+    setTrashLoading(true);
+    try {
+      const deleted = await fetchDeletedStudents();
+      setTrashItems(deleted);
+    } catch (err) {
+      showToast(err.message || 'Không tải được thùng rác học sinh', 'error');
+    } finally {
+      setTrashLoading(false);
+    }
+  };
+
+  /** Khôi phục học sinh từ Thùng rác (POST /api/students/:id/restore) (PBI-106) */
+  const handleRestoreStudent = async (item) => {
+    const targetId = item.id ?? item.student_code ?? item.studentCode;
+    setRestoringId(targetId);
+    try {
+      await restoreDeletedStudent(targetId);
+      setTrashItems((prev) => prev.filter((s) => (s.id ?? s.student_code) !== targetId));
+      await fetchPage();
+      showToast(`Đã khôi phục học sinh ${item.full_name || item.name || targetId}`);
+    } catch (err) {
+      showToast(err.message || 'Khôi phục học sinh thất bại', 'error');
+    } finally {
+      setRestoringId(null);
+    }
+  };
   const [gpaLoadingMap, setGpaLoadingMap] = useState({});
   const [toast,        setToast]        = useState(null);
 
@@ -1270,6 +1306,11 @@ export default function StudentListPage() {
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-label-sm font-semibold text-white bg-[#15803d] hover:bg-[#166534] transition-colors shadow-sm disabled:opacity-50">
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">upgrade</span>Kết chuyển lên lớp
               </button>
+              <button type="button"
+                onClick={openTrashModal}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-label-sm font-semibold text-[#92400e] bg-[#fef3c7] border border-[#fcd34d] hover:bg-[#fde68a] transition-colors shadow-sm">
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">restore_from_trash</span>Thùng rác
+              </button>
             </>
           )}
           <button type="button"
@@ -1454,6 +1495,52 @@ export default function StudentListPage() {
           await fetchPage();
           showToast(res?.message || 'Kết chuyển lên lớp thành công');
         }} />
+
+      {/* ── Modal Thùng rác Khôi phục Học sinh (PBI-106) ── */}
+      <Modal
+        isOpen={trashOpen}
+        onClose={() => setTrashOpen(false)}
+        title="Thùng rác — Học sinh đã xóa mềm"
+        size="lg"
+      >
+        <div className="space-y-3">
+          <p className="text-body-sm text-[#64748b]">
+            Các học sinh đã xóa mềm vẫn được bảo toàn lịch sử học bạ và có thể khôi phục bất kỳ lúc nào.
+          </p>
+          {trashLoading ? (
+            <p className="text-body-sm text-[#64748b] py-6 text-center">Đang tải danh sách thùng rác...</p>
+          ) : trashItems.length === 0 ? (
+            <p className="text-body-sm text-[#64748b] py-6 text-center">Thùng rác hiện đang trống.</p>
+          ) : (
+            <div className="max-h-80 overflow-y-auto divide-y divide-[#e2e8f0] border border-[#e2e8f0] rounded-lg">
+              {trashItems.map((item) => {
+                const key = item.id ?? item.student_code ?? item.studentCode;
+                return (
+                  <div key={key} className="flex items-center justify-between gap-3 px-4 py-3 bg-white">
+                    <div className="min-w-0">
+                      <p className="text-body-sm font-semibold text-[#0f172a] truncate">
+                        {item.full_name || item.name} <span className="text-[#64748b] font-normal">({item.student_code || item.studentCode})</span>
+                      </p>
+                      <p className="text-label-sm text-[#64748b]">
+                        Lớp: {item.class_name || item.className || '—'} · Xóa lúc: {item.deleted_at ? new Date(item.deleted_at).toLocaleString('vi-VN') : '—'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRestoreStudent(item)}
+                      disabled={restoringId === key}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#eff6ff] border border-[#bfdbfe] text-[#1d4ed8] text-label-sm font-semibold hover:bg-[#dbeafe] disabled:opacity-50"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">restore</span>
+                      {restoringId === key ? 'Đang khôi phục...' : 'Khôi phục'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 }

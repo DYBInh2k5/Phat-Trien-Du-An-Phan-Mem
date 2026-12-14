@@ -305,4 +305,47 @@ export class StudentController {
       return res.status(status).json({ success: false, message: err.message });
     }
   }
+
+  /**
+   * GET /api/students/trash - Lấy danh sách học sinh đã xóa mềm (chỉ BGH) (PBI-106)
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async getDeletedStudents(req, res) {
+    try {
+      const students = await this.studentService.getDeletedStudents();
+      return res.json({ success: true, data: students });
+    } catch (err) {
+      console.error('[StudentController.getDeletedStudents]', err);
+      return res.status(500).json({ success: false, message: 'Lỗi hệ thống khi tải thùng rác học sinh.' });
+    }
+  }
+
+  /**
+   * POST /api/students/:id/restore - Khôi phục học sinh đã xóa mềm (chỉ BGH) (PBI-106)
+   * @async
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   */
+  async restoreStudent(req, res) {
+    try {
+      const restored = await this.studentService.restoreStudent(req.params.id, {
+        username: req.user?.username || 'bgh',
+        role: req.user?.role || 'BGH',
+        ipAddress: req.ip || '127.0.0.1',
+      });
+      return res.json({
+        success: true,
+        message: 'Đã khôi phục học sinh thành công.',
+        data: restored,
+      });
+    } catch (err) {
+      if (err.code === 'NOT_FOUND') {
+        return res.status(404).json({ success: false, message: err.message, code: err.code });
+      }
+      console.error('[StudentController.restoreStudent]', err);
+      return res.status(500).json({ success: false, message: 'Lỗi hệ thống khi khôi phục học sinh.' });
+    }
+  }
 }

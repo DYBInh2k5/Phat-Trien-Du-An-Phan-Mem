@@ -157,4 +157,25 @@ export class UserService {
     if (!deleted) throw new Error('Xóa tài khoản thất bại');
     return { id };
   }
+
+  /**
+   * BGH đặt lại mật khẩu cho người dùng và thu hồi toàn bộ phiên đăng nhập cũ (PBI-113)
+   * @async
+   * @param {number} id - ID tài khoản cần đặt lại mật khẩu
+   * @param {string} newPassword - Mật khẩu mới (tối thiểu 6 ký tự)
+   * @returns {Promise<Object>} DTO tài khoản sau khi cập nhật
+   * @throws {Error} Khi không tìm thấy tài khoản hoặc mật khẩu không hợp lệ
+   */
+  async resetPasswordByAdmin(id, newPassword) {
+    const cleanPass = String(newPassword || '');
+    if (cleanPass.length < 6) {
+      throw new Error('Mật khẩu mới phải có ít nhất 6 ký tự');
+    }
+    const existing = await this.userRepo.findById(id);
+    if (!existing) throw new Error(`Không tìm thấy tài khoản id=${id}`);
+
+    const passwordHash = await bcrypt.hash(cleanPass, SALT_ROUNDS);
+    const updated = await this.userRepo.updatePasswordAndRevokeSessions(id, passwordHash);
+    return UserService.toDto(updated || existing);
+  }
 }

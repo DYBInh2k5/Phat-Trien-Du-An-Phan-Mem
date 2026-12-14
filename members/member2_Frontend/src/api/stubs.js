@@ -1408,3 +1408,55 @@ export const deleteTeachingAssignment = async (id) => {
   if (!data?.success) throw new Error(data?.message || 'Hủy phân công giảng dạy thất bại');
   return true;
 };
+
+/**
+ * Lấy danh sách học sinh đã xóa mềm trong Thùng rác (GET /api/students/trash) (PBI-106).
+ * @returns {Promise<Array<Object>>}
+ */
+export const fetchDeletedStudents = async () => {
+  const data = await apiClient('/students/trash');
+  if (!data?.success) throw new Error(data?.message || 'Không thể tải danh sách thùng rác');
+  return Array.isArray(data.data) ? data.data : [];
+};
+
+/**
+ * Khôi phục học sinh đã xóa mềm (POST /api/students/:id/restore) (PBI-106).
+ * @param {number|string} id - ID hoặc mã học sinh
+ * @returns {Promise<Object>}
+ */
+export const restoreDeletedStudent = async (id) => {
+  const data = await apiClient(`/students/${encodeURIComponent(id)}/restore`, {
+    method: 'POST',
+  });
+  if (!data?.success) throw new Error(data?.message || 'Khôi phục học sinh thất bại');
+  return data.data ?? data;
+};
+
+/**
+ * BGH đặt lại mật khẩu cho tài khoản người dùng (POST /api/users/:id/reset-password) (PBI-113).
+ * @param {number|string} userId - ID tài khoản
+ * @param {string} newPassword - Mật khẩu mới (>= 6 ký tự)
+ * @returns {Promise<Object>}
+ */
+export const resetUserPasswordByAdmin = async (userId, newPassword) => {
+  const data = await apiClient(`/users/${encodeURIComponent(userId)}/reset-password`, {
+    method: 'POST',
+    body: { newPassword },
+  });
+  if (!data?.success) throw new Error(data?.message || 'Đặt lại mật khẩu thất bại');
+  return data.data ?? data;
+};
+
+/**
+ * Gợi ý lời phê học bạ bằng Groq AI / TT22 Rule Engine (POST /api/gradebooks/suggest-comment) (PBI-103).
+ * @param {{ studentName?: string, subjectName?: string, averageScore?: number|null, gradeLetter?: string }} payload
+ * @returns {Promise<{ comment: string, provider: string }>}
+ */
+export const suggestGradebookComment = async (payload) => {
+  const data = await apiClient('/gradebooks/suggest-comment', {
+    method: 'POST',
+    body: payload,
+  });
+  if (!data?.success) throw new Error(data?.message || 'Không thể tạo gợi ý lời phê');
+  return { comment: data.comment || '', provider: data.provider || 'tt22-rule-engine' };
+};

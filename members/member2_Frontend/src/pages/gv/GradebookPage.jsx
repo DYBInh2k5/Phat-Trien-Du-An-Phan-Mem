@@ -56,6 +56,7 @@ import {
   recalculateStudentGPA,
   fetchAnnualGradebookSummary,
   fetchGradeReviewRequests,
+  suggestGradebookComment,
 } from '../../api/stubs.js';
 import { exportToExcel, exportToPDF } from '../../utils/exportEngine.js';
 import { ROLES } from '../../constants/roles.js';
@@ -124,9 +125,10 @@ function dbRowToEntry(row) {
     test15min:   [row.score15m   ?? null, row.score15m2  ?? null],
     test45min:   [row.score1Hour ?? null, row.scoreMidTerm ?? null],
     semester:    row.scoreFinalTerm ?? null,
-    average:     row.averageScore   ?? null,
-    gradeLetter: row.gradeLetter    ?? row.grade_letter ?? '',
-    _id:         row.id ?? null,
+    average:        row.averageScore   ?? null,
+    gradeLetter:    row.gradeLetter    ?? row.grade_letter ?? '',
+    teacherComment: row.teacherComment ?? row.teacher_comment ?? '',
+    _id:            row.id ?? null,
   };
 }
 
@@ -927,6 +929,38 @@ export default function GradebookPage() {
   // ── KAN-163: State Duyệt Đơn Phúc Khảo Điểm (PostgreSQL) ──────────────────
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [isClosureModalOpen,  setIsClosureModalOpen]  = useState(false);
+  const [isCommentModalOpen,  setIsCommentModalOpen]  = useState(false);
+  const [aiCommentLoadingId,  setAiCommentLoadingId]  = useState(null);
+
+  /** Gọi Groq AI / TT22 Rule Engine để gợi ý lời phê cho 1 học sinh (PBI-103) */
+  async function handleSuggestComment(student, subject) {
+    const key = `${student.id}:${subject.id}`;
+    setAiCommentLoadingId(key);
+    try {
+      const entry = gradeMap[student.id]?.[subject.id];
+      const { comment } = await suggestGradebookComment({
+        studentName: student.name,
+        subjectName: subject.name || subject.id,
+        averageScore: entry?.average ?? null,
+        gradeLetter: entry?.gradeLetter || '',
+      });
+      setGradeMap((prev) => {
+        const next = { ...prev };
+        next[student.id] = { ...(next[student.id] || {}) };
+        next[student.id][subject.id] = {
+          ...(next[student.id][subject.id] || {
+            oral: [null, null], test15min: [null, null], test45min: [null, null], semester: null, average: null, gradeLetter: '',
+          }),
+          teacherComment: comment,
+        };
+        return next;
+      });
+    } catch (err) {
+      setSaveMessage({ type: 'error', text: err.message || 'Không thể gợi ý lời phê AI.' });
+    } finally {
+      setAiCommentLoadingId(null);
+    }
+  }
 
   // ── G16: Gửi phiếu điểm qua email (PBI-52 / KAN-169) ─────────────────────
   const [isSendingEmail,  setIsSendingEmail]  = useState(false);
@@ -1189,6 +1223,7 @@ export default function GradebookPage() {
         const values = (row) => [
           row?.oral?.[0], row?.oral?.[1], row?.test15min?.[0], row?.test15min?.[1],
           row?.test45min?.[0], row?.test45min?.[1], row?.semester, row?.gradeLetter || null,
+          row?.teacherComment || null,
         ];
         const previousValues = values(previous);
         if (!entry || values(entry).every((value, i) => (value ?? null) === (previousValues[i] ?? null))) continue;
@@ -1207,6 +1242,7 @@ export default function GradebookPage() {
           scoreMidTerm:   entry?.test45min?.[1] ?? null,
           scoreFinalTerm: entry?.semester        ?? null,
           gradeLetter:    entry?.gradeLetter     ?? null,
+          teacherComment: entry?.teacherComment  ?? null,
           evaluationMode: isCommentSubject(subject) ? 'COMMENT' : 'SCORE',
         });
       }
@@ -2258,6 +2294,18 @@ export default function GradebookPage() {
                 </button>
               )}
 
+              {/* PBI-103 — Gợi ý lời phê học bạ bằng Groq AI */}
+              {!isReadOnly && classStudents.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setIsCommentModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#eff6ff] border border-[#bfdbfe] hover:bg-[#dbeafe] text-[#1d4ed8] font-semibold text-body-md transition-all"
+                >
+                  <span className="material-symbols-outlined text-[20px]">auto_awesome</span>
+                  Lời phê AI
+                </button>
+              )}
+
               {/* Nút Lưu điểm */}
               <button type="button" onClick={handleSave}
                 disabled={isSaving || loading || classStudents.length === 0}
@@ -2272,6 +2320,66 @@ export default function GradebookPage() {
           </div>
         </div>
       )}
+
+      {/* ── Modal Lời phê Học bạ Groq AI (PBI-103) ── */}
+      <Modal
+        isOpen={isCommentModalOpen}
+        onClose={() => setIsCommentModalOpen(false)}
+        title={`Nhận xét & Gợi ý Lời phê AI — Lớp ${selectedClass}`}
+        size="lg"
+      >
+        <div className="space-y-3">
+          <p className="text-body-sm text-[#64748b]">
+            Nhấn <strong>Gợi ý AI</strong> để tạo nhanh nhận xét theo Thông tư 22, sau đó bấm <strong>Lưu điểm</strong> để lưu cột <code>teacher_comment</code> xuống CSDL.
+          </p>
+          <div className="max-h-96 overflow-y-auto divide-y divide-[#e2e8f0] border border-[#e2e8f0] rounded-lg">
+            {classStudents.map((st) => {
+              const targetSub = subjects[0];
+              if (!targetSub) return null;
+              const entry = gradeMap[st.id]?.[targetSub.id] || {};
+              const key = `${st.id}:${targetSub.id}`;
+              return (
+                <div key={st.id} className="p-3 bg-white space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-body-sm font-semibold text-[#0f172a]">
+                      {st.name} ({st.id}) · {targetSub.name || targetSub.id} {entry.average != null ? `— ĐTB: ${entry.average}` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleSuggestComment(st, targetSub)}
+                      disabled={aiCommentLoadingId === key}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#eff6ff] border border-[#bfdbfe] text-[#1d4ed8] text-label-sm font-semibold hover:bg-[#dbeafe] disabled:opacity-50"
+                    >
+                      <span className="material-symbols-outlined text-[14px]">auto_awesome</span>
+                      {aiCommentLoadingId === key ? 'Đang tạo...' : 'Gợi ý AI'}
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={entry.teacherComment || ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setGradeMap((prev) => {
+                        const next = { ...prev };
+                        next[st.id] = { ...(next[st.id] || {}) };
+                        next[st.id][targetSub.id] = {
+                          ...(next[st.id][targetSub.id] || {
+                            oral: [null, null], test15min: [null, null], test45min: [null, null], semester: null, average: null, gradeLetter: '',
+                          }),
+                          teacherComment: val,
+                        };
+                        return next;
+                      });
+                    }}
+                    placeholder="Nhập hoặc bấm Gợi ý AI để điền lời phê..."
+                    className="w-full border border-[#cbd5e1] rounded-lg px-3 py-1.5 text-body-sm text-[#0f172a] focus:outline-none focus:border-[#2563eb]"
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </Modal>
 
       {/* ── Modal xác nhận chốt sổ điểm ── */}
       <Modal

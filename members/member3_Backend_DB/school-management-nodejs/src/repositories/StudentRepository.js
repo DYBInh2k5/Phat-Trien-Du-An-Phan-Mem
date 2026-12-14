@@ -414,7 +414,20 @@ export class StudentRepository {
   }
 
   /**
-   * Khôi phục học sinh đã bị xóa mềm (PBI-36)
+   * Lấy danh sách học sinh đã bị xóa mềm (Thùng rác) (PBI-106)
+   * @async
+   * @returns {Promise<Array<Object>>} Danh sách học sinh có `deleted_at IS NOT NULL`
+   */
+  async findDeleted() {
+    const res = await query(
+      `SELECT * FROM students WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC`
+    );
+    if (res && res.rows) return res.rows;
+    return memStudents.filter((s) => Boolean(s.deleted_at));
+  }
+
+  /**
+   * Khôi phục học sinh đã bị xóa mềm (PBI-36 / PBI-106)
    * @async
    * @param {number|string} id - ID hoặc student_code
    * @returns {Promise<Object|null>} Bản ghi sau khi khôi phục
