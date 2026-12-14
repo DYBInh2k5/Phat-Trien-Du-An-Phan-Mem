@@ -147,28 +147,31 @@ Các số liệu kiểm thử, đường dẫn triển khai trực tuyến (Verc
 12. **Hình 3.8**: Sơ đồ tuần tự Quy trình Git Branch Protection, CI Summary Gate & CodeQL.
 13. **Hình 3.9**: Sơ đồ thực thể quan hệ ERD cốt lõi trong `database/schema.sql`.
 14. **Hình 4.1**: Kiến trúc đóng gói đa container với Docker Compose & Nginx.
-15. **Hình 4.2**: Giao diện Đăng nhập HSU Split-Screen (hỗ trợ 1-Click Demo 5 vai trò).
-16. **Hình 4.3**: Tổng quan Ban Giám Hiệu (`BGH Dashboard`).
-17. **Hình 4.4**: Sổ điểm điện tử Thông tư 22 (`BGH`).
-18. **Hình 4.5**: Quản lý Hồ sơ Học sinh (Phân trang & Soft Delete).
-19. **Hình 4.6**: Giám sát chuyên cần toàn trường & Xuất Excel.
-20. **Hình 4.7**: Xếp Thời khóa biểu chống xung đột tiết (`409 Conflict`).
-21. **Hình 4.8**: Trung tâm Báo cáo & Xét danh hiệu Thông tư 22.
-22. **Hình 4.9**: Cài đặt Hệ thống, Quản trị Lớp/Môn & Phân quyền RBAC.
-23. **Hình 4.10**: Sổ liên lạc & Quản lý Thông báo Phụ huynh (`BGH`).
-24. **Hình 4.11**: Dashboard Giáo viên Chủ nhiệm (`GVCN` — Rèn luyện & Tổng quan lớp).
-25. **Hình 4.12**: Điểm danh đầu giờ vai trò Giáo viên Chủ nhiệm (`period = 0`).
-26. **Hình 4.13**: Giao diện nhập điểm lưới Spreadsheet vai trò Giáo viên (`GVCN` / `GVBM`).
-27. **Hình 4.14**: Bảng điểm chi tiết & GPA học kỳ vai trò Học sinh (`HS`).
-28. **Hình 4.15**: Thời khóa biểu học tập cá nhân vai trò Học sinh (`HS`).
-29. **Hình 4.16**: Lịch kiểm tra & Thi định kỳ vai trò Học sinh (`HS`).
-30. **Hình 4.17**: Cổng Phụ huynh (`PH` — Theo dõi học vụ & Thanh toán học phí SePay QR).
-31. **Hình 4.18**: Giao diện gửi Đơn xin nghỉ phép online của Phụ huynh (`PH`).
-32. **Hình 4.19**: Màn hình chặn truy cập trái phép (`403 Forbidden` — Bảo vệ RBAC).
-33. **Hình 4.20**: Mô hình Kim tự tháp Kiểm thử đa tầng & Cổng kiểm soát chất lượng CI/CD.
-34. **Hình 4.21**: Kiểm thử tự động Playwright E2E: Sổ điểm & Import Excel.
-35. **Hình 4.22**: Kiểm thử tự động Playwright E2E: Giám sát Chuyên cần BGH.
-36. **Hình 4.23**: Kiểm thử thực tế Nhật ký Rèn luyện & Tổng quan lớp vai trò Giáo viên Chủ nhiệm (`GVCN`).
+15. **Hình 4.2**: Kết quả kiểm thử RESTful API thực tế trên môi trường Vercel Production (`/api/health`, `/api/auth/login`, `/api/classes`, `/api/subjects`, chặn `401`).
+16. **Hình 4.3**: Giao diện Đăng nhập HSU Split-Screen (hỗ trợ 1-Click Demo 5 vai trò).
+17. **Hình 4.4**: Tổng quan Ban Giám Hiệu (`BGH Dashboard`).
+18. **Hình 4.5**: Sổ điểm điện tử Thông tư 22 (`BGH`).
+19. **Hình 4.6**: Quản lý Hồ sơ Học sinh (Phân trang & Soft Delete).
+20. **Hình 4.7**: Giám sát chuyên cần toàn trường & Xuất Excel.
+21. **Hình 4.8**: Xếp Thời khóa biểu chống xung đột tiết (`409 Conflict`).
+22. **Hình 4.9**: Trung tâm Báo cáo & Xét danh hiệu Thông tư 22.
+23. **Hình 4.10**: Cài đặt Hệ thống, Quản trị Lớp/Môn & Phân quyền RBAC.
+24. **Hình 4.11**: Sổ liên lạc & Quản lý Thông báo Phụ huynh (`BGH`).
+25. **Hình 4.12**: Dashboard Giáo viên Chủ nhiệm (`GVCN` — Rèn luyện & Tổng quan lớp).
+26. **Hình 4.13**: Điểm danh đầu giờ vai trò Giáo viên Chủ nhiệm (`period = 0`).
+27. **Hình 4.14**: Giao diện nhập điểm lưới Spreadsheet vai trò Giáo viên (`GVCN` / `GVBM`).
+28. **Hình 4.15**: Bảng điểm chi tiết & GPA học kỳ vai trò Học sinh (`HS`).
+29. **Hình 4.16**: Thời khóa biểu học tập cá nhân vai trò Học sinh (`HS`).
+30. **Hình 4.17**: Lịch kiểm tra & Thi định kỳ vai trò Học sinh (`HS`).
+31. **Hình 4.18**: Cổng Phụ huynh (`PH` — Theo dõi học vụ & Thanh toán học phí SePay QR).
+32. **Hình 4.19**: Giao diện gửi Đơn xin nghỉ phép online của Phụ huynh (`PH`).
+33. **Hình 4.20**: Màn hình chặn truy cập trái phép (`403 Forbidden` — Bảo vệ RBAC).
+34. **Hình 4.21**: Mô hình Kim tự tháp Kiểm thử đa tầng & Cổng kiểm soát chất lượng CI/CD.
+35. **Hình 4.22**: Kết quả chạy bộ kiểm thử đơn vị tầng Backend (`npm run test:backend` — 142/142 đạt).
+36. **Hình 4.23**: Báo cáo kết quả kiểm thử tự động Playwright HTML Report (23/23 ca đạt trên Google Chrome).
+37. **Hình 4.24**: Kiểm thử tự động Playwright E2E: Sổ điểm & Import Excel.
+38. **Hình 4.25**: Kiểm thử tự động Playwright E2E: Giám sát Chuyên cần BGH.
+39. **Hình 4.26**: Kiểm thử thực tế Nhật ký Rèn luyện & Tổng quan lớp vai trò Giáo viên Chủ nhiệm (`GVCN`).
 
 ---
 
@@ -576,6 +579,9 @@ Ví dụ Payload mẫu cho **Optimistic Locking (`PUT /api/students/:id`)** và 
 { "orderCode": "HTQLLH-12-1765001234", "amount": 1500000, "sepayQrUrl": "https://qr.sepay.vn/img?...", "expiresInSeconds": 900 }
 ```
 
+![Kiểm thử API thực tế trên Vercel Production](../Images/30_API_Health_And_Smoke.png)
+*Hình 4.2 – Kết quả kiểm thử RESTful API thực tế trên môi trường Vercel Production*
+
 ### 4.3 Cài Đặt Các Nghiệp Vụ Trọng Tâm
 1. **Công thức Thông tư 22 (`tt22Calculator.js`)**:
    $$\text{ĐTBmhk} = \frac{\sum \text{ĐĐGtx} + 2 \times \text{ĐĐGgk} + 3 \times \text{ĐĐGck}}{\text{Số ĐĐGtx} + 5}$$
@@ -592,61 +598,61 @@ Ví dụ Payload mẫu cho **Optimistic Locking (`PUT /api/students/:id`)** và 
 
 #### 4.4.1 Màn hình Đăng nhập (1-Click 5 Vai trò)
 ![Đăng nhập](../Images/01_Dang_Nhap.png)
-*Hình 4.2 – Giao diện Đăng nhập HSU Split-Screen (hỗ trợ 1-Click Demo 5 vai trò)*
+*Hình 4.3 – Giao diện Đăng nhập HSU Split-Screen (hỗ trợ 1-Click Demo 5 vai trò)*
 
 #### 4.4.2 Cổng Ban Giám Hiệu (`BGH`)
 ![BGH Dashboard](../Images/02_BGH_Dashboard.png)
-*Hình 4.3 – Tổng quan Ban Giám Hiệu (`BGH Dashboard`)*
+*Hình 4.4 – Tổng quan Ban Giám Hiệu (`BGH Dashboard`)*
 
 ![Sổ điểm BGH](../Images/03_BGH_So_Diem.png)
-*Hình 4.4 – Sổ điểm điện tử Thông tư 22 (`BGH`)*
+*Hình 4.5 – Sổ điểm điện tử Thông tư 22 (`BGH`)*
 
 ![Hồ sơ Học sinh](../Images/04_BGH_Hoc_Sinh.png)
-*Hình 4.5 – Quản lý Hồ sơ Học sinh (Phân trang & Soft Delete)*
+*Hình 4.6 – Quản lý Hồ sơ Học sinh (Phân trang & Soft Delete)*
 
 ![Giám sát chuyên cần](../Images/05_BGH_Diem_Danh.png)
-*Hình 4.6 – Giám sát chuyên cần toàn trường & Xuất Excel*
+*Hình 4.7 – Giám sát chuyên cần toàn trường & Xuất Excel*
 
 ![Thời khóa biểu](../Images/06_BGH_Thoi_Khoa_Bieu.png)
-*Hình 4.7 – Xếp Thời khóa biểu chống xung đột tiết (`409 Conflict`)*
+*Hình 4.8 – Xếp Thời khóa biểu chống xung đột tiết (`409 Conflict`)*
 
 ![Báo cáo BGH](../Images/07_BGH_Bao_Cao.png)
-*Hình 4.8 – Trung tâm Báo cáo & Xét danh hiệu Thông tư 22*
+*Hình 4.9 – Trung tâm Báo cáo & Xét danh hiệu Thông tư 22*
 
 ![Cài đặt hệ thống](../Images/08_BGH_Cai_Dat_He_Thong.png)
-*Hình 4.9 – Cài đặt Hệ thống, Quản trị Lớp/Môn & Phân quyền RBAC*
+*Hình 4.10 – Cài đặt Hệ thống, Quản trị Lớp/Môn & Phân quyền RBAC*
 
 ![Sổ liên lạc BGH](../Images/09_BGH_Lien_Lac_Phu_Huynh.png)
-*Hình 4.10 – Sổ liên lạc & Quản lý Thông báo Phụ huynh (`BGH`)*
+*Hình 4.11 – Sổ liên lạc & Quản lý Thông báo Phụ huynh (`BGH`)*
 
 #### 4.4.3 Cổng Giáo viên Chủ nhiệm (`GVCN`) & Giáo viên Bộ môn (`GVBM`)
 ![Dashboard GVCN](../Images/10_GVCN_Dashboard.png)
-*Hình 4.11 – Dashboard Giáo viên Chủ nhiệm (`GVCN` — Rèn luyện & Tổng quan lớp)*
+*Hình 4.12 – Dashboard Giáo viên Chủ nhiệm (`GVCN` — Rèn luyện & Tổng quan lớp)*
 
 ![Điểm danh GVCN](../Images/11_GVCN_Diem_Danh.png)
-*Hình 4.12 – Điểm danh đầu giờ vai trò Giáo viên Chủ nhiệm (`period = 0`)*
+*Hình 4.13 – Điểm danh đầu giờ vai trò Giáo viên Chủ nhiệm (`period = 0`)*
 
 ![Sổ điểm GV](../Images/12_GVCN_So_Diem.png)
-*Hình 4.13 – Giao diện nhập điểm lưới Spreadsheet vai trò Giáo viên (`GVCN` / `GVBM`)*
+*Hình 4.14 – Giao diện nhập điểm lưới Spreadsheet vai trò Giáo viên (`GVCN` / `GVBM`)*
 
 #### 4.4.4 Cổng Học sinh (`HS`), Cổng Phụ huynh (`PH`) & Bảo vệ phân quyền RBAC
 ![Bảng điểm HS](../Images/20_HS_Bang_Diem.png)
-*Hình 4.14 – Bảng điểm chi tiết & GPA học kỳ vai trò Học sinh (`HS`)*
+*Hình 4.15 – Bảng điểm chi tiết & GPA học kỳ vai trò Học sinh (`HS`)*
 
 ![TKB HS](../Images/21_HS_Thoi_Khoa_Bieu.png)
-*Hình 4.15 – Thời khóa biểu học tập cá nhân vai trò Học sinh (`HS`)*
+*Hình 4.16 – Thời khóa biểu học tập cá nhân vai trò Học sinh (`HS`)*
 
 ![Lịch thi HS](../Images/23_HS_Lich_Thi.png)
-*Hình 4.16 – Lịch kiểm tra & Thi định kỳ vai trò Học sinh (`HS`)*
+*Hình 4.17 – Lịch kiểm tra & Thi định kỳ vai trò Học sinh (`HS`)*
 
 ![Cổng Phụ huynh](../Images/24_PH_Cong_Phu_Huynh.png)
-*Hình 4.17 – Cổng Phụ huynh (`PH` — Theo dõi học vụ & Thanh toán học phí SePay QR)*
+*Hình 4.18 – Cổng Phụ huynh (`PH` — Theo dõi học vụ & Thanh toán học phí SePay QR)*
 
 ![Đơn xin nghỉ phép](../Images/25_PH_Don_Xin_Nghi_Hoc.png)
-*Hình 4.18 – Giao diện gửi Đơn xin nghỉ phép online của Phụ huynh (`PH`)*
+*Hình 4.19 – Giao diện gửi Đơn xin nghỉ phép online của Phụ huynh (`PH`)*
 
 ![Chặn quyền RBAC](../Images/27_Khong_Co_Quyen.png)
-*Hình 4.19 – Màn hình chặn truy cập trái phép (`403 Forbidden` — Bảo vệ RBAC)*
+*Hình 4.20 – Màn hình chặn truy cập trái phép (`403 Forbidden` — Bảo vệ RBAC)*
 
 ### 4.5 An Toàn, Bảo Mật Thông Tin & Quy Trình CI/CD
 - **Stateless JWT + `token_version`**: Token HS256 kèm cơ chế vô hiệu hóa phiên tức thì khi người dùng đổi mật khẩu.
@@ -683,16 +689,22 @@ Ví dụ Payload mẫu cho **Optimistic Locking (`PUT /api/students/:id`)** và 
 #### Ảnh Chụp Minh Chứng Kiểm Thử Tự Động & Giao Diện Lớp Chủ Nhiệm
 
 ![Kim tự tháp kiểm thử đa tầng](diagrams/10_Testing_Pyramid_QA.png)
-*Hình 4.20 – Mô hình Kim tự tháp Kiểm thử đa tầng & Cổng kiểm soát chất lượng CI/CD*
+*Hình 4.21 – Mô hình Kim tự tháp Kiểm thử đa tầng & Cổng kiểm soát chất lượng CI/CD*
+
+![Kết quả kiểm thử đơn vị Backend](../Images/32_Backend_Unit_Test_Result.png)
+*Hình 4.22 – Kết quả chạy bộ kiểm thử đơn vị tầng Backend (`npm run test:backend` — 142/142 đạt)*
+
+![Báo cáo Playwright HTML Report](../Images/31_Playwright_HTML_Report.png)
+*Hình 4.23 – Báo cáo kết quả kiểm thử tự động Playwright HTML Report (23/23 ca đạt trên Google Chrome)*
 
 ![E2E Gradebook](../members/member5_Modules_QA/testing-screenshots/03-sổ-điểm-và-import-excel/03-gradebook-import--luoi-diem-nhan-du-lieu-tu-api-page-data.png)
-*Hình 4.21 – Kiểm thử tự động Playwright E2E: Sổ điểm & Import Excel*
+*Hình 4.24 – Kiểm thử tự động Playwright E2E: Sổ điểm & Import Excel*
 
 ![E2E Attendance](../members/member5_Modules_QA/testing-screenshots/05-giám-sát-chuyên-cần/05-bgh-attendance--hien-thi-4-khoi-kpi-chuyen-can-kan-171.png)
-*Hình 4.22 – Kiểm thử tự động Playwright E2E: Giám sát Chuyên cần BGH*
+*Hình 4.25 – Kiểm thử tự động Playwright E2E: Giám sát Chuyên cần BGH*
 
 ![GVCN Rèn luyện](../Images/29_GVCN_Ren_Luyen.png)
-*Hình 4.23 – Kiểm thử thực tế Nhật ký Rèn luyện & Tổng quan lớp vai trò Giáo viên Chủ nhiệm (`GVCN`)*
+*Hình 4.26 – Kiểm thử thực tế Nhật ký Rèn luyện & Tổng quan lớp vai trò Giáo viên Chủ nhiệm (`GVCN`)*
 
 ### 4.7 Kết Quả Triển Khai Thực Tế
 - **Frontend Production (Vercel)**: [https://htqllh-frontend.vercel.app](https://htqllh-frontend.vercel.app)
