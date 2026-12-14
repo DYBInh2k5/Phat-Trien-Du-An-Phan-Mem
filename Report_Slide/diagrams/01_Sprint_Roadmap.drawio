@@ -4,7 +4,7 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" value="LỘ TRÌNH TRIỂN KHAI AGILE / SCRUM — 6 SPRINTS (16 TUẦN)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=18;fontStyle=1;fontColor=#1B365D;" vertex="1" parent="1">
+        <mxCell id="title" value="LỘ TRÌNH TRIỂN KHAI AGILE / SCRUM — 6 SPRINTS (15 TUẦN)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=18;fontStyle=1;fontColor=#1B365D;" vertex="1" parent="1">
           <mxGeometry x="280" y="20" width="800" height="35" as="geometry" />
         </mxCell>
         <mxCell id="s1" value="&lt;b&gt;Sprint 1 (Tuần 1–3)&lt;/b&gt;&lt;br&gt;&lt;font color='#475569'&gt;Khởi tạo &amp;amp; SRS IEEE 830&lt;/font&gt;&lt;hr size='1'/&gt;• 43 Use Cases &amp;amp; RTM&lt;br&gt;• JWT Auth + RBAC 5 Roles&lt;br&gt;• CSDL PostgreSQL 3NF" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1D4ED8;strokeWidth=2;fontSize=12;align=left;spacingLeft=10;spacingRight=10;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
@@ -22,7 +22,7 @@
         <mxCell id="s5" value="&lt;b&gt;Sprint 5 (Tuần 11–13)&lt;/b&gt;&lt;br&gt;&lt;font color='#475569'&gt;Export, Docker &amp;amp; QA&lt;/font&gt;&lt;hr size='1'/&gt;• Excel (xlsx-js-style) &amp;amp; PDF&lt;br&gt;• Playwright E2E (23 ca)&lt;br&gt;• Docker Compose 3 service" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FAF5FF;strokeColor=#7E22CE;strokeWidth=2;fontSize=12;align=left;spacingLeft=10;spacingRight=10;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
           <mxGeometry x="910" y="80" width="195" height="150" as="geometry" />
         </mxCell>
-        <mxCell id="s6" value="&lt;b&gt;Sprint 6 (Tuần 14–16)&lt;/b&gt;&lt;br&gt;&lt;font color='#475569'&gt;Hoàn thiện Enterprise&lt;/font&gt;&lt;hr size='1'/&gt;• Constructor DI (PBI-75)&lt;br&gt;• SePay QR Webhook (PBI-76)&lt;br&gt;• Soft Delete &amp;amp; CI/CD (PBI-77)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#B91C1C;strokeWidth=2;fontSize=12;align=left;spacingLeft=10;spacingRight=10;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+        <mxCell id="s6" value="&lt;b&gt;Sprint 6 (Tuần 14–15)&lt;/b&gt;&lt;br&gt;&lt;font color='#475569'&gt;Hoàn thiện Enterprise&lt;/font&gt;&lt;hr size='1'/&gt;• Constructor DI (PBI-75)&lt;br&gt;• SePay QR Webhook (PBI-76)&lt;br&gt;• Soft Delete &amp;amp; CI/CD (PBI-77)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#B91C1C;strokeWidth=2;fontSize=12;align=left;spacingLeft=10;spacingRight=10;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
           <mxGeometry x="1130" y="80" width="200" height="150" as="geometry" />
         </mxCell>
         <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1B365D;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="s1" target="s2"><mxGeometry relative="1" as="geometry" /></mxCell>
@@ -30,7 +30,7 @@
         <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1B365D;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="s3" target="s4"><mxGeometry relative="1" as="geometry" /></mxCell>
         <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1B365D;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="s4" target="s5"><mxGeometry relative="1" as="geometry" /></mxCell>
         <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1B365D;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="s5" target="s6"><mxGeometry relative="1" as="geometry" /></mxCell>
-        <mxCell id="sync" value="Đồng bộ quản trị 3 nền tảng xuyên suốt 16 tuần: Jira Cloud (KAN — 77 PBIs)  |  ClickUp (Group 2_PTDAPM)  |  Trello (gkdRNT57)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1B365D;strokeColor=#1B365D;fontColor=#FFFFFF;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+        <mxCell id="sync" value="Đồng bộ quản trị 3 nền tảng xuyên suốt 15 tuần: Jira Cloud (KAN — 117 PBIs)  |  ClickUp (Group 2_PTDAPM)  |  Trello (gkdRNT57)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1B365D;strokeColor=#1B365D;fontColor=#FFFFFF;fontSize=12;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="30" y="265" width="1300" height="42" as="geometry" />
         </mxCell>
       </root>

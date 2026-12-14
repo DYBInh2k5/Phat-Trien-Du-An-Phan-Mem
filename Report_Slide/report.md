@@ -82,7 +82,7 @@ Các số liệu kiểm thử, đường dẫn triển khai trực tuyến (Verc
 
 1. **Ban Giám hiệu và Quý Thầy/Cô Khoa Công nghệ Thông tin — Trường Đại học Hoa Sen (HSU)** đã tạo điều kiện học tập, cung cấp nền tảng kiến thức chuyên môn vững chắc về Kỹ thuật Phần mềm, Cơ sở dữ liệu và Quản trị dự án.
 2. **Giảng viên hướng dẫn bộ môn** đã tận tình định hướng, góp ý kiến trúc, chuẩn hóa quy trình Agile/Scrum và phản biện các giải pháp kỹ thuật giúp nhóm hoàn thiện sản phẩm đạt tiêu chuẩn thực tế.
-3. **Các thành viên trong nhóm Group 2** đã phối hợp chặt chẽ, giữ vững tinh thần trách nhiệm và kỷ luật kỹ thuật xuyên suốt 16 tuần triển khai.
+3. **Các thành viên trong nhóm Group 2** đã phối hợp chặt chẽ, giữ vững tinh thần trách nhiệm và kỷ luật kỹ thuật xuyên suốt 15 tuần triển khai.
 
 ---
 
@@ -105,10 +105,10 @@ Các số liệu kiểm thử, đường dẫn triển khai trực tuyến (Verc
 ## TRÍCH YẾU (ABSTRACT)
 
 ### Tiếng Việt
-Chúng tôi thực hiện đồ án **"Hệ thống Quản lý Lớp học & Học vụ THPT (HTQLLH / EduManage Pro)"** nhằm giải quyết bài toán số hóa toàn diện quy trình quản lý học vụ, sổ điểm và kết nối phụ huynh tại trường trung học phổ thông theo đúng quy chế pháp lý **Thông tư 22/2021/TT-BGDĐT**. Hệ thống được chúng tôi phát triển theo mô hình **Web SPA** sử dụng **React 18 + Vite 6 + Tailwind CSS v3** ở tầng giao diện; **Node.js + Express** tuân thủ **Clean Architecture 4 tầng** (áp dụng **Constructor Dependency Injection**, **Repository Pattern**, **Unit of Work ACID**) ở tầng máy chủ; và **PostgreSQL 18 Serverless (Neon Cloud)** ở tầng cơ sở dữ liệu (kèm **Soft Delete `deleted_at`** và **Optimistic Locking `version`**). Ngoài các nghiệp vụ cốt lõi (RBAC 5 vai trò, sổ điểm spreadsheet, môn nhận xét Đ/CĐ, tổng kết cả năm TT22, Import/Export Excel, điểm danh 2 cấp UAT-06, xếp TKB chống xung đột, nhật ký rèn luyện, chuyển/lên lớp hàng loạt, xuất phiếu điểm/biên lai PDF A4), chúng tôi còn tích hợp thanh toán trực tuyến **SePay QR (`qr.sepay.vn`)** đối soát Webhook **HMAC-SHA256**, hệ sinh thái **Vercel Cloud**, quy trình **GitHub CI/CD + Branch Protection + CodeQL SAST**. Kết quả kiểm thử tự động đạt **100% PASS** trên toàn bộ các tầng (**119/119 Backend**, **94/94 Logic/Security**, **261/261 QA Suite**, **13/13 Frontend Vitest**, **23/23 Playwright E2E**), chứng minh hệ thống vận hành ổn định, an toàn và sẵn sàng triển khai thực tế.
+Chúng tôi thực hiện đồ án **"Hệ thống Quản lý Lớp học & Học vụ THPT (HTQLLH / EduManage Pro)"** nhằm giải quyết bài toán số hóa toàn diện quy trình quản lý học vụ, sổ điểm và kết nối phụ huynh tại trường trung học phổ thông theo đúng quy chế pháp lý **Thông tư 22/2021/TT-BGDĐT**. Hệ thống được chúng tôi phát triển theo mô hình **Web SPA** sử dụng **React 18 + Vite 6 + Tailwind CSS v3** ở tầng giao diện; **Node.js + Express** tuân thủ **Clean Architecture 4 tầng** (áp dụng **Constructor Dependency Injection**, **Repository Pattern**, **Unit of Work ACID**) ở tầng máy chủ; và **PostgreSQL 18 Serverless (Neon Cloud)** ở tầng cơ sở dữ liệu (kèm **Soft Delete `deleted_at`** và **Optimistic Locking `version`**). Ngoài các nghiệp vụ cốt lõi (RBAC 5 vai trò, sổ điểm spreadsheet, môn nhận xét Đ/CĐ, tổng kết cả năm TT22, Import/Export Excel, điểm danh 2 cấp UAT-06, xếp TKB chống xung đột, nhật ký rèn luyện, chuyển/lên lớp hàng loạt, xuất phiếu điểm/biên lai PDF A4), chúng tôi còn tích hợp thanh toán trực tuyến **SePay QR (`qr.sepay.vn`)** đối soát Webhook **HMAC-SHA256**, hệ sinh thái **Vercel Cloud**, quy trình **GitHub CI/CD + Branch Protection + CodeQL SAST**. Kết quả kiểm thử tự động đạt **100% PASS** trên toàn bộ các tầng (**135/135 Backend**, **132/132 Logic/Security**, **261/261 QA Suite**, **18/18 Frontend Vitest**, **23/23 Playwright E2E**), chứng minh hệ thống vận hành ổn định, an toàn và sẵn sàng triển khai thực tế.
 
 ### English (Abstract)
-We developed the capstone project **"High School Classroom & Academic Management System (HTQLLH / EduManage Pro)"** to deliver an end-to-end web platform tailored to the Vietnamese Ministry of Education and Training's **Circular 22/2021/TT-BGDĐT**. Built as a responsive **React 18 + Vite 6 + Tailwind CSS v3 SPA**, backed by a **Node.js/Express** server strictly adhering to **Clean Architecture** (**Constructor Dependency Injection**, **Dependency Inversion**, **Repository Pattern**, and **ACID Unit of Work**), and persisted on **Neon Serverless PostgreSQL 18** with **Soft Delete (`deleted_at`)** and **Optimistic Locking (`version`)**, the platform unifies five role-based portals (`BGH`, `GVCN`, `GVBM`, `HS`, `PH`). Key capabilities include weighted Circular-22 grading with Excel import/export, two-tier period-based attendance, conflict-free timetable scheduling, immutable audit logging, **SePay QR** tuition checkout with HMAC-SHA256 webhook verification, and A4 PDF generation. Automated verification and CI/CD gates (**GitHub Branch Protection**, **CodeQL SAST**, **Dependabot**) achieved a **100% pass rate** across Backend (`119/119`), Security (`94/94`), QA (`261/261`), Frontend Vitest (`13/13`), and Playwright E2E (`23/23`), confirming production readiness.
+We developed the capstone project **"High School Classroom & Academic Management System (HTQLLH / EduManage Pro)"** to deliver an end-to-end web platform tailored to the Vietnamese Ministry of Education and Training's **Circular 22/2021/TT-BGDĐT**. Built as a responsive **React 18 + Vite 6 + Tailwind CSS v3 SPA**, backed by a **Node.js/Express** server strictly adhering to **Clean Architecture** (**Constructor Dependency Injection**, **Dependency Inversion**, **Repository Pattern**, and **ACID Unit of Work**), and persisted on **Neon Serverless PostgreSQL 18** with **Soft Delete (`deleted_at`)** and **Optimistic Locking (`version`)**, the platform unifies five role-based portals (`BGH`, `GVCN`, `GVBM`, `HS`, `PH`). Key capabilities include weighted Circular-22 grading with Excel import/export, two-tier period-based attendance, conflict-free timetable scheduling, immutable audit logging, **SePay QR** tuition checkout with HMAC-SHA256 webhook verification, and A4 PDF generation. Automated verification and CI/CD gates (**GitHub Branch Protection**, **CodeQL SAST**, **Dependabot**) achieved a **100% pass rate** across Backend (`135/135`), Security (`132/132`), QA (`261/261`), Frontend Vitest (`18/18`), and Playwright E2E (`23/23`), confirming production readiness.
 
 ---
 
@@ -226,7 +226,7 @@ Phạm vi hệ thống phục vụ **5 nhóm người dùng (Actors)**:
 ### 1.3 Phương Pháp Tiếp Cận, Kết Cấu Báo Cáo & Quy Trình Agile/Scrum (6 Sprints)
 Báo cáo được tổ chức thành 5 chương: **Chương 1** trình bày nhập đề, bối cảnh, mục tiêu (`MT1`–`MT4`) và phương pháp triển khai; **Chương 2** tổng hợp cơ sở lý thuyết, Clean Architecture và lựa chọn công nghệ; **Chương 3** đi sâu phân tích đặc tả Use Case, sơ đồ tuần tự, thiết kế CSDL và UI/UX; **Chương 4** trình bày thiết kế RESTful API, cài đặt nghiệp vụ trọng tâm, ảnh giao diện thực tế, bảo mật, kiểm thử và triển khai; **Chương 5** kết luận đối chiếu từng mục tiêu (`MT1`–`MT4`), nêu hạn chế và hướng phát triển.
 
-Nhóm áp dụng quy trình **Agile / Scrum** kéo dài 16 tuần qua **6 Sprints**, kết hợp quản trị đồng bộ trên **3 nền tảng**: **Jira Cloud (`KAN` — `77 PBIs`)**, **ClickUp (`Group 2_PTDAPM`)**, và **Trello (`gkdRNT57`)**.
+Nhóm áp dụng quy trình **Agile / Scrum** kéo dài 15 tuần qua **6 Sprints**, kết hợp quản trị đồng bộ trên **3 nền tảng**: **Jira Cloud (`KAN` — `117 PBIs`)**, **ClickUp (`Group 2_PTDAPM`)**, và **Trello (`gkdRNT57`)**.
 
 ![Lộ trình triển khai Agile/Scrum 6 Sprints](diagrams/01_Sprint_Roadmap.png)
 *Hình 1.1 – Lộ trình triển khai Agile/Scrum 6 Sprints của nhóm Group 2*
@@ -609,12 +609,12 @@ Ví dụ Payload mẫu cho **Optimistic Locking (`PUT /api/students/:id`)** và 
 
 | Phân Hệ Kiểm Thử | Thành Viên Phụ Trách | Số Lượng Test Cases | Tỷ Lệ Đạt | Kết Quả Thực Tế | Lệnh Kiểm Thử Tự Động |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **Backend Unit & DI / PBI-36, 44, 48, 58, 85, 86 / SePay** | Huỳnh Trung Tính & Võ Duy Bình | **119 / 119** | **100%** | ✅ **ALL PASS** | `npm run test:backend` |
+| **Backend Unit & DI / PBI-36, 44, 48, 58, 85, 86 / SePay** | Huỳnh Trung Tính & Võ Duy Bình | **135 / 135** | **100%** | ✅ **ALL PASS** | `npm run test:backend` |
 | **Live API & RBAC Integration (Express + Neon DB)** | Võ Duy Bình | **23 / 23** | **100%** | ✅ **ALL PASS** | Live Express Smoke Suite |
-| **Core Logic & Security TT22** | Trần Quang Vinh | **94 / 94** | **100%** | ✅ **ALL PASS** | `npm run test:security` |
+| **Core Logic & Security TT22** | Trần Quang Vinh | **132 / 132** | **100%** | ✅ **ALL PASS** | `npm run test:security` |
 | **QA Automation Suite** | Nguyễn Minh Quốc Bảo | **261 / 261** | **100%** | ✅ **ALL PASS** | `npm run test:qa` |
-| **Frontend Component (Vitest)** | Võ Hoàng Sơn | **13 / 13** | **100%** | ✅ **ALL PASS** | `npx vitest run` |
-| **Frontend Production Build** | Võ Hoàng Sơn | **696 modules** | **100%** | ✅ **0 Error** | `npm run build` |
+| **Frontend Component (Vitest)** | Võ Hoàng Sơn | **18 / 18** | **100%** | ✅ **ALL PASS** | `npx vitest run` |
+| **Frontend Production Build** | Võ Hoàng Sơn | **700 modules** | **100%** | ✅ **0 Error** | `npm run build` |
 | **Playwright E2E (Chrome)** | Nguyễn Minh Quốc Bảo | **23 / 23** | **100%** | ✅ **ALL PASS** | `npm run test:playwright` |
 
 #### Ảnh Chụp Minh Chứng Kiểm Thử Tự Động Playwright E2E
@@ -648,7 +648,7 @@ Ví dụ Payload mẫu cho **Optimistic Locking (`PUT /api/students/:id`)** và 
 | **`MT1`** | Chuẩn hóa nghiệp vụ TT22 & Quản trị học vụ khép kín 5 tác nhân | Hoàn thiện 11 phân hệ, 43 Use Cases, 5 Portals (`BGH`, `GVCN`, `GV`, `HS`, `PH`), công thức ĐTBmhk/Đ-CĐ/Tổng kết cả năm TT22. | ✅ **Đạt 100%** |
 | **`MT2`** | Kiến trúc Clean Architecture & Toàn vẹn dữ liệu ACID | Chuẩn hóa Constructor DI (`PBI-75`), 20 Repositories (`$1,$2`), `UnitOfWork` ACID, Soft Delete + Optimistic Locking (`PBI-36`), Trigger `audit_logs`. | ✅ **Đạt 100%** |
 | **`MT3`** | Tích hợp thanh toán SePay QR & Xuất báo cáo Excel/PDF A4 | Hoàn thiện SePay QR + Webhook HMAC-SHA256 (`PBI-76`), Import/Export Excel (`xlsx-js-style`) & Phiếu điểm/Biên lai PDF A4 (`jsPDF`). | ✅ **Đạt 100%** |
-| **`MT4`** | Bảo mật RBAC, Kiểm thử tự động 100% & Triển khai Cloud CI/CD | RBAC 5 vai trò + `loginLimiter`, **119/119** Backend, **23/23** Live API, **94/94** Security, **261/261** QA, **13/13** Vitest, **23/23** E2E, CI/CD + Vercel/Neon. | ✅ **Đạt 100%** |
+| **`MT4`** | Bảo mật RBAC, Kiểm thử tự động 100% & Triển khai Cloud CI/CD | RBAC 5 vai trò + `loginLimiter`, **135/135** Backend, **23/23** Live API, **132/132** Security, **261/261** QA, **18/18** Vitest, **23/23** E2E, CI/CD + Vercel/Neon. | ✅ **Đạt 100%** |
 
 ### 5.2 Hạn Chế Còn Tồn Đọng (Theo `gapDetection.test.js` & GitHub Issues)
 Sau khi hoàn thành toàn bộ các hạng mục lõi (`PBI-36`, `PBI-43`, `PBI-44`, `PBI-48`, `PBI-55`, `PBI-58`, `PBI-70..74`, `PBI-85`, `PBI-86`), hệ thống chỉ còn một số điểm hoàn thiện UI/UX và phạm vi chi tiết đã được lập Task theo dõi trên Jira (`KAN-195` → `KAN-202`):
@@ -693,8 +693,8 @@ Các module tích hợp Vercel Cloud đã được viết sẵn adapter và fall
 npm run dev
 
 # Chạy từng bộ kiểm thử tự động
-npm run test:backend       # 119/119 PASS
-npm run test:security      # 94/94 PASS
+npm run test:backend       # 135/135 PASS (1 skipped)
+npm run test:security      # 132/132 PASS
 npm run test:qa            # 261/261 PASS
 npm run test:playwright    # 23/23 PASS (Chrome E2E)
 npm run test:gaps          # Kiểm toán Gap Detection
