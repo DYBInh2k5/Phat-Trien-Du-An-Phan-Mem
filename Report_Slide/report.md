@@ -6,6 +6,32 @@
 
 <div align="center">
 
+**BỘ GIÁO DỤC VÀ ĐÀO TẠO**  
+**TRƯỜNG ĐẠI HỌC HOA SEN**  
+**KHOA CÔNG NGHỆ THÔNG TIN**  
+**BỘ MÔN KỸ THUẬT PHẦN MỀM**
+
+---
+
+### BÁO CÁO ĐỒ ÁN MÔN HỌC
+**MÔN HỌC: PHÁT TRIỂN DỰ ÁN PHẦN MỀM (SW320DV01 — 3 TÍN CHỈ)**
+
+# ĐỀ TÀI: XÂY DỰNG HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC
+### Tên hệ thống: Hệ thống Quản lý Lớp học & Học vụ THPT theo Thông tư 22/2021/TT-BGDĐT (EduManage Pro / HTQLLH)
+
+---
+
+| Thông Tin | Chi Tiết |
+| :--- | :--- |
+| **Giảng viên hướng dẫn (GVHD)** | **ThS. Trần Thị Trường Thi** |
+| **Nhóm thực hiện** | **Group 2 — PTDAPM (5 thành viên)** |
+| **Trưởng nhóm (PM & Lead BA)** | **Võ Duy Bình** |
+| **Thành viên thực hiện** | Võ Duy Bình, Võ Hoàng Sơn, Huỳnh Trung Tính, Trần Quang Vinh, Nguyễn Minh Quốc Bảo |
+| **Học kỳ / Niên khóa** | Học kỳ 2631 — Năm học 2026–2027 |
+| **Thời gian hoàn thành** | Tháng 12 / Năm 2026 (TP. Hồ Chí Minh) |
+
+</div>
+
 ---
 
 ## TRANG ĐẦU ĐỀ (BÌA PHỤ & THÔNG TIN NHÓM THỰC HIỆN)
@@ -291,7 +317,7 @@ Nhóm áp dụng quy trình **Agile / Scrum** kéo dài 15 tuần qua **6 Sprint
 
 ### 2.1 Kiến Trúc Clean Architecture 4 Tầng & Dependency Inversion
 
-Hệ thống tuân thủ nghiêm ngặt nguyên lý phụ thuộc một chiều (**Dependency Rule**) của Robert C. Martin, bảo đảm tầng nghiệp vụ cốt lõi hoàn toàn độc lập với cơ sở dữ liệu và giao diện bên ngoài:
+Hệ thống tuân thủ nghiêm ngặt nguyên lý phụ thuộc một chiều (**Dependency Rule**) do Robert C. Martin đề xuất, theo đó các vòng tròn phía trong không được phép biết hoặc phụ thuộc vào bất kỳ chi tiết cài đặt nào của vòng tròn phía ngoài. Cụ thể, mô hình được tổ chức thành bốn tầng đồng tâm: **Tầng 1 (Domain Entities)** chứa các thực thể cốt lõi (`GradeBook`, `Tuition`) và bộ quy tắc tính điểm Thông tư 22 hoàn toàn thuần túy; **Tầng 2 (Application Use Cases)** gồm các lớp Service điều phối nghiệp vụ và giao dịch `UnitOfWork`, chỉ giao tiếp với tầng dữ liệu thông qua giao diện trừu tượng được tiêm vào bằng Constructor Dependency Injection; **Tầng 3 (Interface Adapters)** chuyển đổi dữ liệu giữa thế giới bên ngoài và nghiệp vụ thông qua các Controller, Middleware phân quyền và hơn 20 lớp Repository; **Tầng 4 (Frameworks & Drivers)** đóng vai trò Composition Root (`server.js`), kết nối cơ sở dữ liệu PostgreSQL (`pg.Pool`), Express Router và giao diện React SPA. Cách phân tách này giúp mã nguồn dễ kiểm thử đơn vị độc lập, giảm phụ thuộc vào framework cụ thể và thuận tiện bảo trì lâu dài.
 
 ![Kiến trúc Clean Architecture 4 tầng & Dependency Rule](diagrams/02_Clean_Architecture.png)
 *Hình 2.1 – Kiến trúc Clean Architecture 4 tầng đồng tâm & Dependency Rule*
@@ -341,7 +367,7 @@ Hệ thống tuân thủ nghiêm ngặt nguyên lý phụ thuộc một chiều 
 |  2  | Sprint 1 | Tuần 2 | **UI / UX**      | **Web**                  |     **Có sử dụng**     | **React 18 SPA** (Vite 6 + Tailwind CSS v3 + React Router v6) chạy responsive trên máy tính và di động (`members/member2_Frontend/`).                                                                                                               |
 |  3  | Sprint 1 | Tuần 2 | **UI / UX**      | Mobile (Native)                |         Không sử dụng         | Không xây dựng ứng dụng di động thuần riêng biệt.                                                                                                                                                                                                        |
 |  4  | Sprint 1 | Tuần 3 | **Database**     | SQL Server                     |         Không sử dụng         | Không sử dụng Microsoft SQL Server.                                                                                                                                                                                                                             |
-|  5  | Sprint 1 | Tuần 3 | **Database**     | **PostgreSQL**           |     **Có sử dụng**     | **PostgreSQL 18 Serverless (Neon Cloud)** và **PostgreSQL 16 (Docker)**, quản lý tập trung tại [`database/schema.sql`](<file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/database/schema.sql>).                                           |
+|  5  | Sprint 1 | Tuần 3 | **Database**     | **PostgreSQL**           |     **Có sử dụng**     | **PostgreSQL 18 Serverless (Neon Cloud)** và **PostgreSQL 16 (Docker)**, quản lý tập trung tại `database/schema.sql`.                                           |
 |  6  | Sprint 1 | Tuần 3 | **Database**     | MySQL / MariaDB                |         Không sử dụng         | Không sử dụng.                                                                                                                                                                                                                                                  |
 |  7  | Sprint 1 | Tuần 3 | **Database**     | Supabase                       |         Không sử dụng         | Không sử dụng.                                                                                                                                                                                                                                                  |
 |  8  | Sprint 1 | Tuần 3 | **Database**     | MongoDB                        |         Không sử dụng         | Không sử dụng.                                                                                                                                                                                                                                                  |
@@ -353,8 +379,8 @@ Hệ thống tuân thủ nghiêm ngặt nguyên lý phụ thuộc một chiều 
 | 14 | Sprint 1 | Tuần 5 | **Pattern**      | **Repository Pattern**   |     **Có sử dụng**     | Hơn 20 lớp Repository cô lập hoàn toàn SQL tham số hóa kèm In-Memory Fallback.                                                                                                                                                                            |
 | 15 | Sprint 1 | Tuần 5 | **Pattern**      | MVVM                           |         Không sử dụng         | Frontend dùng React Component + Context (`AuthContext`, `SemesterContext`) + Hooks.                                                                                                                                                                           |
 | 16 | Sprint 1 | Tuần 5 | **Pattern**      | MVC                            |       Không dùng thuần       | Backend áp dụng Clean Architecture (Controllers là Interface Adapters mỏng).                                                                                                                                                                                   |
-| 17 | Sprint 1 | Tuần 5 | **Pattern**      | **Unit of Work**         |     **Có sử dụng**     | [`UnitOfWork.js`](<file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/UnitOfWork.js>) bảo đảm giao dịch ACID (`BEGIN/COMMIT/ROLLBACK`).                                                  |
-| 18 | Sprint 1 | Tuần 5 | **Pattern**      | **Dependency Injection** |     **Có sử dụng**     | **Constructor DI** toàn diện, lắp ráp duy nhất tại Composition Root [`server.js`](<file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/server.js>).                                           |
+| 17 | Sprint 1 | Tuần 5 | **Pattern**      | **Unit of Work**         |     **Có sử dụng**     | `UnitOfWork.js` bảo đảm giao dịch ACID (`BEGIN/COMMIT/ROLLBACK`).                                                  |
+| 18 | Sprint 1 | Tuần 5 | **Pattern**      | **Dependency Injection** |     **Có sử dụng**     | **Constructor DI** toàn diện, lắp ráp duy nhất tại Composition Root `server.js`.                                           |
 | 19 | Sprint 1 | Tuần 5 | **Pattern**      | **Dependency Inversion** |     **Có sử dụng**     | Tầng Use Cases (`src/services/`) không `import` trực tiếp `pg` hay Express.                                                                                                                                                                              |
 | 20 | Sprint 2 | Tuần 10 | **Export**       | **Excel**                |     **Có sử dụng**     | `xlsx` / `xlsx-js-style` (`exportEngine.js`): Xuất và nhập bảng điểm, học sinh, lịch thi, rèn luyện, chuyên cần.                                                                                                                                 |
 | 21 | Sprint 2 | Tuần 10 | **Export**       | **PDF**                  |     **Có sử dụng**     | `jsPDF` và Print CSS khổ A4: Xuất Phiếu báo điểm Thông tư 22 và Biên lai học phí điện tử SePay QR.                                                                                                                                               |
@@ -362,7 +388,7 @@ Hệ thống tuân thủ nghiêm ngặt nguyên lý phụ thuộc một chiều 
 | 23 | Sprint 2 | Tuần 11 | **Auth / Authz** | **JWT**                  |     **Có sử dụng**     | `jsonwebtoken` (HS256, 24h) kèm `token_version` vô hiệu hóa token và RBAC 5 vai trò.                                                                                                                                                                     |
 | 24 | Sprint 2 | Tuần 11 | **Auth / Authz** | **CORS**                 |     **Có sử dụng**     | Middleware `cors` giới hạn nguồn gốc hợp lệ (`localhost`, `*.vercel.app`, `FRONTEND_URL`).                                                                                                                                                           |
 | 25 | Sprint 2 | Tuần 11 | **Auth / Authz** | **CSRF**                 |  **Áp dụng phòng vệ**  | API dùng **Stateless Bearer JWT** trong Header `Authorization` (không lưu cookie phiên tự gửi) nên miễn nhiễm CSRF truyền thống; Webhook SePay QR xác thực **HMAC-SHA256**.                                                             |
-| 26 | Sprint 2 | Tuần 12 | **Logging**      | **Logging**              |     **Có sử dụng**     | [`AuditLogger.js`](<file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/AuditLogger.js>) ghi vết bất biến vào `audit_logs` (PostgreSQL Trigger chặn `UPDATE`/`DELETE`/`TRUNCATE`). |
+| 26 | Sprint 2 | Tuần 12 | **Logging**      | **Logging**              |     **Có sử dụng**     | `AuditLogger.js` ghi vết bất biến vào `audit_logs` (PostgreSQL Trigger chặn `UPDATE`/`DELETE`/`TRUNCATE`). |
 | 27 | Sprint 2 | Tuần 13 | **Testing**      | **Unit Test**            |     **Có sử dụng**     | Kiểm thử tự động đa tầng bằng `node --test`, Vitest (Logic/Security & Frontend), QA Automation Suite và Playwright E2E trên Chrome.                                                                                                                    |
 
 ---
@@ -371,7 +397,7 @@ Hệ thống tuân thủ nghiêm ngặt nguyên lý phụ thuộc một chiều 
 
 ### 3.1 Đặc Tả Yêu Cầu Phần Mềm (SRS IEEE 830, 11 Phân Hệ & 43 Use Cases)
 
-Toàn bộ yêu cầu nghiệp vụ được đặc tả chuẩn IEEE 830 tại [`docs/USE_CASES.md`](<file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/USE_CASES.md>) và truy xuất qua [`docs/Requirements_Traceability_Matrix.md`](<file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/Requirements_Traceability_Matrix.md>), phủ **43 Use Cases** trên **11 Phân hệ**.
+Toàn bộ yêu cầu nghiệp vụ được đặc tả chuẩn IEEE 830 tại `docs/USE_CASES.md` và truy xuất qua `docs/Requirements_Traceability_Matrix.md`, phủ **43 Use Cases** trên **11 Phân hệ**.
 
 **Bảng 3.1 – Phân bổ 11 Phân hệ chức năng & 43 Use Cases theo tác nhân**
 
@@ -517,7 +543,7 @@ Dưới đây là đặc tả chi tiết 6 Use Case đại diện cho 5 nhóm t�
 
 ### 3.4 Thiết Kế Cơ Sở Dữ Liệu (`database/schema.sql` — `public` 20 bảng + `v2_enterprise` 26 bảng)
 
-Toàn bộ lược đồ CSDL được quản lý tập trung tại **1 tệp duy nhất** [`database/schema.sql`](<file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/database/schema.sql>) gồm:
+Toàn bộ lược đồ CSDL được quản lý tập trung tại **1 tệp duy nhất** `database/schema.sql` gồm:
 
 - **Schema `public` (Production v1 — 20 bảng)**: `users`, `password_reset_tokens`, `students` *(có `deleted_at`, `version`)*, `grade_books` *(có `deleted_at`, `version`)*, `attendances`, `leave_requests`, `schedules`, `schedule_templates`, `school_classes`, `subjects`, `exams`, `conduct_records`, `tuitions`, `payments`, `audit_logs` *(Trigger chặn UPDATE/DELETE/TRUNCATE)*, `notifications`, `messages`, `closures`, `system_settings`, `parent_students`.
 - **Schema `v2_enterprise` (Kiến trúc mở rộng 3NF — 26 bảng + 10 Views + `UUIDv7`)**: Chuẩn bị cho quy mô nhiều năm học liên thông.
@@ -540,8 +566,9 @@ Toàn bộ lược đồ CSDL được quản lý tập trung tại **1 tệp du
 
 ### 3.5 Thiết Kế Giao Diện UI/UX (HSU Digital Campus & Code-Splitting)
 
-- **Ngôn ngữ thiết kế**: Xanh Navy HSU (`#1B365D`), Vàng Hoàng Gia (`#D4AF37`), Đỏ Cờ HSU (`#C8102E`), bố cục Split-Screen trang đăng nhập và Sidebar điều hướng theo 5 cổng thông tin (`BGH`, `GVCN`, `GV`, `HS`, `PH`).
-- **Tối ưu hiệu năng**: Áp dụng `React.lazy()` + `Suspense` tại `AppRouter.jsx`, tách vendor chunks (`vendor-react`, `vendor-xlsx`, `vendor-charts`), giảm bundle khởi tạo từ `821 kB` xuống `37.14 kB` (giảm **95.5%**).
+Giao diện người dùng được thiết kế đồng nhất theo bộ nhận diện **HSU Digital Campus**, lấy ba tông màu chủ đạo gồm Xanh Navy (`#1B365D`), Vàng Hoàng Gia (`#D4AF37`) và Đỏ Cờ (`#C8102E`) làm điểm nhấn thị giác. Màn hình đăng nhập áp dụng bố cục chia đôi (Split-Screen) kết hợp nút đăng nhập thử nghiệm nhanh cho 5 vai trò; sau khi xác thực, mỗi nhóm người dùng (`BGH`, `GVCN`, `GVBM`, `HS`, `PH`) được điều hướng vào một cổng thông tin riêng biệt với thanh điều hướng bên trái (Sidebar) chỉ hiển thị đúng các chức năng thuộc thẩm quyền.
+
+Về mặt kỹ thuật tối ưu hiệu năng trình duyệt, ứng dụng áp dụng cơ chế tải lười (**Code-Splitting**) bằng `React.lazy()` và `Suspense` tại `AppRouter.jsx`, kết hợp cấu hình phân tách gói thư viện (**Manual Chunks**) trên Rollup/Vite để tách riêng `vendor-react`, `vendor-xlsx` và `vendor-charts`. Nhờ đó, dung lượng gói JavaScript khởi tạo ban đầu giảm từ `821 kB` xuống còn `37.14 kB` (giảm **95.5%**), giúp tốc độ hiển thị trang đầu tiên nhanh hơn rõ rệt trên cả máy tính lẫn thiết bị di động.
 
 ---
 
@@ -555,7 +582,7 @@ Toàn bộ lược đồ CSDL được quản lý tập trung tại **1 tệp du
   - `members/member4_Logic_Security/`: `tt22Calculator.js`, `rbacMiddleware.js`, `UnitOfWork.js`.
   - `members/member5_Modules_QA/`: `exportEngine.js`, `unitTestingSuite.test.js`, `gapDetection.test.js`, `playwright/`.
   - `docker-compose.yml`: Đóng gói 3 container (`postgres-db`, `backend-api`, `frontend-spa` Nginx reverse proxy).
-- **Hướng dẫn chạy chi tiết từng bước**: Xem [`docs/HUONG_DAN_CHAY_HE_THONG_TUNG_BUOC.md`](<file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/HUONG_DAN_CHAY_HE_THONG_TUNG_BUOC.md>).
+- **Hướng dẫn chạy chi tiết từng bước**: Xem `docs/HUONG_DAN_CHAY_HE_THONG_TUNG_BUOC.md`.
 
 ![Kiến trúc đóng gói Docker Compose](diagrams/09_Docker_Container_Architecture.png)
 *Hình 4.1 – Kiến trúc đóng gói đa container với Docker Compose & Nginx*
@@ -571,7 +598,7 @@ Toàn bộ lược đồ CSDL được quản lý tập trung tại **1 tệp du
 
 ### 4.2 Thiết Kế RESTful API Trọng Tâm (Endpoints, JSON Payload & Mã Trạng Thái HTTP)
 
-Hệ thống cung cấp bộ RESTful API chuẩn JSON (`application/json`) kèm xác thực `Authorization: Bearer <JWT>`. Chi tiết toàn bộ API được lưu tại [`docs/API_SPECIFICATION.md`](<file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/API_SPECIFICATION.md>).
+Hệ thống cung cấp bộ RESTful API chuẩn JSON (`application/json`) kèm xác thực `Authorization: Bearer <JWT>`. Chi tiết toàn bộ API được lưu tại `docs/API_SPECIFICATION.md`.
 
 **Bảng 4.2 – Đặc tả RESTful API trọng tâm toàn hệ thống**
 
@@ -783,12 +810,18 @@ Các mô-đun tích hợp hạ tầng đám mây đã được thiết kế sẵ
 ## TÀI LIỆU THAM KHẢO (CHUẨN HARVARD — ISO 5966)
 
 1. Bộ Giáo dục và Đào tạo 2021, *Thông tư số 22/2021/TT-BGDĐT quy định về đánh giá học sinh trung học cơ sở và học sinh trung học phổ thông*, Bộ Giáo dục và Đào tạo, Hà Nội.
-2. Fowler, M 2002, *Patterns of Enterprise Application Architecture*, Addison-Wesley Professional, Boston.
-3. Martin, R C 2017, *Clean Architecture: A Craftsman's Guide to Software Structure and Design*, Prentice Hall, Upper Saddle River.
-4. Meta Platforms & Vite Team 2025, *React 18 and Vite 6 Official Documentation*, viewed 05 December 2026, [https://react.dev/](https://react.dev/).
-5. OWASP Foundation 2021, *OWASP Top 10 Web Application Security Risks*, viewed 05 December 2026, [https://owasp.org/Top10/](https://owasp.org/Top10/).
-6. PostgreSQL Global Development Group 2025, *PostgreSQL 18 Documentation*, viewed 05 December 2026, [https://www.postgresql.org/docs/](https://www.postgresql.org/docs/).
-7. SePay JSC 2025, *Tài liệu tích hợp SePay QR & Webhook xác thực giao dịch*, viewed 05 December 2026, [https://docs.sepay.vn/](https://docs.sepay.vn/).
+2. Docker Inc. 2025, *Docker Compose Overview & Multi-Container Networking Documentation*, viewed 05 December 2026, [https://docs.docker.com/compose/](https://docs.docker.com/compose/).
+3. Fowler, M 2002, *Patterns of Enterprise Application Architecture*, Addison-Wesley Professional, Boston.
+4. IEEE Computer Society 1998, *IEEE Recommended Practice for Software Requirements Specifications (IEEE Std 830-1998)*, Institute of Electrical and Electronics Engineers, New York.
+5. Jones, M, Bradley, J & Sakimura, N 2015, *JSON Web Token (JWT) — RFC 7519*, Internet Engineering Task Force (IETF), viewed 05 December 2026, [https://datatracker.ietf.org/doc/html/rfc7519](https://datatracker.ietf.org/doc/html/rfc7519).
+6. Martin, R C 2017, *Clean Architecture: A Craftsman's Guide to Software Structure and Design*, Prentice Hall, Upper Saddle River.
+7. Meta Platforms & Vite Team 2025, *React 18 and Vite 6 Official Documentation*, viewed 05 December 2026, [https://react.dev/](https://react.dev/).
+8. Microsoft Corporation 2025, *Playwright End-to-End Testing & Vitest Documentation*, viewed 05 December 2026, [https://playwright.dev/](https://playwright.dev/).
+9. OpenJS Foundation 2025, *Node.js 22 LTS & Express.js Web Framework Documentation*, viewed 05 December 2026, [https://expressjs.com/](https://expressjs.com/).
+10. OWASP Foundation 2021, *OWASP Top 10 Web Application Security Risks*, viewed 05 December 2026, [https://owasp.org/Top10/](https://owasp.org/Top10/).
+11. PostgreSQL Global Development Group 2025, *PostgreSQL 18 Documentation*, viewed 05 December 2026, [https://www.postgresql.org/docs/](https://www.postgresql.org/docs/).
+12. SePay JSC 2025, *Tài liệu tích hợp SePay QR & Webhook xác thực giao dịch*, viewed 05 December 2026, [https://docs.sepay.vn/](https://docs.sepay.vn/).
+13. Tailwind Labs 2025, *Tailwind CSS v3 Utility-First Framework Documentation*, viewed 05 December 2026, [https://v3.tailwindcss.com/docs](https://v3.tailwindcss.com/docs).
 
 ---
 
@@ -796,10 +829,10 @@ Các mô-đun tích hợp hạ tầng đám mây đã được thiết kế sẵ
 
 ### Phụ Lục A: Liên Kết Hệ Thống & Hồ Sơ Kỹ Thuật Trong Repository
 
-- **Bản Tổng Quan Dành Cho Leader**: [`docs/TONG_QUAN_TOAN_BO_HE_THONG_CHO_LEADER.md`](<file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/TONG_QUAN_TOAN_BO_HE_THONG_CHO_LEADER.md>)
-- **Hướng Dẫn Chạy Từng Bước**: [`docs/HUONG_DAN_CHAY_HE_THONG_TUNG_BUOC.md`](<file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/HUONG_DAN_CHAY_HE_THONG_TUNG_BUOC.md>)
-- **Đặc Tả API & Kiến Trúc**: [`docs/API_SPECIFICATION.md`](<file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/API_SPECIFICATION.md>), [`docs/KIEN_TRUC_CHI_TIET_HE_THONG.md`](<file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/KIEN_TRUC_CHI_TIET_HE_THONG.md>)
-- **Hồ Sơ Yêu Cầu & Kiểm Thử**: [`docs/USE_CASES.md`](<file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/USE_CASES.md>), [`docs/UAT_Testing_Plan.md`](<file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/docs/UAT_Testing_Plan.md>)
+- **Bản Tổng Quan Dành Cho Leader**: `docs/TONG_QUAN_TOAN_BO_HE_THONG_CHO_LEADER.md`
+- **Hướng Dẫn Chạy Từng Bước**: `docs/HUONG_DAN_CHAY_HE_THONG_TUNG_BUOC.md`
+- **Đặc Tả API & Kiến Trúc**: `docs/API_SPECIFICATION.md`, `docs/KIEN_TRUC_CHI_TIET_HE_THONG.md`
+- **Hồ Sơ Yêu Cầu & Kiểm Thử**: `docs/USE_CASES.md`, `docs/UAT_Testing_Plan.md`
 - **GitHub Project Board**: [HTQLLH - Sprint 5 &amp; 6 Board](https://github.com/users/DYBInh2k5/projects/7)
 - **Slide Thuyết Trình Canva**: [https://www.canva.com/d/75iOEEpReWqgOuN](https://www.canva.com/d/75iOEEpReWqgOuN)
 
