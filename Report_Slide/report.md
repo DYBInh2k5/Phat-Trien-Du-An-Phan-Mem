@@ -39,37 +39,37 @@
 - **Tên đề tài**: **Xây dựng hệ thống quản lý trường học**.
 - **Tên hệ thống**: Hệ thống Quản lý Lớp học & Học vụ THPT theo Thông tư 22/2021/TT-BGDĐT (**HTQLLH / EduManage Pro**).
 - **Ngành đào tạo**: Kỹ thuật Phần mềm — Khoa Công nghệ Thông tin, Trường Đại học Hoa Sen (HSU).
-- **Danh sách 5 thành viên nhóm phát triển (Phân bổ đóng góp cân bằng 20.0% / thành viên)**:
+- **Danh sách 5 thành viên nhóm phát triển**:
 
-**Bảng 0.1 – Danh sách 5 thành viên nhóm phát triển (Phân bổ đóng góp cân bằng 20.0% / thành viên)**
+**Bảng 0.1 – Danh sách thành viên nhóm phát triển và tỷ lệ đóng góp**
 
 | STT | Họ và Tên | Vai Trò Trong Nhóm | Phân Hệ Phụ Trách Chính | Tỷ Lệ Đóng Góp |
 | :---: | :--- | :--- | :--- | :---: |
-| 1 | **Võ Duy Bình** | **Project Manager & Lead BA** (Trưởng nhóm) | Điều phối Agile/Jira/ClickUp/Trello, SRS 43 Use Cases, RTM, CSDL hợp nhất `schema.sql` & Neon, GitHub CI/CD, PBI-36, PBI-44, PBI-77 | **20.0%** |
-| 2 | **Võ Hoàng Sơn** | **Frontend Developer Lead** | React 18 + Vite 6 + Tailwind CSS v3 SPA (5 Portals), HSU Split-Screen Layout, Recharts Dashboard, Sổ điểm Spreadsheet, Code-Splitting | **20.0%** |
-| 3 | **Huỳnh Trung Tính** | **Backend Developer & DBA Lead** | Node.js Express REST API, Clean Architecture Constructor DI (`PBI-75`), PostgreSQL Pool, SePay QR (`PBI-76`), Gmail SMTP | **20.0%** |
-| 4 | **Trần Quang Vinh** | **Core Logic & Security Lead** | Thuật toán Thông tư 22 (`tt22Calculator.js`), JWT + `token_version`, RBAC 5 Roles, Unit of Work ACID, Schema v2 3NF (`v2_enterprise`) | **20.0%** |
-| 5 | **Nguyễn Minh Quốc Bảo** | **QA/QC Testing Lead & Export Engine** | Export Engine Excel (`xlsx-js-style`) & PDF (`jsPDF`), QA Automation Suite (261 ca), Playwright E2E (23 ca), UAT Plan, CI/CD | **20.0%** |
+| 1 | **Võ Duy Bình** | **Quản lý dự án & Phân tích nghiệp vụ trưởng** | Điều phối quy trình Agile/Scrum; đặc tả yêu cầu phần mềm (SRS 43 Use Cases) và ma trận truy xuất (RTM); thiết kế lược đồ CSDL hợp nhất; phát triển quản trị lớp/môn, xóa mềm, khóa lạc quan và kiểm soát quy trình CI/CD. | **20.0%** |
+| 2 | **Võ Hoàng Sơn** | **Trưởng nhóm Giao diện (Frontend Lead)** | Thiết kế giao diện Web SPA (React 18, Vite 6, Tailwind CSS v3) cho 5 cổng thông tin; xây dựng bảng điểm dạng lưới, thời khóa biểu, biểu đồ thống kê, hồ sơ người dùng và tối ưu tách gói mã nguồn. | **20.0%** |
+| 3 | **Huỳnh Trung Tính** | **Trưởng nhóm Máy chủ & CSDL (Backend / DBA Lead)** | Xây dựng RESTful API (Node.js, Express) theo kiến trúc Clean Architecture 4 tầng; thiết kế tầng Repository truy vấn PostgreSQL; tích hợp thanh toán SePay QR, thông báo Gmail SMTP và triển khai dịch vụ đám mây. | **20.0%** |
+| 4 | **Trần Quang Vinh** | **Trưởng nhóm Nghiệp vụ lõi & Bảo mật** | Phân tích và cài đặt thuật toán tính điểm theo Thông tư 22/2021/TT-BGDĐT; xây dựng cơ chế xác thực JWT, phân quyền 5 vai trò (RBAC), giao dịch nguyên tử Unit of Work, nhật ký kiểm toán bất biến và lược đồ mở rộng 3NF. | **20.0%** |
+| 5 | **Nguyễn Minh Quốc Bảo** | **Trưởng nhóm Kiểm thử (QA/QC) & Xuất báo cáo** | Xây dựng kế hoạch kiểm thử tổng thể và kịch bản UAT; phát triển bộ xuất/nhập dữ liệu Excel, phiếu điểm và biên lai PDF khổ A4; vận hành kiểm thử tự động đa tầng (End-to-End, QA Suite) và đóng gói Docker. | **20.0%** |
 
-**Bảng 0.2 – Bảng phân công công việc chi tiết theo từng công đoạn triển khai**
+**Bảng 0.2 – Phân công nhiệm vụ chi tiết theo từng giai đoạn triển khai**
 
-| Thành viên | Công đoạn Phân tích & Thiết kế | Công đoạn Lập trình (FE / BE / DB) | Công đoạn Kiểm thử, Tài liệu & Triển khai |
+| Thành viên | Giai đoạn Phân tích & Thiết kế | Giai đoạn Cài đặt (Frontend / Backend / CSDL) | Giai đoạn Kiểm thử, Tài liệu & Triển khai |
 | :--- | :--- | :--- | :--- |
-| **Võ Duy Bình** *(PM / Lead BA)* | Soạn thảo SRS IEEE 830 (`43 Use Cases`), Ma trận truy xuất RTM, ERD `database/schema.sql`, điều phối Sprint trên Jira/ClickUp/Trello. | Cài đặt `PBI-36` (Soft Delete `deleted_at` & Optimistic Locking `version`), `PBI-44` (CRUD Lớp/Môn & Xuất Excel chuyên cần), sửa lỗi `AttendanceRepository.js`. | Thiết lập GitHub Branch Protection, CI/CD + CodeQL (`PBI-77`), đồng bộ Neon PostgreSQL, viết tài liệu Demo & Báo cáo tổng kết. |
-| **Võ Hoàng Sơn** *(Frontend Lead)* | Thiết kế UI/UX HSU Digital Campus, luồng điều hướng 5 Portals (`BGH`, `GVCN`, `GV`, `HS`, `PH`) & tối ưu Code-Splitting. | Xây dựng `AuthContext`, `SemesterContext`, `AppRouter.jsx` (`React.lazy`), Sổ điểm Spreadsheet, TKB, `BGHTuitionPage.jsx`, `ExamManagementTab`, `ProfilePage` Avatar, `ChartCard`. | Viết **47** unit tests Frontend (Vitest, 14 files), cấu hình ESLint 9 (`PBI-79`), kiểm tra responsive mobile/desktop và tối ưu bundle khởi tạo (`713 modules`). |
-| **Huỳnh Trung Tính** *(Backend / DBA Lead)* | Thiết kế kiến trúc Clean Architecture 4 tầng, chuẩn hóa Constructor DI (`PBI-75`) và đặc tả RESTful API. | Cài đặt Composition Root `server.js`, 20+ Repositories (`$1, $2` + In-Memory Fallback), SePay QR & Webhook HMAC-SHA256 (`PBI-76`), `AcademicTerm`, `ParentManagement`, Gmail SMTP. | Triển khai Vercel Serverless API, Vercel Cron Jobs (`/api/cron/daily-alerts`), Blob Storage & Upstash Redis Cache (`redisCache.js`), kiểm thử `142/142` ca Backend. |
-| **Trần Quang Vinh** *(Core Logic / Security)* | Phân tích nghiệp vụ Thông tư 22/2021/TT-BGDĐT, thiết kế RBAC 5 vai trò & lược đồ mở rộng `v2_enterprise` (26 bảng 3NF). | Cài đặt `tt22Calculator.js` (ĐTBmhk, Đ/CĐ, Tổng kết cả năm `PBI-48`), `UnitOfWork.js` ACID, `rbacMiddleware.js`, `parentScope.js`, JWT + `token_version`, `AuditLogger.js`. | Viết & xác minh **132/132** test bảo mật/logic (`12/12` files Vitest), kiểm tra chống SQLi/CSRF/IDOR và Trigger bất biến trên `audit_logs`. |
-| **Nguyễn Minh Quốc Bảo** *(QA/QC & Export)* | Lập kế hoạch kiểm thử tổng thể, kịch bản UAT (`UAT-01`..`UAT-06`) & chuẩn hóa mẫu biểu Excel/PDF A4. | Cài đặt `exportEngine.js` (`xlsx-js-style` Import/Export Excel, `jsPDF` Phiếu điểm & Biên lai PDF A4), `POST /api/students/promote` (`PBI-58`). | Duy trì 261 ca QA Automation (`unitTestingSuite.test.js`), 23 ca Playwright E2E trên Chrome thật, đóng gói `docker-compose.yml`. |
+| **Võ Duy Bình** | Soạn thảo đặc tả SRS chuẩn IEEE 830 (43 Use Cases), ma trận truy xuất RTM, thiết kế ERD trên `database/schema.sql` và điều phối tiến độ Sprint. | Cài đặt cơ chế xóa mềm (`deleted_at`), khóa lạc quan (`version`) chống ghi đè, chức năng quản trị lớp/môn và xuất Excel chuyên cần. | Thiết lập quy trình bảo vệ nhánh GitHub, kiểm tra chất lượng mã nguồn tự động, đồng bộ Neon PostgreSQL và biên soạn báo cáo tổng kết. |
+| **Võ Hoàng Sơn** | Thiết kế giao diện HSU Digital Campus, luồng điều hướng 5 cổng thông tin (`BGH`, `GVCN`, `GVBM`, `HS`, `PH`) và phương án tối ưu tải trang. | Xây dựng `AuthContext`, `SemesterContext`, định tuyến tách gói (`React.lazy`), sổ điểm điện tử, thời khóa biểu, quản lý học phí, lịch thi và biểu đồ trực quan. | Phát triển 47 ca kiểm thử giao diện bằng Vitest, cấu hình kiểm tra mã nguồn ESLint 9, kiểm tra hiển thị đa thiết bị và tối ưu gói triển khai. |
+| **Huỳnh Trung Tính** | Thiết kế kiến trúc Clean Architecture 4 tầng, chuẩn hóa tiêm phụ thuộc (Constructor DI) và đặc tả giao diện lập trình RESTful API. | Cài đặt Composition Root tại `server.js`, hơn 20 lớp Repository tham số hóa SQL, luồng thanh toán SePay QR, đối soát Webhook HMAC-SHA256 và dịch vụ email SMTP. | Triển khai máy chủ Serverless trên Vercel, cấu hình tác vụ định kỳ, bộ nhớ đệm Redis và xác minh 142 ca kiểm thử ở tầng máy chủ. |
+| **Trần Quang Vinh** | Phân tích quy chế Thông tư 22/2021/TT-BGDĐT, thiết kế ma trận phân quyền RBAC 5 vai trò và lược đồ CSDL mở rộng 26 bảng đạt chuẩn 3NF. | Cài đặt mô-đun tính điểm Thông tư 22 (`tt22Calculator.js`), giao dịch `UnitOfWork`, phân quyền `rbacMiddleware`, xác thực JWT kèm `token_version` và `AuditLogger`. | Xây dựng và xác minh 132 ca kiểm thử logic và bảo mật, rà soát phòng chống SQL Injection, CSRF, IDOR và cơ chế Trigger bất biến trên `audit_logs`. |
+| **Nguyễn Minh Quốc Bảo** | Lập kế hoạch kiểm thử tổng thể, xây dựng kịch bản kiểm thử chấp nhận người dùng (`UAT-01` đến `UAT-06`) và chuẩn hóa biểu mẫu Excel/PDF. | Cài đặt `exportEngine.js` (xuất/nhập Excel bằng SheetJS và tạo PDF A4 bằng `jsPDF`) cùng nghiệp vụ xét lên lớp hàng loạt. | Vận hành 261 ca kiểm thử tự động QA Suite, 23 kịch bản Playwright E2E trên trình duyệt Chrome và đóng gói môi trường qua Docker Compose. |
 
 ---
 
 ## TRÍCH YẾU (ABSTRACT)
 
 ### Tiếng Việt
-Chúng tôi thực hiện đồ án **"Xây dựng hệ thống quản lý trường học"** với sản phẩm **"Hệ thống Quản lý Lớp học & Học vụ THPT (HTQLLH / EduManage Pro)"** nhằm giải quyết bài toán số hóa toàn diện quy trình quản lý học vụ, sổ điểm và kết nối phụ huynh tại trường trung học phổ thông theo đúng quy chế pháp lý **Thông tư 22/2021/TT-BGDĐT**. Hệ thống được chúng tôi phát triển theo mô hình **Web SPA** sử dụng **React 18 + Vite 6 + Tailwind CSS v3** ở tầng giao diện; **Node.js + Express** tuân thủ **Clean Architecture 4 tầng** (áp dụng **Constructor Dependency Injection**, **Repository Pattern**, **Unit of Work ACID**) ở tầng máy chủ; và **PostgreSQL 18 Serverless (Neon Cloud)** ở tầng cơ sở dữ liệu (kèm **Soft Delete `deleted_at`** và **Optimistic Locking `version`**). Ngoài các nghiệp vụ cốt lõi (RBAC 5 vai trò, sổ điểm spreadsheet, môn nhận xét Đ/CĐ, tổng kết cả năm TT22, đơn phúc khảo điểm, lên lớp hàng loạt, Import/Export Excel, điểm danh 2 cấp UAT-06, xếp TKB chống xung đột, quản lý lịch thi, phân công giảng dạy, nhật ký rèn luyện, xuất phiếu điểm/biên lai PDF A4), chúng tôi còn tích hợp thanh toán trực tuyến **SePay QR (`qr.sepay.vn`)** đối soát Webhook **HMAC-SHA256**, hệ sinh thái **Vercel Cloud**, trợ lý AI **Groq (`openai/gpt-oss-120b`)**, quy trình **GitHub CI/CD + Branch Protection + CodeQL SAST**. Kết quả kiểm thử tự động đạt **100% PASS** trên toàn bộ các tầng (**142/142 Backend**, **132/132 Logic/Security**, **261/261 QA Suite**, **47/47 Frontend Vitest**, **23/23 Playwright E2E**, **713 modules Vite build**), chứng minh hệ thống vận hành ổn định, an toàn và sẵn sàng triển khai thực tế.
+Đồ án **"Xây dựng hệ thống quản lý trường học"** tập trung phát triển sản phẩm **"Hệ thống Quản lý Lớp học & Học vụ THPT theo Thông tư 22/2021/TT-BGDĐT (HTQLLH / EduManage Pro)"** nhằm số hóa toàn diện quy trình quản lý học vụ, sổ điểm và kết nối gia đình – nhà trường tại bậc trung học phổ thông. Hệ thống được thiết kế theo mô hình ứng dụng web một trang (SPA) với **React 18, Vite 6 và Tailwind CSS v3**; tầng máy chủ **Node.js và Express** tuân thủ kiến trúc **Clean Architecture 4 tầng** kết hợp các mẫu thiết kế **Dependency Injection, Repository và Unit of Work**; tầng dữ liệu sử dụng **PostgreSQL 18 Serverless (Neon Cloud)** hỗ trợ xóa mềm và khóa lạc quan chống xung đột cập nhật. Về nghiệp vụ, phần mềm đáp ứng đầy đủ quy trình cho năm nhóm người dùng (Ban Giám hiệu, Giáo viên chủ nhiệm, Giáo viên bộ môn, Học sinh, Phụ huynh), bao gồm tính điểm và xếp loại theo Thông tư 22, điểm danh hai cấp, xếp thời khóa biểu chống trùng lịch, quản lý phúc khảo, xuất nhập dữ liệu Excel/PDF A4, thanh toán học phí trực tuyến qua SePay QR và nhật ký kiểm toán bất biến. Hệ thống đã được kiểm thử tự động đồng bộ từ mức đơn vị đến giao diện đầu cuối và triển khai vận hành ổn định trên nền tảng đám mây Vercel.
 
 ### English (Abstract)
-We developed the capstone project **"High School Classroom & Academic Management System (HTQLLH / EduManage Pro)"** to deliver an end-to-end web platform tailored to the Vietnamese Ministry of Education and Training's **Circular 22/2021/TT-BGDĐT**. Built as a responsive **React 18 + Vite 6 + Tailwind CSS v3 SPA**, backed by a **Node.js/Express** server strictly adhering to **Clean Architecture** (**Constructor Dependency Injection**, **Dependency Inversion**, **Repository Pattern**, and **ACID Unit of Work**), and persisted on **Neon Serverless PostgreSQL 18** with **Soft Delete (`deleted_at`)** and **Optimistic Locking (`version`)**, the platform unifies five role-based portals (`BGH`, `GVCN`, `GVBM`, `HS`, `PH`). Key capabilities include weighted Circular-22 grading with Excel import/export, grade review workflows, bulk student promotion, two-tier period-based attendance, conflict-free timetable and exam scheduling, teaching assignment scoping, immutable audit logging, **SePay QR** tuition checkout with HMAC-SHA256 webhook verification, and A4 PDF generation. Automated verification and CI/CD gates (**GitHub Branch Protection**, **CodeQL SAST**, **Dependabot**) achieved a **100% pass rate** across Backend (`142/142`), Security (`132/132`), QA (`261/261`), Frontend Vitest (`47/47`), Vite production build (`713 modules`), and Playwright E2E (`23/23`), confirming production readiness.
+The capstone project **"Building a School Management System"** delivers **"High School Classroom & Academic Management System (HTQLLH / EduManage Pro)"**, a web-based platform aligned with the Vietnamese Ministry of Education and Training's **Circular 22/2021/TT-BGDĐT**. The frontend is built as a responsive **React 18, Vite 6, and Tailwind CSS v3** single-page application, while the **Node.js/Express** backend strictly follows **four-layer Clean Architecture** with **Constructor Dependency Injection, Repository, and ACID Unit of Work** patterns over **Neon Serverless PostgreSQL 18** featuring soft deletion and optimistic locking. Supporting five role-based portals (Principal Board, Homeroom Teacher, Subject Teacher, Student, and Parent), the system covers weighted Circular-22 grading, two-tier attendance tracking, conflict-free timetable and exam scheduling, grade review workflows, Excel/A4 PDF reporting, **SePay QR** tuition payment with HMAC-SHA256 webhook verification, and immutable audit logging. Comprehensive automated testing across unit, security, integration, and end-to-end layers alongside CI/CD pipelines confirms the system's reliability and readiness for deployment.
 
 ---
 
@@ -134,16 +134,16 @@ Các số liệu kiểm thử, đường dẫn triển khai trực tuyến (Verc
 ## DANH MỤC HÌNH ẢNH & SƠ ĐỒ (LIST OF FIGURES)
 
 1. **Hình 1.1**: Lộ trình triển khai Agile/Scrum 6 Sprints của nhóm Group 2.
-2. **Hình 2.1**: Kiến trúc Clean Architecture 4 tầng đồng tâm & Dependency Rule (`PBI-75`).
+2. **Hình 2.1**: Kiến trúc Clean Architecture 4 tầng đồng tâm & Dependency Rule.
 3. **Hình 2.2**: Sơ đồ hạ tầng đám mây Hybrid Serverless (Vercel + Neon PostgreSQL + SePay QR).
 4. **Hình 3.1**: Sơ đồ Use Case vai trò Ban Giám Hiệu (`BGH`).
 5. **Hình 3.2**: Sơ đồ Use Case vai trò Giáo viên Chủ nhiệm (`GVCN`).
 6. **Hình 3.3**: Sơ đồ Use Case vai trò Giáo viên Bộ môn (`GVBM`).
 7. **Hình 3.4**: Sơ đồ Use Case vai trò Học sinh (`HS`).
 8. **Hình 3.5**: Sơ đồ Use Case vai trò Phụ huynh (`PH`).
-9. **Hình 3.6**: Sơ đồ tuần tự Luồng thanh toán học phí SePay QR & Webhook HMAC-SHA256 (`PBI-76`).
-10. **Hình 3.7**: Sơ đồ tuần tự Cơ chế Khóa lạc quan Optimistic Locking HTTP `409 Conflict` (`PBI-36`).
-11. **Hình 3.8**: Sơ đồ tuần tự Quy trình Git Branch Protection, CI Summary Gate & CodeQL (`PBI-77`).
+9. **Hình 3.6**: Sơ đồ tuần tự Luồng thanh toán học phí SePay QR & Webhook HMAC-SHA256.
+10. **Hình 3.7**: Sơ đồ tuần tự Cơ chế Khóa lạc quan Optimistic Locking HTTP `409 Conflict`.
+11. **Hình 3.8**: Sơ đồ tuần tự Quy trình Git Branch Protection, CI Summary Gate & CodeQL.
 12. **Hình 3.9**: Sơ đồ thực thể quan hệ ERD cốt lõi trong `database/schema.sql`.
 13. **Hình 4.1**: Giao diện Đăng nhập HSU Split-Screen (hỗ trợ 1-Click Demo 5 vai trò).
 14. **Hình 4.2**: Tổng quan Ban Giám Hiệu (`BGH Dashboard`).
@@ -155,22 +155,22 @@ Các số liệu kiểm thử, đường dẫn triển khai trực tuyến (Verc
 20. **Hình 4.8**: Cài đặt Hệ thống, Quản trị Lớp/Môn & Phân quyền RBAC.
 21. **Hình 4.9**: Dashboard Giáo viên Chủ nhiệm (`GVCN` — Rèn luyện & Tổng quan lớp).
 22. **Hình 4.10**: Điểm danh đầu giờ vai trò Giáo viên Chủ nhiệm (`period = 0`).
-23. **Hình 4.11**: Giao diện nhập điểm lưới Spreadsheet vai trò Giáo viên Bộ môn (`GVBM`).
+23. **Hình 4.11**: Giao diện nhập điểm lưới Spreadsheet vai trò Giáo viên (`GVCN` / `GVBM`).
 24. **Hình 4.12**: Bảng điểm chi tiết & GPA học kỳ vai trò Học sinh (`HS`).
 25. **Hình 4.13**: Thời khóa biểu học tập cá nhân vai trò Học sinh (`HS`).
 26. **Hình 4.14**: Cổng Phụ huynh (`PH` — Theo dõi học vụ & Thanh toán học phí SePay QR).
 27. **Hình 4.15**: Giao diện gửi Đơn xin nghỉ phép online của Phụ huynh (`PH`).
 28. **Hình 4.16**: Màn hình chặn truy cập trái phép (`403 Forbidden` — Bảo vệ RBAC).
-29. **Hình 4.17**: Kiểm thử tự động Playwright E2E: Sổ điểm & Import Excel (`KAN-159`).
-30. **Hình 4.18**: Kiểm thử tự động Playwright E2E: Giám sát Chuyên cần BGH (`KAN-171`).
-31. **Hình 4.19**: Kiểm thử tự động Playwright E2E: Nhật ký Rèn luyện GVCN (`KAN-177`).
+29. **Hình 4.17**: Kiểm thử tự động Playwright E2E: Sổ điểm & Import Excel.
+30. **Hình 4.18**: Kiểm thử tự động Playwright E2E: Giám sát Chuyên cần BGH.
+31. **Hình 4.19**: Kiểm thử thực tế Nhật ký Rèn luyện & Tổng quan lớp vai trò Giáo viên Chủ nhiệm (`GVCN`).
 
 ---
 
 ## DANH MỤC BẢNG BIỂU (LIST OF TABLES)
 
-1. **Bảng 0.1**: Danh sách 5 thành viên nhóm phát triển (Phân bổ đóng góp cân bằng 20.0% / thành viên).
-2. **Bảng 0.2**: Bảng phân công công việc chi tiết theo từng công đoạn triển khai.
+1. **Bảng 0.1**: Danh sách thành viên nhóm phát triển và tỷ lệ đóng góp.
+2. **Bảng 0.2**: Phân công nhiệm vụ chi tiết theo từng giai đoạn triển khai.
 3. **Bảng 0.3**: Danh mục từ viết tắt và thuật ngữ sử dụng trong đồ án.
 4. **Bảng 1.1**: Tổng hợp lộ trình lựa chọn công nghệ theo tuần (Sprint 1 & Sprint 2).
 5. **Bảng 2.1**: Tổng hợp lựa chọn Công nghệ, Kiến trúc, Mẫu thiết kế & Bảo mật theo từng Tuần / Sprint.
@@ -185,7 +185,7 @@ Các số liệu kiểm thử, đường dẫn triển khai trực tuyến (Verc
 14. **Bảng 4.1**: Ánh xạ thành phần Clean Architecture sang mã nguồn thực tế.
 15. **Bảng 4.2**: Đặc tả RESTful API trọng tâm toàn hệ thống.
 16. **Bảng 4.3**: Ma trận phân quyền RBAC theo 5 vai trò (`BGH`, `GVCN`, `GVBM`, `HS`, `PH`).
-17. **Bảng 4.4**: Tổng hợp kết quả kiểm thử tự động toàn hệ thống (`100% PASS`).
+17. **Bảng 4.4**: Tổng hợp kết quả kiểm thử tự động toàn hệ thống.
 18. **Bảng 5.1**: Đối chiếu mức độ hoàn thành theo 4 Mục tiêu (`MT1` – `MT4`).
 
 ---
@@ -238,9 +238,9 @@ Xuất phát từ thực tế đó, chúng tôi thực hiện đề tài **"Xây
 ### 1.2 Mục Tiêu Cụ Thể (`MT1` – `MT4`) & Phạm Vi 5 Nhóm Tác Nhân
 Để làm cơ sở đánh giá kết quả ở Mục 5, đề tài xác định **4 mục tiêu cụ thể**:
 1. **`MT1` — Chuẩn hóa nghiệp vụ Thông tư 22 & Quản trị học vụ khép kín**: Số hóa 11 phân hệ nghiệp vụ (Hồ sơ học sinh, Lớp/Môn, Sổ điểm TT22, Điểm danh 2 cấp UAT-06, TKB chống xung đột, Rèn luyện, Sổ liên lạc, Học phí, Báo cáo) phục vụ **5 nhóm tác nhân** (`BGH`, `GVCN`, `GVBM`, `HS`, `PH`).
-2. **`MT2` — Kiến trúc Clean Architecture & Toàn vẹn dữ liệu ACID**: Áp dụng kiến trúc 4 tầng đồng tâm với Constructor Dependency Injection (`PBI-75`), giao dịch ACID (`UnitOfWork`), Soft Delete (`deleted_at`), Optimistic Locking (`version`) và nhật ký kiểm toán bất biến (`audit_logs`).
-3. **`MT3` — Tích hợp thanh toán trực tuyến & Xuất báo cáo chuẩn hóa**: Tích hợp cổng **SePay QR** đối soát tự động qua Webhook HMAC-SHA256 (`PBI-76`), hỗ trợ Import/Export Excel (`xlsx-js-style`) và xuất Phiếu báo điểm/Biên lai PDF A4 (`jsPDF`).
-4. **`MT4` — Bảo mật RBAC, Kiểm thử tự động 100% & Triển khai Cloud CI/CD**: Bảo vệ API bằng JWT + `token_version` + RBAC 5 vai trò; đạt 100% PASS trên bộ kiểm thử Backend, QA, Vitest, Playwright E2E; thiết lập GitHub Branch Protection + CodeQL SAST và triển khai trực tuyến trên Vercel + Neon PostgreSQL.
+2. **`MT2` — Kiến trúc Clean Architecture & Toàn vẹn dữ liệu ACID**: Áp dụng kiến trúc 4 tầng đồng tâm với cơ chế tiêm phụ thuộc qua Constructor (Constructor Dependency Injection), giao dịch nguyên tử ACID (`UnitOfWork`), xóa mềm (`deleted_at`), khóa lạc quan (`version`) và nhật ký kiểm toán bất biến (`audit_logs`).
+3. **`MT3` — Tích hợp thanh toán trực tuyến & Xuất báo cáo chuẩn hóa**: Tích hợp cổng **SePay QR** đối soát tự động qua Webhook HMAC-SHA256, hỗ trợ Import/Export Excel (`xlsx` / `xlsx-js-style`) và xuất Phiếu báo điểm, Biên lai PDF khổ A4 (`jsPDF`).
+4. **`MT4` — Bảo mật RBAC, Kiểm thử tự động & Triển khai Cloud CI/CD**: Bảo vệ API bằng JWT, `token_version` và RBAC 5 vai trò; vận hành kiểm thử tự động đa tầng (Backend, Logic/Security, QA Suite, Frontend Vitest, Playwright E2E); thiết lập GitHub Branch Protection + CodeQL SAST và triển khai trực tuyến trên Vercel + Neon PostgreSQL.
 
 Phạm vi hệ thống phục vụ **5 nhóm người dùng (Actors)**:
 1. **Ban Giám Hiệu (`BGH`)**: Quản trị người dùng & phân quyền, CRUD Học sinh / Lớp học / Môn học, phân công GVCN, giám sát chuyên cần toàn trường + Xuất Excel, phê duyệt/mở khóa sổ điểm, cấu hình học phí & kiểm toán Audit Trail.
@@ -252,7 +252,7 @@ Phạm vi hệ thống phục vụ **5 nhóm người dùng (Actors)**:
 ### 1.3 Phương Pháp Tiếp Cận, Kết Cấu Báo Cáo & Quy Trình Agile/Scrum (6 Sprints)
 Báo cáo được tổ chức thành 5 phần chính: **Mục 1 (Nhập đề)** trình bày bối cảnh, mục tiêu (`MT1`–`MT4`) và phương pháp triển khai; **Mục 2** tổng hợp cơ sở lý thuyết, Clean Architecture và lựa chọn công nghệ; **Mục 3** đi sâu phân tích đặc tả Use Case, sơ đồ tuần tự, thiết kế CSDL và UI/UX; **Mục 4** trình bày thiết kế RESTful API, cài đặt nghiệp vụ trọng tâm, ảnh giao diện thực tế, bảo mật, kiểm thử và triển khai; **Mục 5** kết luận đối chiếu từng mục tiêu (`MT1`–`MT4`), nêu hạn chế và hướng phát triển.
 
-Nhóm áp dụng quy trình **Agile / Scrum** kéo dài 15 tuần qua **6 Sprints**, kết hợp quản trị đồng bộ trên **3 nền tảng**: **Jira Cloud (`KAN` — `117 PBIs`)**, **ClickUp (`Group 2_PTDAPM`)**, và **Trello (`gkdRNT57`)**.
+Nhóm áp dụng quy trình **Agile / Scrum** kéo dài 15 tuần qua **6 Sprints**, kết hợp theo dõi tiến độ đồng bộ trên ba nền tảng quản trị dự án: **Jira Cloud**, **ClickUp** và **Trello**.
 
 ![Lộ trình triển khai Agile/Scrum 6 Sprints](diagrams/01_Sprint_Roadmap.png)
 *Hình 1.1 – Lộ trình triển khai Agile/Scrum 6 Sprints của nhóm Group 2*
@@ -275,20 +275,26 @@ Nhóm áp dụng quy trình **Agile / Scrum** kéo dài 15 tuần qua **6 Sprint
 ## 2. CƠ SỞ LÝ THUYẾT & CÔNG NGHỆ
 
 ### 2.1 Kiến Trúc Clean Architecture 4 Tầng & Dependency Inversion
-Hệ thống tuân thủ nghiêm ngặt nguyên lý phụ thuộc một chiều (**Dependency Rule**) của Robert C. Martin, đã được chuẩn hóa 100% qua **`PBI-75` (`KAN-192`)**:
+Hệ thống tuân thủ nghiêm ngặt nguyên lý phụ thuộc một chiều (**Dependency Rule**) của Robert C. Martin, bảo đảm tầng nghiệp vụ cốt lõi hoàn toàn độc lập với cơ sở dữ liệu và giao diện bên ngoài:
 
 ![Kiến trúc Clean Architecture 4 tầng & Dependency Rule](diagrams/02_Clean_Architecture.png)
-*Hình 2.1 – Kiến trúc Clean Architecture 4 tầng đồng tâm & Dependency Rule (`PBI-75`)*
+*Hình 2.1 – Kiến trúc Clean Architecture 4 tầng đồng tâm & Dependency Rule*
 
-### 2.2 Công Nghệ Lập Trình, Framework & Hạ Tầng Cloud
+### 2.2 Công Nghệ Lập Trình, Thư Viện, Phần Mềm & Hạ Tầng Sử Dụng
+Để xây dựng, kiểm thử, đóng gói và vận hành hệ thống hoàn chỉnh, nhóm sử dụng đồng bộ các công nghệ và công cụ phần mềm sau:
+1. **Tầng Giao diện (Frontend SPA)**: **React 18** (`^18.3.1`), **React Router DOM v6** (`^6.30.6`), trình đóng gói **Vite 6** (`^6.4.6`), **Tailwind CSS v3** (`^3.4.19`) kết hợp **PostCSS** và **Autoprefixer**, biểu đồ **Recharts** (`^3.11.2`), thư viện xuất nhập Excel **SheetJS** (`xlsx ^0.18.5`, `xlsx-js-style ^1.2.0`), tạo PDF **jsPDF**, cùng **@vercel/analytics** và **@vercel/speed-insights**.
+2. **Tầng Máy chủ & API (Backend)**: **Node.js 22.x** (ES Modules) và **Express.js** (`^4.21.2`), kết nối PostgreSQL qua **node-postgres (`pg ^8.13.1`)**, xác thực **JSON Web Token (`jsonwebtoken ^9.0.2`)**, mã hóa mật khẩu **bcryptjs** (`^3.0.3`), kiểm soát nguồn gốc **cors** (`^2.8.5`), giới hạn tần suất **express-rate-limit** (`^8.7.5`), quản lý biến môi trường **dotenv** (`^18.0.10`), gửi email OTP qua **Nodemailer** (`^10.6.2` — Gmail SMTP) và xác thực chữ ký **HMAC-SHA256** (`crypto`).
+3. **Tầng Dữ liệu, Bộ nhớ đệm & Tích hợp**: **PostgreSQL 18 Serverless** trên **Neon Cloud** (kèm **PostgreSQL 16** trong môi trường Docker), **Vercel Blob Storage**, **Upstash Redis** (REST cache kèm cơ chế fallback), cổng thanh toán **SePay QR** (`qr.sepay.vn` + Webhook) và dịch vụ trợ lý AI (**Groq Cloud / Gemini API** qua `AiAssistantService.js`).
+4. **Kiểm thử, Chất lượng mã & Triển khai (QA / DevOps)**: **Node.js Test Runner** (`node --test`), **Vitest** (`^3.2.7`), **React Testing Library** (`@testing-library/react ^16.3.3`, `@testing-library/jest-dom`, `jsdom`), **Playwright** (`^1.65.2`), **Cypress** (`^16.4.0`), **ESLint 9** (`^9.39.5`), **Docker & Docker Compose** (kèm **Nginx** reverse proxy), **Git / GitHub** (Actions CI/CD, Branch Protection, CodeQL SAST, Dependabot), **Bitbucket**, và **Vercel Cloud** (Frontend, Serverless Functions, Cron Jobs).
+5. **Công cụ Phân tích, Thiết kế & Quản lý dự án**: **Visual Studio Code**, **Draw.io** (vẽ sơ đồ kiến trúc, Use Case, Sequence, ERD), **Canva** (thiết kế slide thuyết trình), **Jira Cloud**, **ClickUp** và **Trello**.
 
 ![Hạ tầng đám mây Hybrid Serverless](diagrams/03_Cloud_Architecture.png)
 *Hình 2.2 – Sơ đồ hạ tầng đám mây Hybrid Serverless (Vercel + Neon PostgreSQL + SePay QR)*
 
 ### 2.3 Các Mẫu Thiết Kế Áp Dụng (Design Patterns)
-1. **Repository Pattern**: 20 lớp Repository cô lập hoàn toàn câu lệnh SQL tham số hóa (`$1, $2`) khỏi tầng nghiệp vụ và cung cấp In-Memory Fallback khi chạy offline.
-2. **Unit of Work Pattern (`UnitOfWork.js`)**: Bảo đảm tính nguyên tử (**ACID**) khi lưu hàng loạt bảng điểm hoặc gạch nợ học phí + phát hành biên lai.
-3. **Constructor Dependency Injection (`PBI-75`)**: Toàn bộ Services và Controllers nhận phụ thuộc qua `constructor({ ... })` và được lắp ráp duy nhất tại `server.js` (Composition Root).
+1. **Repository Pattern**: Hơn 20 lớp Repository cô lập hoàn toàn câu lệnh SQL tham số hóa khỏi tầng nghiệp vụ và cung cấp cơ chế In-Memory Fallback khi chạy ngoại tuyến.
+2. **Unit of Work Pattern (`UnitOfWork.js`)**: Bảo đảm tính nguyên tử (**ACID**) khi lưu hàng loạt bảng điểm hoặc gạch nợ học phí và phát hành biên lai.
+3. **Constructor Dependency Injection**: Toàn bộ Services và Controllers nhận phụ thuộc qua `constructor({ ... })` và được lắp ráp duy nhất tại `server.js` (Composition Root).
 4. **Singleton Connection Pool (`db.js`)**: Tái sử dụng tối đa 20 kết nối PostgreSQL qua `pg.Pool`, tránh cạn kiệt tài nguyên trên môi trường Serverless.
 
 ### 2.4 Bảng Tổng Hợp Đối Chiếu Công Nghệ, Kiến Trúc, Mẫu Thiết Kế & Bảo Mật
@@ -297,33 +303,33 @@ Hệ thống tuân thủ nghiêm ngặt nguyên lý phụ thuộc một chiều 
 
 | STT | Sprint | Tuần | Nhóm Hạng Mục | Công Nghệ / Mô Hình | Lựa Chọn Của Hệ Thống | Giải Thích Chi Tiết & Vị Trí Cài Đặt Thực Tế |
 | :---: | :---: | :---: | :--- | :--- | :---: | :--- |
-| 1 | Sprint 1 | Tuần 2 | **UI / UX** | WinForms | ❌ Không sử dụng | Không xây dựng ứng dụng desktop WinForms. |
-| 2 | Sprint 1 | Tuần 2 | **UI / UX** | **Web** | ✅ **Có sử dụng** | **React 18 SPA** (Vite 6 + Tailwind CSS v3 + React Router v6) chạy responsive trên PC & Mobile (`members/member2_Frontend/`). |
-| 3 | Sprint 1 | Tuần 2 | **UI / UX** | Mobile (Native) | ❌ Không sử dụng | Không xây dựng app Mobile native riêng. |
-| 5 | Sprint 1 | Tuần 3 | **Database** | SQL Server | ❌ Không sử dụng | Không sử dụng SQL Server. |
-| 6 | Sprint 1 | Tuần 3 | **Database** | **PostgreSQL** | ✅ **Có sử dụng** | **PostgreSQL 18 Serverless (Neon Cloud)** & **PostgreSQL 16 (Docker)**, quản lý tập trung tại [`database/schema.sql`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/database/schema.sql). |
-| 7 | Sprint 1 | Tuần 3 | **Database** | MySQL / MariaDB | ❌ Không sử dụng | Không sử dụng. |
-| 8 | Sprint 1 | Tuần 3 | **Database** | Supabase | ❌ Không sử dụng | Không sử dụng. |
-| 9 | Sprint 1 | Tuần 3 | **Database** | MongoDB | ❌ Không sử dụng | Không sử dụng. |
-| 10 | Sprint 1 | Tuần 4 | **Architecture** | 3-Layer Architecture | ❌ Không dùng thuần | Kế thừa tư duy phân tầng nhưng đảo chiều phụ thuộc theo Clean Architecture. |
-| 11 | Sprint 1 | Tuần 4 | **Architecture** | N-Layer Architecture | ❌ Không dùng thuần | Không dùng N-Layer truyền thống phụ thuộc xuống DB. |
-| 12 | Sprint 1 | Tuần 4 | **Architecture** | **Clean Architecture** | ✅ **Có sử dụng (Chính)** | **4 tầng đồng tâm**: Entities (`src/entities/`) ← Services (`src/services/`) ← Adapters (`src/controllers/`, `src/repositories/`, `src/middleware/`) ← Composition Root (`server.js`). |
-| 13 | Sprint 1 | Tuần 4 | **Architecture** | Event-Driven Architecture | ❌ Không dùng thuần | Chỉ dùng Webhook callback bất đồng bộ cho SePay QR. |
-| 14 | Sprint 1 | Tuần 4 | **Architecture** | Microservice | ❌ Không sử dụng | Tổ chức dạng **Modular Monolith**. |
-| 15 | Sprint 1 | Tuần 5 | **Pattern** | **Repository Pattern** | ✅ **Có sử dụng** | 20 lớp Repository cô lập hoàn toàn SQL tham số hóa `$1, $2` + In-Memory Fallback. |
-| 16 | Sprint 1 | Tuần 5 | **Pattern** | MVVM | ❌ Không sử dụng | Frontend dùng React Component + Context (`AuthContext`, `SemesterContext`) + Hooks. |
-| 17 | Sprint 1 | Tuần 5 | **Pattern** | MVC | ❌ Không dùng thuần | Backend áp dụng Clean Architecture (Controllers là Interface Adapters mỏng). |
-| 18 | Sprint 1 | Tuần 5 | **Pattern** | **Unit of Work** | ✅ **Có sử dụng** | [`UnitOfWork.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/UnitOfWork.js) bảo đảm giao dịch ACID (`BEGIN/COMMIT/ROLLBACK`). |
-| 19 | Sprint 1 | Tuần 5 | **Pattern** | **Dependency Injection** | ✅ **Có sử dụng** | **Constructor DI** toàn diện (`PBI-75`), lắp ráp duy nhất tại Composition Root [`server.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/server.js). |
-| 20 | Sprint 1 | Tuần 5 | **Pattern** | **Dependency Inversion** | ✅ **Có sử dụng** | Tầng Use Cases (`src/services/`) không `import` trực tiếp `pg` hay Express. |
-| 21 | Sprint 2 | Tuần 10 | **Export** | **Excel** | ✅ **Có sử dụng** | `xlsx` / `xlsx-js-style` (`exportEngine.js`): Xuất & Import bảng điểm, học sinh, lịch thi, rèn luyện, chuyên cần. |
-| 22 | Sprint 2 | Tuần 10 | **Export** | **PDF** | ✅ **Có sử dụng** | `jsPDF` + Print CSS A4: Xuất Phiếu báo điểm TT22 và Biên lai học phí điện tử SePay QR. |
-| 23 | Sprint 2 | Tuần 10 | **Export** | **CSV** | ✅ **Có sử dụng** | Đồng bộ Product Backlog chuẩn hóa Jira (`docs/jira_import_product_backlog.csv`). |
-| 24 | Sprint 2 | Tuần 11 | **Auth / Authz** | **JWT** | ✅ **Có sử dụng** | `jsonwebtoken` (HS256, 24h) + `token_version` vô hiệu hóa token + RBAC 5 vai trò. |
-| 25 | Sprint 2 | Tuần 11 | **Auth / Authz** | **CORS** | ✅ **Có sử dụng** | Middleware `cors` giới hạn nguồn gốc hợp lệ (`localhost`, `*.vercel.app`, `FRONTEND_URL`). |
-| 26 | Sprint 2 | Tuần 11 | **Auth / Authz** | **CSRF** | ✅ **Áp dụng phòng vệ** | API dùng **Stateless Bearer JWT** trong Header `Authorization` (không lưu cookie phiên tự gửi) nên miễn nhiễm CSRF truyền thống; Webhook SePay QR xác thực **HMAC-SHA256**. |
-| 27 | Sprint 2 | Tuần 12 | **Logging** | **Logging** | ✅ **Có sử dụng** | [`AuditLogger.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/AuditLogger.js) ghi vết bất biến vào `audit_logs` (PostgreSQL Trigger chặn `UPDATE`/`DELETE`/`TRUNCATE`). |
-| 28 | Sprint 2 | Tuần 13 | **Testing** | **Unit Test** | ✅ **Có sử dụng** | `node --test` (**142/142 pass Backend**), Vitest (**132/132 Security**, **47/47 Frontend**), QA Suite (**261/261**), Playwright E2E (**23/23 Chrome**). |
+| 1 | Sprint 1 | Tuần 2 | **UI / UX** | WinForms | Không sử dụng | Không xây dựng ứng dụng desktop WinForms. |
+| 2 | Sprint 1 | Tuần 2 | **UI / UX** | **Web** | **Có sử dụng** | **React 18 SPA** (Vite 6 + Tailwind CSS v3 + React Router v6) chạy responsive trên máy tính và di động (`members/member2_Frontend/`). |
+| 3 | Sprint 1 | Tuần 2 | **UI / UX** | Mobile (Native) | Không sử dụng | Không xây dựng ứng dụng di động thuần riêng biệt. |
+| 4 | Sprint 1 | Tuần 3 | **Database** | SQL Server | Không sử dụng | Không sử dụng Microsoft SQL Server. |
+| 5 | Sprint 1 | Tuần 3 | **Database** | **PostgreSQL** | **Có sử dụng** | **PostgreSQL 18 Serverless (Neon Cloud)** và **PostgreSQL 16 (Docker)**, quản lý tập trung tại [`database/schema.sql`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/database/schema.sql). |
+| 6 | Sprint 1 | Tuần 3 | **Database** | MySQL / MariaDB | Không sử dụng | Không sử dụng. |
+| 7 | Sprint 1 | Tuần 3 | **Database** | Supabase | Không sử dụng | Không sử dụng. |
+| 8 | Sprint 1 | Tuần 3 | **Database** | MongoDB | Không sử dụng | Không sử dụng. |
+| 9 | Sprint 1 | Tuần 4 | **Architecture** | 3-Layer Architecture | Không dùng thuần | Kế thừa tư duy phân tầng nhưng đảo chiều phụ thuộc theo Clean Architecture. |
+| 10 | Sprint 1 | Tuần 4 | **Architecture** | N-Layer Architecture | Không dùng thuần | Không dùng N-Layer truyền thống phụ thuộc trực tiếp xuống CSDL. |
+| 11 | Sprint 1 | Tuần 4 | **Architecture** | **Clean Architecture** | **Có sử dụng (Chính)** | **4 tầng đồng tâm**: Entities (`src/entities/`) ← Services (`src/services/`) ← Adapters (`src/controllers/`, `src/repositories/`, `src/middleware/`) ← Composition Root (`server.js`). |
+| 12 | Sprint 1 | Tuần 4 | **Architecture** | Event-Driven Architecture | Không dùng thuần | Chỉ dùng Webhook callback bất đồng bộ cho SePay QR. |
+| 13 | Sprint 1 | Tuần 4 | **Architecture** | Microservice | Không sử dụng | Tổ chức dạng **Modular Monolith**. |
+| 14 | Sprint 1 | Tuần 5 | **Pattern** | **Repository Pattern** | **Có sử dụng** | Hơn 20 lớp Repository cô lập hoàn toàn SQL tham số hóa kèm In-Memory Fallback. |
+| 15 | Sprint 1 | Tuần 5 | **Pattern** | MVVM | Không sử dụng | Frontend dùng React Component + Context (`AuthContext`, `SemesterContext`) + Hooks. |
+| 16 | Sprint 1 | Tuần 5 | **Pattern** | MVC | Không dùng thuần | Backend áp dụng Clean Architecture (Controllers là Interface Adapters mỏng). |
+| 17 | Sprint 1 | Tuần 5 | **Pattern** | **Unit of Work** | **Có sử dụng** | [`UnitOfWork.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/UnitOfWork.js) bảo đảm giao dịch ACID (`BEGIN/COMMIT/ROLLBACK`). |
+| 18 | Sprint 1 | Tuần 5 | **Pattern** | **Dependency Injection** | **Có sử dụng** | **Constructor DI** toàn diện, lắp ráp duy nhất tại Composition Root [`server.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/server.js). |
+| 19 | Sprint 1 | Tuần 5 | **Pattern** | **Dependency Inversion** | **Có sử dụng** | Tầng Use Cases (`src/services/`) không `import` trực tiếp `pg` hay Express. |
+| 20 | Sprint 2 | Tuần 10 | **Export** | **Excel** | **Có sử dụng** | `xlsx` / `xlsx-js-style` (`exportEngine.js`): Xuất và nhập bảng điểm, học sinh, lịch thi, rèn luyện, chuyên cần. |
+| 21 | Sprint 2 | Tuần 10 | **Export** | **PDF** | **Có sử dụng** | `jsPDF` và Print CSS khổ A4: Xuất Phiếu báo điểm Thông tư 22 và Biên lai học phí điện tử SePay QR. |
+| 22 | Sprint 2 | Tuần 10 | **Export** | **CSV** | **Có sử dụng** | Đồng bộ danh sách hạng mục công việc chuẩn hóa định dạng CSV cho Jira. |
+| 23 | Sprint 2 | Tuần 11 | **Auth / Authz** | **JWT** | **Có sử dụng** | `jsonwebtoken` (HS256, 24h) kèm `token_version` vô hiệu hóa token và RBAC 5 vai trò. |
+| 24 | Sprint 2 | Tuần 11 | **Auth / Authz** | **CORS** | **Có sử dụng** | Middleware `cors` giới hạn nguồn gốc hợp lệ (`localhost`, `*.vercel.app`, `FRONTEND_URL`). |
+| 25 | Sprint 2 | Tuần 11 | **Auth / Authz** | **CSRF** | **Áp dụng phòng vệ** | API dùng **Stateless Bearer JWT** trong Header `Authorization` (không lưu cookie phiên tự gửi) nên miễn nhiễm CSRF truyền thống; Webhook SePay QR xác thực **HMAC-SHA256**. |
+| 26 | Sprint 2 | Tuần 12 | **Logging** | **Logging** | **Có sử dụng** | [`AuditLogger.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/AuditLogger.js) ghi vết bất biến vào `audit_logs` (PostgreSQL Trigger chặn `UPDATE`/`DELETE`/`TRUNCATE`). |
+| 27 | Sprint 2 | Tuần 13 | **Testing** | **Unit Test** | **Có sử dụng** | Kiểm thử tự động đa tầng bằng `node --test`, Vitest (Logic/Security & Frontend), QA Automation Suite và Playwright E2E trên Chrome. |
 
 ---
 
@@ -341,7 +347,7 @@ Toàn bộ yêu cầu nghiệp vụ được đặc tả chuẩn IEEE 830 tại 
 | 3 | Thời khóa biểu & Lịch thi | 4 | `BGH`, `GV`, `HS`, `PH` | `ScheduleRepository.js`, `ExamRepository.js` |
 | 4 | Điểm danh 2 cấp UAT-06 & Đơn nghỉ phép | 5 | `BGH`, `GVCN`, `GV`, `PH` | `AttendanceRepository.js`, `LeaveRequestRepository.js` |
 | 5 | Sổ điểm Thông tư 22 & Rèn luyện | 6 | `BGH`, `GVCN`, `GV`, `HS` | `GradeBookService.js`, `tt22Calculator.js`, `ConductRepository.js` |
-| 6 | Toàn vẹn dữ liệu ACID, Soft Delete & Locking | 3 | `BGH`, `GV`, Hệ thống | `UnitOfWork.js`, `PBI-36` (`deleted_at`, `version`) |
+| 6 | Toàn vẹn dữ liệu ACID, Soft Delete & Locking | 3 | `BGH`, `GV`, Hệ thống | `UnitOfWork.js`, cơ chế `deleted_at` và `version` |
 | 7 | Nhật ký Kiểm toán bất biến (Audit Trail) | 2 | `BGH`, Hệ thống | `AuditLogger.js`, Trigger PostgreSQL `audit_logs` |
 | 8 | Sổ liên lạc, Nhắn tin & Thông báo | 4 | `BGH`, `GVCN`, `PH` | `MessageRepository.js`, `NotificationRepository.js` |
 | 9 | Học phí & Thanh toán SePay QR | 4 | `BGH`, `PH`, SePay Webhook | `TuitionService.js`, `VietQrPaymentModal.jsx` |
@@ -447,7 +453,7 @@ Dưới đây là đặc tả chi tiết 6 Use Case đại diện cho 5 nhóm t�
 
 | Thuộc Tính | Nội Dung Đặc Tả |
 | :--- | :--- |
-| **Tên Use Case** | `UC-33`: Thanh toán học phí trực tuyến qua SePay QR & đối soát Webhook tự động (`PBI-76`) |
+| **Tên Use Case** | `UC-33`: Thanh toán học phí trực tuyến qua SePay QR & đối soát Webhook tự động |
 | **Mô tả** | Phụ huynh thanh toán khoản thu học phí bằng mã QR ngân hàng động (`qr.sepay.vn`); hệ thống tự động gạch nợ và xuất biên lai PDF A4 khi nhận Webhook từ SePay. |
 | **Actor** | `PH`, Hệ thống SePay Webhook |
 | **Use Case liên quan** | `UC-34` (BGH quản trị khoản thu & Import/Export Excel học phí trên `BGHTuitionPage.jsx`) |
@@ -460,13 +466,13 @@ Dưới đây là đặc tả chi tiết 6 Use Case đại diện cho 5 nhóm t�
 ### 3.3 Thiết Kế Kiến Trúc & Sơ Đồ Tuần Tự (Sequence Diagrams)
 
 ![Sơ đồ tuần tự Thanh toán SePay QR & Webhook HMAC-SHA256](diagrams/04_Sequence_SePay_QR.png)
-*Hình 3.6 – Sơ đồ tuần tự Luồng thanh toán học phí SePay QR & Webhook HMAC-SHA256 (`PBI-76`)*
+*Hình 3.6 – Sơ đồ tuần tự Luồng thanh toán học phí SePay QR & Webhook HMAC-SHA256*
 
 ![Sơ đồ tuần tự Optimistic Locking HTTP 409 Conflict](diagrams/05_Sequence_Optimistic_Locking.png)
-*Hình 3.7 – Sơ đồ tuần tự Cơ chế Khóa lạc quan Optimistic Locking HTTP `409 Conflict` (`PBI-36`)*
+*Hình 3.7 – Sơ đồ tuần tự Cơ chế Khóa lạc quan Optimistic Locking HTTP `409 Conflict`*
 
 ![Sơ đồ tuần tự Git Branch Protection & CodeQL](diagrams/06_Sequence_CICD_CodeQL.png)
-*Hình 3.8 – Sơ đồ tuần tự Quy trình Git Branch Protection, CI Summary Gate & CodeQL (`PBI-77`)*
+*Hình 3.8 – Sơ đồ tuần tự Quy trình Git Branch Protection, CI Summary Gate & CodeQL*
 
 ### 3.4 Thiết Kế Cơ Sở Dữ Liệu (`database/schema.sql` — `public` 20 bảng + `v2_enterprise` 26 bảng)
 Toàn bộ lược đồ CSDL được quản lý tập trung tại **1 tệp duy nhất** [`database/schema.sql`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/database/schema.sql) gồm:
@@ -524,8 +530,8 @@ Hệ thống cung cấp bộ RESTful API chuẩn JSON (`application/json`) kèm 
 | :--- | :--- | :--- | :--- | :--- |
 | **Xác thực** | `POST /api/auth/login` | Public (`loginLimiter`) | `200`, `401`, `403`, `429` | Đăng nhập, cấp JWT HS256 & `user` profile |
 | **Học sinh** | `PUT /api/students/:id` | `BGH`, `GVCN` | `200`, `404`, `409` | Cập nhật hồ sơ kèm kiểm tra `version` Optimistic Locking |
-| **Lên lớp** | `POST /api/students/promote` | `BGH` | `200`, `400`, `403` | Chuyển/lên lớp hàng loạt (`PBI-58`) + Audit Log |
-| **Lớp & Môn** | `POST/PUT/DELETE /api/classes`, `/api/subjects` | `BGH` | `200`, `201`, `403`, `409` | Quản trị danh mục lớp học & môn học (`PBI-44`) |
+| **Lên lớp** | `POST /api/students/promote` | `BGH` | `200`, `400`, `403` | Chuyển và xét lên lớp hàng loạt kèm Audit Log |
+| **Lớp & Môn** | `POST/PUT/DELETE /api/classes`, `/api/subjects` | `BGH` | `200`, `201`, `403`, `409` | Quản trị danh mục lớp học và môn học |
 | **Sổ điểm TT22** | `POST /api/gradebooks/batch` | `GV`, `GVCN`, `BGH` | `200`, `400`, `403` | Lưu đồng loạt điểm TT22 qua `UnitOfWork` ACID |
 | **Tổng kết năm** | `GET /api/gradebooks/annual-summary` | `BGH`, `GVCN`, `GV`, `HS`, `PH` | `200`, `403` | Tổng hợp điểm cả năm `(HK1 + 2×HK2)/3` & xếp loại |
 | **Điểm danh** | `GET /api/attendance/summary` | `BGH`, `GVCN` | `200`, `403` | Tổng hợp chuyên cần toàn trường & số HS `< 80%` |
@@ -550,12 +556,12 @@ Ví dụ Payload mẫu cho **Optimistic Locking (`PUT /api/students/:id`)** và 
    $$\text{ĐTBmhk} = \frac{\sum \text{ĐĐGtx} + 2 \times \text{ĐĐGgk} + 3 \times \text{ĐĐGck}}{\text{Số ĐĐGtx} + 5}$$
    Xếp loại 4 mức (`Tốt`, `Khá`, `Đạt`, `Chưa đạt`), làm tròn 1 chữ số thập phân và kiểm tra biên `[0.0, 10.0]`.
 2. **Chống xung đột TKB (`409 Conflict`)**: Phát hiện trùng giáo viên hoặc trùng phòng cùng thứ/tiết/tuần.
-3. **Thanh toán Học phí SePay QR (`PBI-76`)**: Sinh ảnh QR qua `https://qr.sepay.vn/img`, đếm ngược TTL 15 phút, polling mỗi 3 giây, xác thực Webhook HMAC-SHA256 và xuất biên lai PDF A4.
-4. **CRUD Lớp học/Môn học & Xuất Excel Chuyên cần (`PBI-44`)**: Tab `ClassesSubjectsTab.jsx` trong `SystemSettingsPage.jsx` gọi `POST/PUT/DELETE /api/classes` và `/api/subjects` (`requireBGH`); nút **Xuất Excel** chuyên cần trên `BGHAttendanceMonitorPage.jsx` và `AttendancePage.jsx` (kèm sửa `AttendanceRepository.js` đếm đúng số học sinh `< 80%`).
-5. **Soft Delete & Optimistic Locking (`PBI-36`)**: Xóa mềm `deleted_at` trên `students` (kèm `restoreById`) và kiểm tra `version` trả `HTTP 409` khi xung đột cập nhật.
-6. **Tổng kết Cả Năm & Môn Đ/CĐ Thông tư 22 (`PBI-48`, `KAN-150`)**: Xử lý môn nhận xét `Đ`/`CĐ`, tính tổng kết cả năm `(HK1 + 2×HK2)/3` và xếp loại `evaluateTT22AcademicRank` qua endpoint `GET /api/gradebooks/annual-summary`.
-7. **Chuyển lớp / Lên lớp hàng loạt (`PBI-58`) & CRUD Học phí BGH (`KAN-160`)**: Endpoint `POST /api/students/promote` kèm Audit Log; quản trị khoản thu và Import/Export Excel học phí trên `BGHTuitionPage.jsx`.
-8. **Hệ sinh thái Vercel Cloud & Component Tái sử dụng (`PBI-55`, `PBI-70..74`)**: `ChartCard`, `NoticeBoard`, `EventCalendar` trên BGH Dashboard; `@vercel/analytics` + `@vercel/speed-insights`; Vercel Cron `/api/cron/daily-alerts`; `blobStorage.js`, `AiAssistantService.js` (Gemini/TT22) và `redisCache.js` (Upstash Redis/TTL fallback).
+3. **Thanh toán Học phí SePay QR**: Sinh ảnh QR qua `https://qr.sepay.vn/img`, đếm ngược thời gian hiệu lực 15 phút, kiểm tra trạng thái mỗi 3 giây, xác thực Webhook HMAC-SHA256 và xuất biên lai PDF khổ A4.
+4. **CRUD Lớp học/Môn học & Xuất Excel Chuyên cần**: Giao diện `ClassesSubjectsTab.jsx` trong `SystemSettingsPage.jsx` gọi các endpoint `POST/PUT/DELETE /api/classes` và `/api/subjects` (`requireBGH`); chức năng **Xuất Excel** chuyên cần trên `BGHAttendanceMonitorPage.jsx` và `AttendancePage.jsx` thống kê chính xác tỷ lệ và số học sinh dưới ngưỡng `80%`.
+5. **Soft Delete & Optimistic Locking**: Xóa mềm qua trường `deleted_at` trên bảng `students` (hỗ trợ khôi phục dữ liệu lịch sử) và kiểm tra `version` để trả về mã `HTTP 409 Conflict` khi xảy ra xung đột cập nhật đồng thời.
+6. **Tổng kết Cả Năm & Môn Đ/CĐ Thông tư 22**: Xử lý môn đánh giá bằng nhận xét (`Đ`/`CĐ`), tính điểm trung bình cả năm theo công thức `(HK1 + 2×HK2)/3` và xếp loại học lực `evaluateTT22AcademicRank` qua endpoint `GET /api/gradebooks/annual-summary`.
+7. **Chuyển lớp / Lên lớp hàng loạt & Quản trị Học phí BGH**: Endpoint `POST /api/students/promote` ghi nhận đầy đủ nhật ký kiểm toán; quản trị khoản thu và Import/Export Excel học phí trên `BGHTuitionPage.jsx`.
+8. **Hạ tầng Cloud & Thành phần Giao diện Tái sử dụng**: Tích hợp các thành phần `ChartCard`, `NoticeBoard`, `EventCalendar` trên BGH Dashboard; `@vercel/analytics` và `@vercel/speed-insights`; tác vụ định kỳ Vercel Cron `/api/cron/daily-alerts`; `blobStorage.js`, `AiAssistantService.js` và `redisCache.js` (Upstash Redis kèm cơ chế fallback bộ nhớ).
 
 ### 4.4 Minh Họa Giao Diện Thực Tế Hệ Thống (5 Vai Trò & Bảo Vệ RBAC)
 
@@ -592,8 +598,8 @@ Ví dụ Payload mẫu cho **Optimistic Locking (`PUT /api/students/:id`)** và 
 ![Điểm danh GVCN](../Images/11_GVCN_Diem_Danh.png)
 *Hình 4.10 – Điểm danh đầu giờ vai trò Giáo viên Chủ nhiệm (`period = 0`)*
 
-![Sổ điểm GVBM](../Images/17_GV_So_Diem.png)
-*Hình 4.11 – Giao diện nhập điểm lưới Spreadsheet vai trò Giáo viên Bộ môn (`GVBM`)*
+![Sổ điểm GV](../Images/12_GVCN_So_Diem.png)
+*Hình 4.11 – Giao diện nhập điểm lưới Spreadsheet vai trò Giáo viên (`GVCN` / `GVBM`)*
 
 #### 4.4.4 Cổng Học sinh (`HS`), Cổng Phụ huynh (`PH`) & Bảo vệ phân quyền RBAC
 ![Bảng điểm HS](../Images/20_HS_Bang_Diem.png)
@@ -612,52 +618,52 @@ Ví dụ Payload mẫu cho **Optimistic Locking (`PUT /api/students/:id`)** và 
 *Hình 4.16 – Màn hình chặn truy cập trái phép (`403 Forbidden` — Bảo vệ RBAC)*
 
 ### 4.5 An Toàn, Bảo Mật Thông Tin & Quy Trình CI/CD
-- **Stateless JWT + `token_version`**: Token HS256 kèm cơ chế vô hiệu hóa phiên khi đổi mật khẩu.
-- **RBAC 5 Vai trò & Chống Brute-Force (`PBI-85 / KAN-203`)**: `authenticateToken` + `authorizeRoles` / `requireBGH` + `gvcnScopeMiddleware`, siết chặt phân quyền trên các route nhạy cảm (`schedules`, `reports`, `gradebook/lock`, `tuition` `sensitiveWriteLimiter`, `cron/daily-alerts`), đồng thời gắn `loginLimiter` (`30` lần/15 phút) cho `/api/auth/login` và giới hạn CORS chặt chẽ theo `localhost`, `*.vercel.app`, `FRONTEND_URL`.
-- **Phòng chống SQL Injection, XSS & Tương thích PostgreSQL (`PBI-86 / KAN-204`)**: 100% truy vấn dùng `$1, $2` parameterized queries (kèm ép kiểu tường minh `$1::varchar, $2::varchar` trong `ReportRepository.ensureClosuresForAllClasses`); Helmet + CORS giới hạn nguồn gốc truy cập.
-- **Audit Logs bất biến**: Trigger PostgreSQL chặn `UPDATE`/`DELETE`/`TRUNCATE` trên `audit_logs`.
-- **GitHub Governance & SAST (`PBI-77`)**: Branch Protection trên `main` (`CI Summary Gate` 6/6 checks), `CodeQL` quét tĩnh JS/TS hàng tuần, `Dependabot` tự động cảnh báo lỗ hổng npm/Actions.
+- **Stateless JWT + `token_version`**: Token HS256 kèm cơ chế vô hiệu hóa phiên tức thì khi người dùng đổi mật khẩu.
+- **RBAC 5 Vai trò & Chống Brute-Force**: Sử dụng `authenticateToken`, `authorizeRoles` / `requireBGH` và `gvcnScopeMiddleware` để siết chặt phân quyền trên các tuyến đường nhạy cảm (`schedules`, `reports`, `gradebook/lock`, `tuition`, `cron/daily-alerts`), đồng thời áp dụng `loginLimiter` (`30` lần/15 phút) cho `/api/auth/login` và giới hạn CORS theo `localhost`, `*.vercel.app`, `FRONTEND_URL`.
+- **Phòng chống SQL Injection, XSS & Tương thích PostgreSQL**: 100% truy vấn sử dụng tham số hóa `$1, $2` (kèm ép kiểu tường minh khi cần); kiểm soát nguồn gốc truy cập qua CORS và hạn chế ghi dữ liệu nhạy cảm qua `sensitiveWriteLimiter`.
+- **Audit Logs bất biến**: Trigger PostgreSQL chặn mọi thao tác `UPDATE`, `DELETE`, `TRUNCATE` trên bảng `audit_logs`.
+- **Quản trị mã nguồn & SAST**: Áp dụng Branch Protection trên nhánh `main` (yêu cầu đạt toàn bộ kiểm tra CI), quét tĩnh bảo mật **CodeQL** định kỳ hàng tuần và **Dependabot** tự động cảnh báo lỗ hổng thư viện.
 
 **Bảng 4.3 – Ma trận phân quyền RBAC theo 5 vai trò (`BGH`, `GVCN`, `GVBM`, `HS`, `PH`)**
 
 | Phân Hệ / Tài Nguyên | `BGH` | `GVCN` | `GVBM` | `HS` | `PH` |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| Quản trị User, Lớp, Môn, Lên lớp (`PBI-44`, `PBI-58`) | Toàn quyền | Xem lớp CN | Xem phân công | ❌ | ❌ |
+| Quản trị User, Lớp, Môn & Xét lên lớp | Toàn quyền | Xem lớp CN | Xem phân công | Không | Không |
 | Sổ điểm TT22 (`DRAFT` -> `SUBMITTED` -> `APPROVED`) | Duyệt / Mở khóa | Xem lớp CN | Nhập & Nộp | Xem cá nhân | Xem của con |
 | Điểm danh 2 cấp & Đơn nghỉ phép | Giám sát & Excel | Điểm danh & Duyệt đơn | Điểm danh tiết | Xem cá nhân | Gửi đơn & Xem |
 | Thời khóa biểu & Lịch thi | Xếp & Chống trùng | Xem | Xem lịch dạy | Xem lịch học | Xem lịch con |
-| Học phí SePay QR & Biên lai PDF | Cấu hình & Đối soát | ❌ | ❌ | ❌ | Thanh toán & Tải PDF |
-| Nhật ký Kiểm toán (`audit_logs`) & Cài đặt | Toàn quyền | ❌ | ❌ | ❌ | ❌ |
+| Học phí SePay QR & Biên lai PDF | Cấu hình & Đối soát | Không | Không | Không | Thanh toán & Tải PDF |
+| Nhật ký Kiểm toán (`audit_logs`) & Cài đặt | Toàn quyền | Không | Không | Không | Không |
 
-### 4.6 Kịch Bản Kiểm Thử & Kết Quả Thực Tế (Cập nhật 14/12/2026)
+### 4.6 Kịch Bản Kiểm Thử & Kết Quả Thực Tế
 
-**Bảng 4.4 – Tổng hợp kết quả kiểm thử tự động toàn hệ thống (100% PASS)**
+**Bảng 4.4 – Tổng hợp kết quả kiểm thử tự động toàn hệ thống**
 
-| Phân Hệ Kiểm Thử | Thành Viên Phụ Trách | Số Lượng Test Cases | Tỷ Lệ Đạt | Kết Quả Thực Tế | Lệnh Kiểm Thử Tự Động |
+| Phân Hệ Kiểm Thử | Thành Viên Phụ Trách | Số Lượng Ca Kiểm Thử | Tỷ Lệ Đạt | Kết Quả | Lệnh Kiểm Thử Tự Động |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **Backend Unit & DI / PBI-36, 44, 48, 58, 85, 86, 95 / SePay** | Huỳnh Trung Tính & Võ Duy Bình | **142 / 142** *(4 skipped)* | **100%** | ✅ **ALL PASS** | `npm run test:backend` |
-| **Live API & RBAC Integration (Express + Neon DB)** | Võ Duy Bình | **23 / 23** | **100%** | ✅ **ALL PASS** | Live Express Smoke Suite |
-| **Core Logic & Security TT22** | Trần Quang Vinh | **132 / 132** *(12 files)* | **100%** | ✅ **ALL PASS** | `npm run test:security` |
-| **QA Automation Suite** | Nguyễn Minh Quốc Bảo | **261 / 261** | **100%** | ✅ **ALL PASS** | `npm run test:qa` |
-| **Frontend Component (Vitest)** | Võ Hoàng Sơn | **47 / 47** *(14 files)* | **100%** | ✅ **ALL PASS** | `npm test --prefix members/member2_Frontend` |
-| **Frontend Production Build** | Võ Hoàng Sơn | **713 modules** | **100%** | ✅ **0 Error** | `npm run build --prefix members/member2_Frontend` |
-| **Playwright E2E (Chrome)** | Nguyễn Minh Quốc Bảo | **23 / 23** | **100%** | ✅ **ALL PASS** | `npm run test:playwright` |
+| **Backend Unit, DI & Nghiệp vụ lõi / SePay** | Huỳnh Trung Tính & Võ Duy Bình | **142 / 142** *(4 bỏ qua)* | **100%** | **Đạt** | `npm run test:backend` |
+| **Live API & RBAC Integration (Express + Neon DB)** | Võ Duy Bình | **23 / 23** | **100%** | **Đạt** | Live Express Smoke Suite |
+| **Core Logic & Security TT22** | Trần Quang Vinh | **132 / 132** *(12 tệp)* | **100%** | **Đạt** | `npm run test:security` |
+| **QA Automation Suite** | Nguyễn Minh Quốc Bảo | **261 / 261** | **100%** | **Đạt** | `npm run test:qa` |
+| **Frontend Component (Vitest)** | Võ Hoàng Sơn | **47 / 47** *(14 tệp)* | **100%** | **Đạt** | `npm test --prefix members/member2_Frontend` |
+| **Frontend Production Build** | Võ Hoàng Sơn | **713 modules** | **100%** | **0 lỗi** | `npm run build --prefix members/member2_Frontend` |
+| **Playwright E2E (Chrome)** | Nguyễn Minh Quốc Bảo | **23 / 23** | **100%** | **Đạt** | `npm run test:playwright` |
 
-#### Ảnh Chụp Minh Chứng Kiểm Thử Tự Động Playwright E2E
+#### Ảnh Chụp Minh Chứng Kiểm Thử Tự Động & Giao Diện Lớp Chủ Nhiệm
 
 ![E2E Gradebook](../members/member5_Modules_QA/testing-screenshots/03-sổ-điểm-và-import-excel/03-gradebook-import--luoi-diem-nhan-du-lieu-tu-api-page-data.png)
-*Hình 4.17 – Kiểm thử tự động Playwright E2E: Sổ điểm & Import Excel (`KAN-159`)*
+*Hình 4.17 – Kiểm thử tự động Playwright E2E: Sổ điểm & Import Excel*
 
 ![E2E Attendance](../members/member5_Modules_QA/testing-screenshots/05-giám-sát-chuyên-cần/05-bgh-attendance--hien-thi-4-khoi-kpi-chuyen-can-kan-171.png)
-*Hình 4.18 – Kiểm thử tự động Playwright E2E: Giám sát Chuyên cần BGH (`KAN-171`)*
+*Hình 4.18 – Kiểm thử tự động Playwright E2E: Giám sát Chuyên cần BGH*
 
-![E2E Conduct](../members/member5_Modules_QA/testing-screenshots/06-nhật-ký-rèn-luyện/06-conduct-record--gvcn-mo-duoc-dashboard-chu-nhiem-chua-tab-ren-luyen.png)
-*Hình 4.19 – Kiểm thử tự động Playwright E2E: Nhật ký Rèn luyện GVCN (`KAN-177`)*
+![GVCN Rèn luyện](../Images/29_GVCN_Ren_Luyen.png)
+*Hình 4.19 – Giao diện Nhật ký Rèn luyện & Tổng quan lớp vai trò Giáo viên Chủ nhiệm (`GVCN`)*
 
 ### 4.7 Kết Quả Triển Khai Thực Tế
 - **Frontend Production (Vercel)**: [https://htqllh-frontend.vercel.app](https://htqllh-frontend.vercel.app)
 - **Backend Production (Vercel)**: [https://htqllh-backend.vercel.app](https://htqllh-backend.vercel.app) (`/api/health`)
-- **Neon PostgreSQL (`neondb`)**: Đã chạy thực tế `public` (20 bảng + `deleted_at`/`version` `PBI-36`, `18` học sinh, `264` sổ điểm, `5` lớp, `18` môn) và `v2_enterprise` (26 bảng + 10 Views).
+- **Neon PostgreSQL (`neondb`)**: Đã vận hành thực tế lược đồ `public` (20 bảng kèm cơ chế `deleted_at`/`version`, dữ liệu mẫu gồm `18` học sinh, `264` sổ điểm, `5` lớp, `18` môn) và lược đồ `v2_enterprise` (26 bảng và 10 Views).
 - **Dual-Remote Git**: Đồng bộ song song GitHub (`origin`) và Bitbucket (`bitbucket`).
 
 ---
@@ -665,29 +671,29 @@ Ví dụ Payload mẫu cho **Optimistic Locking (`PUT /api/students/:id`)** và 
 ## 5. KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
 
 ### 5.1 Kết Luận Đối Chiếu Theo Từng Mục Tiêu (`MT1` – `MT4`) & Đóng Góp 5 Thành Viên
-Đối chiếu trực tiếp với 4 mục tiêu đã đặt ra tại Mục 1 (Nhập đề), hệ thống đã hoàn thành đầy đủ và vượt chỉ tiêu đề ra, đồng thời khối lượng công việc được phân bổ công bằng **20.0% mỗi thành viên** (xem Bảng 0.1 và Bảng 0.2).
+Đối chiếu trực tiếp với 4 mục tiêu đã đặt ra tại Mục 1 (Nhập đề), hệ thống đã hoàn thành đầy đủ các yêu cầu đề ra, đồng thời khối lượng công việc được phân bổ đồng đều giữa 5 thành viên (xem Bảng 0.1 và Bảng 0.2).
 
 **Bảng 5.1 – Đối chiếu mức độ hoàn thành theo 4 Mục tiêu (`MT1` – `MT4`)**
 
 | Mã Mục Tiêu | Nội Dung Mục Tiêu Đề Ra Ở Mục 1 (Nhập Đề) | Kết Quả Đạt Được & Minh Chứng Thực Tế | Trạng Thái |
 | :---: | :--- | :--- | :---: |
-| **`MT1`** | Chuẩn hóa nghiệp vụ TT22 & Quản trị học vụ khép kín 5 tác nhân | Hoàn thiện 11 phân hệ, 43 Use Cases, 5 Portals (`BGH`, `GVCN`, `GV`, `HS`, `PH`), công thức ĐTBmhk/Đ-CĐ/Tổng kết cả năm TT22, Lịch thi (`PBI-83`), Phân công giảng dạy (`PBI-95`), Quản lý Phụ huynh–Học sinh. | ✅ **Đạt 100%** |
-| **`MT2`** | Kiến trúc Clean Architecture & Toàn vẹn dữ liệu ACID | Chuẩn hóa Constructor DI (`PBI-75`), 20+ Repositories (`$1,$2`), `UnitOfWork` ACID, Soft Delete + Optimistic Locking (`PBI-36`), Trigger `audit_logs`. | ✅ **Đạt 100%** |
-| **`MT3`** | Tích hợp thanh toán SePay QR & Xuất báo cáo Excel/PDF A4 | Hoàn thiện SePay QR + Webhook HMAC-SHA256 (`PBI-76`), Duyệt thanh toán thủ công BGH (`G13`), Import/Export Excel (`xlsx-js-style`) & Phiếu điểm/Biên lai PDF A4 (`jsPDF`). | ✅ **Đạt 100%** |
-| **`MT4`** | Bảo mật RBAC, Kiểm thử tự động 100% & Triển khai Cloud CI/CD | RBAC 5 vai trò + `loginLimiter`, **142/142** Backend, **23/23** Live API, **132/132** Security, **261/261** QA, **47/47** Vitest, **713 modules** Build, **23/23** E2E, CI/CD + Vercel/Neon. | ✅ **Đạt 100%** |
+| **`MT1`** | Chuẩn hóa nghiệp vụ TT22 & Quản trị học vụ khép kín 5 tác nhân | Hoàn thiện 11 phân hệ, 43 Use Cases, 5 cổng thông tin (`BGH`, `GVCN`, `GV`, `HS`, `PH`), công thức ĐTBmhk/Đ-CĐ/Tổng kết cả năm TT22, Lịch thi, Phân công giảng dạy, Quản lý Phụ huynh–Học sinh. | **Đạt 100%** |
+| **`MT2`** | Kiến trúc Clean Architecture & Toàn vẹn dữ liệu ACID | Chuẩn hóa Constructor DI, hơn 20 lớp Repository tham số hóa SQL, `UnitOfWork` ACID, Soft Delete + Optimistic Locking, Trigger bất biến `audit_logs`. | **Đạt 100%** |
+| **`MT3`** | Tích hợp thanh toán SePay QR & Xuất báo cáo Excel/PDF A4 | Hoàn thiện SePay QR + đối soát Webhook HMAC-SHA256, duyệt thanh toán thủ công BGH, Import/Export Excel (`xlsx-js-style`) & Phiếu điểm/Biên lai PDF A4 (`jsPDF`). | **Đạt 100%** |
+| **`MT4`** | Bảo mật RBAC, Kiểm thử tự động & Triển khai Cloud CI/CD | RBAC 5 vai trò + `loginLimiter`, kiểm thử đạt 100% trên các bộ Backend (`142/142`), Live API (`23/23`), Security (`132/132`), QA (`261/261`), Vitest (`47/47`), Build (`713 modules`), E2E (`23/23`), CI/CD + Vercel/Neon. | **Đạt 100%** |
 
 ### 5.2 Hạn Chế Còn Tồn Đọng
-Sau khi hợp nhất toàn bộ các nhánh hoàn thiện (**PR #86**, **PR #87**, **PR #91**), các nghiệp vụ cốt lõi và màn hình quản trị đã vận hành đầy đủ; hệ thống chỉ còn một số điểm hoàn thiện nâng cao ở quy mô vận hành thực tế:
-- **Kích hoạt đầy đủ dịch vụ Cloud phụ trợ (từ Fallback sang Production):** Các adapter cho Vercel Blob (`PBI-72`), Upstash Redis (`PBI-74`) và Vercel Cron Secret (`PBI-71`) đã cài đặt sẵn fallback an toàn ở môi trường học tập; khi triển khai quy mô trường thật cần gắn đủ biến môi trường tương ứng trên Vercel Dashboard.
-- **Mở rộng bộ kiểm thử E2E Playwright cho các màn hình vừa hợp nhất:** Bộ 23 ca Playwright E2E hiện phủ tốt luồng đăng nhập, sổ điểm, chuyên cần, lịch thi và rèn luyện; cần bổ sung thêm kịch bản E2E tự động cho luồng Quản lý Phụ huynh–Học sinh đa con, duyệt thanh toán thủ công BGH (`G13`) và phân công giảng dạy (`PBI-95`).
-- **Tối ưu hóa quy mô dữ liệu lớn:** Các bảng dữ liệu lớn đã hỗ trợ phân trang phía máy chủ (`20` dòng/trang), tuy nhiên biểu đồ thống kê lịch sử nhiều năm cần bổ sung cơ chế cache Redis hoặc materialized view khi số lượng học sinh vượt ngưỡng nhiều nghìn hồ sơ.
+Các nghiệp vụ cốt lõi và màn hình quản trị của hệ thống đã vận hành ổn định; tuy nhiên, khi đặt trong bối cảnh triển khai thực tế tại một trường THPT quy mô lớn, đề tài vẫn còn một số hạn chế cần tiếp tục hoàn thiện:
+- **Chuyển đổi hoàn toàn các dịch vụ đám mây phụ trợ sang môi trường vận hành chính thức:** Các bộ chuyển đổi (adapter) cho Vercel Blob Storage, Upstash Redis và Vercel Cron Secret hiện đã được xây dựng kèm cơ chế dự phòng (fallback) an toàn để phục vụ môi trường phát triển và kiểm thử; khi đưa vào sử dụng đại trà cần cấu hình đầy đủ khóa kết nối thực tế trên bảng điều khiển Vercel.
+- **Mở rộng độ phủ kiểm thử tự động đầu cuối (E2E):** Bộ 23 kịch bản Playwright E2E hiện bao phủ tốt các luồng chính như đăng nhập, sổ điểm, chuyên cần, lịch thi và rèn luyện; nhóm cần bổ sung thêm các kịch bản tự động cho luồng liên kết Phụ huynh–Học sinh đa con, duyệt thanh toán thủ công của Ban Giám hiệu và phân công giảng dạy.
+- **Tối ưu hiệu năng truy vấn ở quy mô dữ liệu lớn:** Mặc dù các bảng danh sách đã hỗ trợ phân trang phía máy chủ (`20` dòng/trang), các biểu đồ thống kê lịch sử nhiều năm học vẫn cần kết hợp bộ nhớ đệm phân tán Redis hoặc các khung nhìn vật lý hóa (Materialized Views) khi số lượng hồ sơ vượt ngưỡng hàng nghìn học sinh.
 
 ### 5.3 Hướng Phát Triển Mở Rộng (Cloud Production Configuration)
-Các module tích hợp Vercel Cloud đã được viết sẵn adapter và fallback an toàn; khi triển khai quy mô trường thật chỉ cần gắn thêm biến môi trường trên Vercel Dashboard:
-1. **`BLOB_READ_WRITE_TOKEN` (`PBI-72`)**: Kích hoạt lưu trữ Vercel Blob thật thay cho local metadata fallback.
-2. **`GEMINI_API_KEY` (`PBI-73`)**: Kích hoạt Gemini 2.0 Flash thật song song với TT22 Rule Engine.
-3. **`UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN` (`PBI-74`)**: Kích hoạt cache phân tán đa node thay cho Memory TTL fallback.
-4. **`CRON_SECRET` (`PBI-71`)**: Bảo vệ lịch chạy tự động Vercel Cron `0 1 * * *` mỗi sáng.
+Các mô-đun tích hợp hạ tầng đám mây đã được thiết kế sẵn giao diện kết nối chuẩn; trong giai đoạn tiếp theo, hệ thống có thể mở rộng nhanh chóng bằng cách kích hoạt các biến môi trường sau trên Vercel Dashboard:
+1. **`BLOB_READ_WRITE_TOKEN`**: Kích hoạt lưu trữ tệp tin đám mây Vercel Blob thay cho siêu dữ liệu cục bộ.
+2. **`GEMINI_API_KEY` / `GROQ_API_KEY`**: Kích hoạt mô hình ngôn ngữ lớn song song với bộ quy tắc Thông tư 22 cho Trợ lý AI học vụ.
+3. **`UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN`**: Kích hoạt bộ nhớ đệm phân tán đa nút thay cho cơ chế TTL cục bộ.
+4. **`CRON_SECRET`**: Bảo vệ tác vụ định kỳ tự động Vercel Cron (`0 1 * * *`) gửi cảnh báo chuyên cần và học phí hằng ngày.
 
 ---
 
