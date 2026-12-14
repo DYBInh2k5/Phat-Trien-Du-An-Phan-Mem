@@ -34,6 +34,7 @@
     "postman": "node scripts/generate-postman.js",
     "postman:run": "npx --yes newman@6 run postman/HTQLLH.postman_collection.json -e postman/HTQLLH-Local.postman_environment.json",
     "verify": "npm run ci:check && npm run audit && npm run test:coverage",
+    "prepare": "husky",
     "e2e:prepare": "node scripts/e2e-prepare.js",
     "test:e2e": "vitest run -c vitest.e2e.config.js",
     "google:test": "node --env-file-if-exists=.env scripts/google-test/server.mjs",
@@ -61,7 +62,7 @@
     "@commitlint/config-conventional": "21.3.0",
     "@vitest/coverage-v8": "5.1.2",
     "husky": "9.1.7",
-    "lint-staged": "17.7.0",
+    "lint-staged": "17.6.3",
     "supertest": "7.3.2",
     "vitest": "5.1.2"
   }

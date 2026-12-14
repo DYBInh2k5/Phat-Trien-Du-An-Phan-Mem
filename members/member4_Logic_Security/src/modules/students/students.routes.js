@@ -1,10 +1,13 @@
 import { z } from 'zod';
 import { paginationShape, sortSchema } from '../../common/http/pagination.js';
 import {
+  birthDateSchema,
   dateStringSchema,
   idParamSchema,
   imageUrlSchema,
+  personNameSchema,
   phoneSchema,
+  searchQuerySchema,
   studentCodeSchema,
   uuidSchema,
 } from '../../common/http/schemas.js';
@@ -12,9 +15,9 @@ import {
 const STATUS = ['ACTIVE', 'INACTIVE', 'TRANSFERRED', 'GRADUATED', 'DROPPED'];
 
 const profile = {
-  fullName: z.string().trim().min(1).max(100),
+  fullName: personNameSchema,
   gender: z.enum(['NAM', 'NU']).nullable().optional(),
-  dateOfBirth: dateStringSchema.nullable().optional(),
+  dateOfBirth: birthDateSchema.nullable().optional(),
   photoUrl: imageUrlSchema.nullable().optional(),
   address: z.string().trim().max(500).nullable().optional(),
   admissionDate: dateStringSchema.nullable().optional(),
@@ -37,7 +40,7 @@ const updateBody = z
 const listQuery = z.strictObject({
   ...paginationShape,
   classId: uuidSchema.optional(),
-  q: z.string().trim().min(1).max(50).optional(),
+  q: searchQuerySchema.optional(),
   status: z.enum(STATUS).optional(),
   sort: sortSchema(['studentCode', 'fullName', 'createdAt'], 'studentCode'),
 });
@@ -59,7 +62,7 @@ const guardianLinkPatch = nonEmpty(
 /** null = xóa giá trị (SĐT, email, nghề nghiệp). */
 const guardianPatch = nonEmpty(
   z.strictObject({
-    fullName: z.string().trim().min(1).max(100).optional(),
+    fullName: personNameSchema.optional(),
     phone: phoneSchema.nullable().optional(),
     email: z.email().nullable().optional(),
     occupation: z.string().trim().max(100).nullable().optional(),
@@ -67,7 +70,7 @@ const guardianPatch = nonEmpty(
 );
 
 const guardianBody = z.strictObject({
-  fullName: z.string().trim().min(1).max(100),
+  fullName: personNameSchema,
   phone: phoneSchema.optional(),
   email: z.email().optional(),
   occupation: z.string().trim().max(100).optional(),

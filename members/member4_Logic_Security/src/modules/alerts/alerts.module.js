@@ -100,11 +100,16 @@ export function createAlertsRepository(pool) {
     },
 
     /** Trigger DB chặn chuyển trạng thái sai (DISMISSED là trạng thái cuối). */
-    async setStatus(alertId, userId, status, client) {
-      await exec(client).query(
-        'UPDATE alert_recipients SET status = $3 WHERE alert_id = $1 AND user_id = $2',
-        [alertId, userId, status],
+    /**
+     * Chuyển trạng thái CÓ ĐIỀU KIỆN (chỉ từ allowedFrom): 2 request song song thì Postgres khóa dòng
+     * và xét lại điều kiện, nên chỉ 1 request đổi được. Trả về true nếu đổi thành công.
+     */
+    async setStatus(alertId, userId, status, allowedFrom, client) {
+      const { rowCount } = await exec(client).query(
+        'UPDATE alert_recipients SET status = $3 WHERE alert_id = $1 AND user_id = $2 AND status = ANY($4)',
+        [alertId, userId, status, allowedFrom],
       );
+      return rowCount === 1;
     },
 
     async dismissAll(userId, client) {
@@ -142,7 +147,9 @@ export function createAlertsService({ pool, alertsRepository: repo, audit }) {
         if (!allowedFrom.includes(alert.status)) {
           throw Errors.invalidState(`Cảnh báo đang ở trạng thái ${alert.status}`);
         }
-        await repo.setStatus(alertId, actor.id, status, client);
+        if (!(await repo.setStatus(alertId, actor.id, status, allowedFrom, client))) {
+          throw Errors.invalidState('Cảnh báo vừa được xử lý bởi một thao tác khác');
+        }
         await audit.record(
           actor,
           action,

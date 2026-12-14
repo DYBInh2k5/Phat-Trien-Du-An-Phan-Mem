@@ -162,6 +162,8 @@ export const NO_NOTIFIER = Object.freeze({
   gradebookUnlocked: async () => {},
   gradebookPending: async () => {},
   alertCreated: async () => {},
+  gradeReviewCreated: async () => {},
+  gradeReviewReviewed: async () => {},
   security: async () => {},
 });
 
@@ -304,6 +306,40 @@ export function createNotifier({ notificationsRepository: repo, deliver }) {
           link: `/alerts/${alertId}`,
           entity: { table: 'system_alerts', id: alertId },
           data: { severity: alert.severity },
+        },
+        client,
+      );
+    },
+
+    /** Đơn phúc khảo mới => GV bộ môn được phân công (không gửi điểm, chỉ báo có đơn). */
+    async gradeReviewCreated(actor, review, teacherUserIds, client) {
+      await send(
+        without(teacherUserIds, actor.id),
+        {
+          type: 'GRADE_REVIEW_SUBMITTED',
+          title: 'Có đơn phúc khảo điểm',
+          body: `${review.student.fullName} (${review.student.studentCode}) xin phúc khảo điểm ${review.componentCode} môn ${review.subject.name} lớp ${review.class.name}.`,
+          link: `/grade-review-requests/${review.id}`,
+          entity: { table: 'grade_review_requests', id: review.id },
+        },
+        client,
+      );
+    },
+
+    /** Kết quả phúc khảo => HS, PH của học sinh và người gửi (trừ người duyệt). */
+    async gradeReviewReviewed(actor, review, client) {
+      const recipients = new Set(await repo.studentAccountIds(review.student.id, client));
+      recipients.add(review.submittedBy);
+      const approved = review.status === 'APPROVED';
+      await send(
+        without([...recipients], actor.id),
+        {
+          type: 'GRADE_REVIEW_REVIEWED',
+          title: approved ? 'Phúc khảo được chấp nhận' : 'Phúc khảo không được chấp nhận',
+          body: `Đơn phúc khảo điểm ${review.componentCode} môn ${review.subject.name} của ${review.student.fullName} ${approved ? 'đã được chấp nhận, điểm đã được cập nhật' : 'không được chấp nhận, xem lý do trong app'}.`,
+          link: `/grade-review-requests/${review.id}`,
+          entity: { table: 'grade_review_requests', id: review.id },
+          data: { status: review.status },
         },
         client,
       );

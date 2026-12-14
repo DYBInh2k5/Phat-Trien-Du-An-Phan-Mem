@@ -5,7 +5,9 @@ import {
   dateStringSchema,
   imageUrlSchema,
   passwordSchema,
+  personNameSchema,
   phoneSchema,
+  searchQuerySchema,
   studentCodeSchema,
   uuidSchema,
 } from '../../common/http/schemas.js';
@@ -14,7 +16,7 @@ const username = z
   .string()
   .trim()
   .regex(/^[A-Za-z0-9._-]{3,50}$/, 'username chỉ gồm A-Z a-z 0-9 . _ - (3-50 ký tự)');
-const fullName = z.string().trim().min(1).max(100);
+const fullName = personNameSchema;
 const email = z.email().max(254);
 
 /** Tự đăng ký: chỉ HS / PH, bắt buộc xác minh bằng dữ liệu nhà trường đã lưu. */
@@ -71,7 +73,7 @@ export const adminCreateUserBody = z
 export const listUsersQuery = z.strictObject({
   ...paginationShape,
   role: z.enum(ALL_ROLES).optional(),
-  q: z.string().trim().min(1).max(50).optional(),
+  q: searchQuerySchema.optional(),
   sort: sortSchema(['username', 'fullName', 'createdAt'], 'username'),
 });
 

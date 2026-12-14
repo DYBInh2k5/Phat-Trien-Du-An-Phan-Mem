@@ -27,7 +27,6 @@ export const PERMISSIONS = Object.freeze({
   'gradebook:write': STAFF,
   'gradebook:approve': MANAGERS,
   'gradebook:lock': STAFF,
-  'gradebook:lock-all': MANAGERS,
   'gradebook:unlock': MANAGERS,
   'grade:read': ALL_ROLES,
   'attendance:read': ALL_ROLES,
@@ -40,9 +39,14 @@ export const PERMISSIONS = Object.freeze({
   'alert:create': MANAGERS,
   'audit:read': MANAGERS,
   'dashboard:bgh': MANAGERS,
-  'report:bgh': MANAGERS,
   'dashboard:gvcn': STAFF,
   'conduct:read': ALL_ROLES,
+  // Tầng 2: chỉ GVCN của lớp (và ADMIN/BGH) — GV bộ môn bị chặn ở service.
+  'conduct:write': STAFF,
+  'grade-review:read': ALL_ROLES,
+  'grade-review:create': Object.freeze([HS, PH]),
+  // Tầng 2: GV bộ môn được phân công đúng lớp + môn + học kỳ (hoặc ADMIN/BGH).
+  'grade-review:review': STAFF,
   'notification:read': ALL_ROLES,
 });
 

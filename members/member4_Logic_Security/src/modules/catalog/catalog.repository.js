@@ -294,6 +294,14 @@ export function createCatalogRepository(pool) {
         specialization: r.specialization,
       }));
     },
+    async studentExists(studentId, client) {
+      const { rowCount } = await exec(client).query(
+        'SELECT 1 FROM students WHERE id = $1 AND deleted_at IS NULL',
+        [studentId],
+      );
+      return rowCount === 1;
+    },
+
     async enroll({ studentId, classId, schoolYearId, enrolledOn }, client) {
       const { rows } = await exec(client).query(
         `INSERT INTO enrollments (student_id, class_id, school_year_id, enrolled_on)

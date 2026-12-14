@@ -75,14 +75,6 @@ export function gradebooksModule({ gradebooksService: svc }) {
         handler: (req) => svc.create(req.user, req.valid.body),
       },
       {
-        method: 'post',
-        path: '/lock-all',
-        summary: 'Khóa hàng loạt toàn bộ sổ điểm đã duyệt trong học kỳ (chỉ ADMIN/BGH — PBI-45)',
-        permission: 'gradebook:lock-all',
-        schemas: { body: z.strictObject({ semesterId: uuidSchema }) },
-        handler: (req) => svc.lockAll(req.user, req.valid.body),
-      },
-      {
         method: 'get',
         path: '/:id',
         summary: 'Chi tiết sổ điểm: học sinh, đầu điểm, ĐTBmhk',

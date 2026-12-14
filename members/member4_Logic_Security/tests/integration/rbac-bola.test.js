@@ -27,17 +27,11 @@ describe.skipIf(!hasDatabase)('RBAC & BOLA (PBI-40, PBI-45)', () => {
     h.expectOk(await h.api('get', '/subjects', { as: 'HS001' }));
   });
 
-  it('HS/PH/GV gọi dashboard BGH & reports BGH => 403; HS/PH gọi dashboard GVCN => 403', async () => {
+  it('HS/PH/GV gọi dashboard BGH => 403; HS/PH gọi dashboard GVCN => 403', async () => {
     for (const u of ['HS001', 'ph.huong', 'gv.an']) {
       h.expectError(await h.api('get', '/dashboard/bgh', { as: u }), 403, 'FORBIDDEN');
-      h.expectError(await h.api('get', '/reports/bgh', { as: u }), 403, 'FORBIDDEN');
       h.expectError(await h.api('get', '/audit-logs', { as: u }), 403, 'FORBIDDEN');
     }
-    const report = h.expectOk(
-      await h.api('get', '/reports/bgh', { as: 'bgh.lan', query: { semesterId: h.ids.hk1 } }),
-    );
-    expect(report).toHaveProperty('gradebooksByStatus');
-    expect(report).toHaveProperty('submissionRate');
     for (const u of ['HS001', 'ph.huong']) {
       h.expectError(await h.api('get', '/dashboard/gvcn', { as: u }), 403, 'FORBIDDEN');
     }
@@ -56,23 +50,7 @@ describe.skipIf(!hasDatabase)('RBAC & BOLA (PBI-40, PBI-45)', () => {
         403,
         'FORBIDDEN',
       );
-      h.expectError(
-        await h.api('post', '/gradebooks/lock-all', {
-          as: u,
-          body: { semesterId: h.ids.hk1 },
-        }),
-        403,
-        'FORBIDDEN',
-      );
     }
-    const lockRes = h.expectOk(
-      await h.api('post', '/gradebooks/lock-all', {
-        as: 'bgh.lan',
-        body: { semesterId: h.ids.hk1 },
-      }),
-    );
-    expect(lockRes).toMatchObject({ semesterId: h.ids.hk1 });
-    expect(typeof lockRes.lockedCount).toBe('number');
   });
 
   it('HS chỉ thấy chính mình trong GET /students (lọc theo liên kết tài khoản, không theo tên)', async () => {

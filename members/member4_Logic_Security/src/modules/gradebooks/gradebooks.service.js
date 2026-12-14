@@ -3,6 +3,8 @@ import { Errors } from '../../common/errors/app-error.js';
 import { buildMeta, toOffset } from '../../common/http/pagination.js';
 import { actorContext, withTransaction } from '../../db/transaction.js';
 import { classifyAcademicResult } from '../academic/domain/index.js';
+import { assertRosterMembers } from '../academic/roster.js';
+import { assertYearOpen } from '../academic/year-guard.js';
 import { NO_NOTIFIER } from '../notifications/notifications.module.js';
 
 /** BR-05: sửa điểm sau khi sổ đã duyệt cần lý do >= 20 ký tự (khớp trigger score_entries_guard). */
@@ -45,13 +47,10 @@ export function createGradebooksService({
     throw Errors.forbidden('Bạn không được phân công dạy môn này ở lớp này');
   }
 
+  /** KAN-233: GVBM chỉ xem sổ đúng lớp + môn + học kỳ được phân công; GVCN xem mọi môn của lớp. */
   async function assertCanView(actor, gradebook, client) {
-    if (isManager(actor)) {
-      return;
-    }
-    const classIds = await scope.classIds(actor, client);
-    if (!classIds.includes(gradebook.class.id)) {
-      throw Errors.forbidden('Bạn không phụ trách lớp này');
+    if (!(await scope.canViewGradebook(actor, keyOf(gradebook), client))) {
+      throw Errors.forbidden('Bạn không được phân công dạy môn này ở lớp này');
     }
   }
 
@@ -62,12 +61,19 @@ export function createGradebooksService({
   }
 
   /** Chuyển trạng thái; trigger DB ghi audit + điền *_at/*_by bằng ngữ cảnh actor/reason. */
-  function transition(actor, id, { from, to, reason = null, check, after }) {
+  function transition(
+    actor,
+    id,
+    { from, to, reason = null, check, after, allowClosedYear = false },
+  ) {
     return withTransaction(
       pool,
       async (client) => {
         const gradebook = await requireGradebook(id, client, { forUpdate: true });
         await check(gradebook, client);
+        if (!allowClosedYear) {
+          await assertYearOpen(client, { classId: gradebook.class.id });
+        }
         if (gradebook.status !== from || !(await repo.transition(id, from, to, client))) {
           throw Errors.invalidState(
             `Sổ điểm đang ở trạng thái ${gradebook.status}, cần ${from} để chuyển sang ${to}`,
@@ -84,8 +90,11 @@ export function createGradebooksService({
 
   return {
     async list(actor, query) {
-      const classIds = await scope.classIds(actor);
-      const { items, total } = await repo.list({ ...query, classIds, offset: toOffset(query) });
+      const { items, total } = await repo.list({
+        ...query,
+        viewerUserId: isManager(actor) ? null : actor.id,
+        offset: toOffset(query),
+      });
       return { items, meta: buildMeta(query, total) };
     },
 
@@ -96,6 +105,7 @@ export function createGradebooksService({
           if (!isManager(actor) && !(await scope.isAssignedTeacher(actor, input, client))) {
             throw Errors.forbidden('Bạn không được phân công dạy môn này ở lớp này');
           }
+          await assertYearOpen(client, { classId: input.classId });
           const id = await repo.create(input, client);
           if (!id) {
             throw Errors.notFound('Lớp');
@@ -172,6 +182,18 @@ export function createGradebooksService({
           if (current.status !== gradebook.status) {
             throw Errors.invalidState('Trạng thái sổ điểm vừa thay đổi, vui lòng tải lại');
           }
+          await assertYearOpen(client, { classId: gradebook.class.id });
+          await assertRosterMembers(
+            client,
+            gradebook.class.id,
+            entries
+              .map((e, i) => ({
+                enrollmentId: e.enrollmentId,
+                field: `entries[${i}].enrollmentId`,
+                remove: e.remove,
+              }))
+              .filter((e) => !e.remove),
+          );
           for (const entry of entries) {
             if (entry.remove) {
               await repo.removeEntry({ gradebookId: id, entry }, client);
@@ -248,6 +270,8 @@ export function createGradebooksService({
       transition(actor, id, {
         from: 'APPROVED',
         to: 'LOCKED',
+        // Chốt sổ cuối năm vẫn được làm sau khi năm đã đóng (chỉ khóa thêm, không đổi điểm).
+        allowClosedYear: true,
         check: async (gradebook, client) => {
           if (
             !isManager(actor) &&
@@ -257,37 +281,6 @@ export function createGradebooksService({
           }
         },
       }),
-
-    /**
-     * Khóa sổ hàng loạt toàn trường cho một học kỳ — chỉ ADMIN/BGH (PBI-45).
-     * Chạy trong một transaction với actorContext để trigger DB chụp điểm và ghi audit nguyên tử.
-     * @param {object} actor - Người thực hiện (ADMIN/BGH)
-     * @param {{ semesterId: string }} input
-     */
-    async lockAll(actor, { semesterId }) {
-      const semester = await catalogRepository.findSemester(semesterId);
-      if (!semester) {
-        throw Errors.notFound('Học kỳ');
-      }
-      return withTransaction(
-        pool,
-        async (client) => {
-          const gradebookIds = await repo.lockAllApprovedBySemester(semesterId, client);
-          await audit.record(
-            actor,
-            'GRADEBOOK_LOCK_ALL',
-            {
-              entity: 'semesters',
-              entityId: semesterId,
-              after: { lockedCount: gradebookIds.length, gradebookIds },
-            },
-            client,
-          );
-          return { semesterId, lockedCount: gradebookIds.length, gradebookIds };
-        },
-        actorContext(actor),
-      );
-    },
 
     unlock(actor, id, { reason }) {
       assertReason(reason, WORKFLOW_REASON_MIN);
@@ -316,9 +309,11 @@ export function createGradebooksService({
       const all = await repo.studentSemesterGrades(studentId, semesterId);
       // HS/PH chỉ thấy điểm của sổ đã được BGH duyệt. Môn chưa duyệt vẫn liệt kê (biết là còn thiếu)
       // nhưng ẩn điểm => học lực chỉ xếp khi mọi môn đã công bố, không xếp trên một phần số môn.
-      const staff = await scope.isStaffOf(actor, studentId);
+      // KAN-233: GVBM chỉ thấy điểm chưa công bố của môn mình dạy; GVCN/BGH thấy mọi môn.
+      const staffSubjects = await scope.staffSubjectIds(actor, { studentId, semesterId });
       const subjects = all.map((item) => {
         const published = PUBLISHED_STATUSES.has(item.gradebookStatus);
+        const staff = staffSubjects === null || staffSubjects.includes(item.subject.id);
         if (staff || published) {
           return { ...item, published };
         }

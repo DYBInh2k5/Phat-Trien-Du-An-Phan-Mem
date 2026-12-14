@@ -6,6 +6,8 @@ import { dateStringSchema, idParamSchema, uuidSchema } from '../../common/http/s
 import { NO_MEDIA } from '../../common/media/cloudinary.js';
 import { actorContext, withTransaction } from '../../db/transaction.js';
 import { suggestConduct, summarizeAttendance } from '../academic/domain/index.js';
+import { assertRosterMembers } from '../academic/roster.js';
+import { assertYearOpen } from '../academic/year-guard.js';
 import { NO_NOTIFIER } from '../notifications/notifications.module.js';
 
 const STATUS = ['PRESENT', 'ABSENT_EXCUSED', 'ABSENT_UNEXCUSED', 'LATE'];
@@ -33,7 +35,7 @@ export function createAttendanceRepository(pool) {
         sql: `SELECT ar.*, e.student_id, s.student_code, s.full_name
          FROM attendance_records ar
          JOIN enrollments e ON e.id = ar.enrollment_id
-         JOIN students s ON s.id = e.student_id
+         JOIN students s ON s.id = e.student_id AND s.deleted_at IS NULL
          WHERE ar.deleted_at IS NULL
            AND ($1::uuid[] IS NULL OR e.student_id = ANY($1))
            AND ($2::uuid IS NULL OR ar.class_id = $2)
@@ -69,6 +71,29 @@ export function createAttendanceRepository(pool) {
       );
     },
 
+    async classYearRange(classId, client) {
+      const { rows } = await exec(client).query(
+        `SELECT sy.start_date, sy.end_date
+         FROM classes c JOIN school_years sy ON sy.id = c.school_year_id
+         WHERE c.id = $1 AND c.deleted_at IS NULL`,
+        [classId],
+      );
+      return rows[0] ?? null;
+    },
+
+    /** Đơn nghỉ được gắn vào từng dòng điểm danh, chỉ khớp khi đơn thuộc ĐÚNG học sinh của dòng đó. */
+    async leavesForRecords(pairs, client) {
+      const { rows } = await exec(client).query(
+        `SELECT t.enrollment_id, t.leave_id, lr.status, lr.from_date, lr.to_date
+         FROM unnest($1::uuid[], $2::uuid[]) AS t(enrollment_id, leave_id)
+         JOIN enrollments e ON e.id = t.enrollment_id
+         LEFT JOIN leave_requests lr ON lr.id = t.leave_id AND lr.student_id = e.student_id
+                                    AND lr.deleted_at IS NULL`,
+        [pairs.map((p) => p.enrollmentId), pairs.map((p) => p.leaveRequestId)],
+      );
+      return rows;
+    },
+
     async countByStatus(studentId, { from, to }, client) {
       const { rows } = await exec(client).query(
         `SELECT ar.status, count(*)::int AS total
@@ -92,6 +117,41 @@ export function createAttendanceService({
   audit,
   notifier = NO_NOTIFIER,
 }) {
+  /**
+   * Vắng có phép gắn đơn nghỉ: đơn phải của đúng học sinh đó, đã được DUYỆT và phủ ngày điểm danh.
+   * (Trước đây gắn được đơn của học sinh khác / đơn đang chờ / đơn ngày khác.)
+   */
+  async function assertLeaveLinks(input, client) {
+    const pairs = input.records.filter((r) => r.leaveRequestId);
+    if (pairs.length === 0) {
+      return;
+    }
+    const rows = await repo.leavesForRecords(pairs, client);
+    const issues = [];
+    for (const row of rows) {
+      const index = input.records.findIndex((r) => r.enrollmentId === row.enrollment_id);
+      const field = `records[${index}].leaveRequestId`;
+      if (!row.status) {
+        issues.push({
+          in: 'body',
+          field,
+          message: 'Đơn xin nghỉ không tồn tại hoặc không thuộc học sinh này',
+        });
+      } else if (row.status !== 'APPROVED') {
+        issues.push({
+          in: 'body',
+          field,
+          message: `Đơn xin nghỉ đang ở trạng thái ${row.status}, cần APPROVED`,
+        });
+      } else if (input.date < row.from_date || input.date > row.to_date) {
+        issues.push({ in: 'body', field, message: 'Đơn xin nghỉ không bao gồm ngày điểm danh' });
+      }
+    }
+    if (issues.length > 0) {
+      throw Errors.validation(issues);
+    }
+  }
+
   return {
     /** PBI-40: HS/PH chỉ thấy điểm danh của mình/con mình. */
     async list(actor, query) {
@@ -115,6 +175,29 @@ export function createAttendanceService({
           if (classIds !== null && !classIds.includes(input.classId)) {
             throw Errors.forbidden('Bạn không phụ trách lớp này');
           }
+          const year = await repo.classYearRange(input.classId, client);
+          if (!year) {
+            throw Errors.notFound('Lớp');
+          }
+          await assertYearOpen(client, { classId: input.classId });
+          if (input.date < year.start_date || input.date > year.end_date) {
+            throw Errors.validation([
+              {
+                in: 'body',
+                field: 'date',
+                message: `Ngày điểm danh phải trong năm học của lớp (${year.start_date} → ${year.end_date})`,
+              },
+            ]);
+          }
+          await assertRosterMembers(
+            client,
+            input.classId,
+            input.records.map((r, i) => ({
+              enrollmentId: r.enrollmentId,
+              field: `records[${i}].enrollmentId`,
+            })),
+          );
+          await assertLeaveLinks(input, client);
           for (const record of input.records) {
             await repo.upsert(
               {
@@ -196,7 +279,7 @@ const toLeave = (r) => ({
 
 const LEAVE_SELECT = `
   SELECT lr.*, s.student_code, s.full_name AS student_name
-  FROM leave_requests lr JOIN students s ON s.id = lr.student_id
+  FROM leave_requests lr JOIN students s ON s.id = lr.student_id AND s.deleted_at IS NULL
   WHERE lr.deleted_at IS NULL`;
 
 export function createLeaveRequestsRepository(pool) {
@@ -310,6 +393,7 @@ export function createLeaveRequestsService({
           }
           media.assertOwnedUrl('leave-attachment', input.attachmentUrl, 'attachmentUrl');
           await studentsService.requireAccessible(actor, input.studentId, client);
+          await assertYearOpen(client, { date: input.fromDate });
           const id = await repo.create({ ...input, submittedBy: actor.id }, client);
           await audit.record(
             actor,
@@ -339,6 +423,7 @@ export function createLeaveRequestsService({
           if (leave.status !== 'PENDING') {
             throw Errors.invalidState(`Đơn đang ở trạng thái ${leave.status}`);
           }
+          await assertYearOpen(client, { date: leave.fromDate });
           if (decision === 'REJECTED' && !note) {
             throw Errors.reasonRequired(1);
           }
@@ -403,7 +488,10 @@ const recordBody = z.strictObject({
       }),
     )
     .min(1)
-    .max(100),
+    .max(100)
+    .refine((records) => new Set(records.map((r) => r.enrollmentId)).size === records.length, {
+      message: 'Mỗi học sinh chỉ xuất hiện một lần trong một buổi điểm danh',
+    }),
 });
 
 const rangeQuery = { from: dateStringSchema.optional(), to: dateStringSchema.optional() };
