@@ -323,7 +323,7 @@ Hệ thống tuân thủ nghiêm ngặt nguyên lý phụ thuộc một chiều 
 | 25 | Sprint 2 | Tuần 11 | **Auth / Authz** | **CORS** | ✅ **Có sử dụng** | Middleware `cors` giới hạn nguồn gốc hợp lệ (`localhost`, `*.vercel.app`, `FRONTEND_URL`). |
 | 26 | Sprint 2 | Tuần 11 | **Auth / Authz** | **CSRF** | ✅ **Áp dụng phòng vệ** | API dùng **Stateless Bearer JWT** trong Header `Authorization` (không lưu cookie phiên tự gửi) nên miễn nhiễm CSRF truyền thống; Webhook SePay QR xác thực **HMAC-SHA256**. |
 | 27 | Sprint 2 | Tuần 12 | **Logging** | **Logging** | ✅ **Có sử dụng** | [`AuditLogger.js`](file:///d:/HSU/2631Semester%201%282026-2027%29/PT_DA_PM/members/member3_Backend_DB/school-management-nodejs/src/utils/AuditLogger.js) ghi vết bất biến vào `audit_logs` (PostgreSQL Trigger chặn `UPDATE`/`DELETE`/`TRUNCATE`). |
-| 28 | Sprint 2 | Tuần 13 | **Testing** | **Unit Test** | ✅ **Có sử dụng** | `node --test` (**135/135 pass Backend**), Vitest (**132/132 Security**, **18/18 Frontend**), QA Suite (**261/261**), Playwright E2E (**23/23 Chrome**). |
+| 28 | Sprint 2 | Tuần 13 | **Testing** | **Unit Test** | ✅ **Có sử dụng** | `node --test` (**142/142 pass Backend**), Vitest (**132/132 Security**, **47/47 Frontend**), QA Suite (**261/261**), Playwright E2E (**23/23 Chrome**). |
 
 ---
 
