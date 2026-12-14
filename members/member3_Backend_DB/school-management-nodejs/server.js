@@ -708,7 +708,7 @@ app.post('/api/storage/upload', sensitiveWriteLimiter, authenticateToken, async 
   }
 });
 
-app.post('/api/gradebooks/suggest-comment', sensitiveWriteLimiter, authenticateToken, staffWrite, async (req, res) => {
+app.post('/api/gradebooks/suggest-comment', sensitiveWriteLimiter, authenticateToken, staffRead, async (req, res) => {
   try {
     const { studentName, subjectName, averageScore, gradeLetter } = req.body ?? {};
     const result = await aiAssistantService.askAssistant({
