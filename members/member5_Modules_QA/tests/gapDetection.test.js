@@ -7,7 +7,9 @@
  * Kiến trúc: Tầng QA Automation — phân tích tĩnh (static analysis), không cần DB
  * Tác giả: Nguyễn Minh Quốc Bảo (Member 5 - QA/QC Testing Lead)
  * Ngày tạo: 29/11/2026
- * Jira: KAN-156 / KAN-159 / KAN-166 / KAN-171 / KAN-177
+ * Cập nhật: 14/12/2026 — bổ sung nhóm G33–G42 cho KAN-199 / PBI-81
+ *           (rà soát các bản vá siết RBAC và luồng Tổng kết Cả năm TT22).
+ * Jira: KAN-156 / KAN-159 / KAN-166 / KAN-171 / KAN-177 / KAN-199
  * Mô tả:
  *   Bộ test này KHÔNG kiểm tra "code chạy đúng hay sai" mà kiểm tra
  *   "chức năng đã tồn tại trong hệ thống hay chưa". Mỗi ca đối chiếu một
@@ -42,6 +44,10 @@ const P = {
   profile:     path.join(REPO, 'members', 'member2_Frontend', 'src', 'pages', 'profile', 'ProfilePage.jsx'),
   tuition:     path.join(REPO, 'members', 'member2_Frontend', 'src', 'pages', 'bgh', 'BGHTuitionPage.jsx'),
   settings:    path.join(REPO, 'members', 'member2_Frontend', 'src', 'pages', 'bgh', 'SystemSettingsPage.jsx'),
+  // KAN-199: các màn hình liên quan tới luồng Cả năm / khóa sổ / xếp TKB
+  reports:     path.join(REPO, 'members', 'member2_Frontend', 'src', 'pages', 'bgh', 'BGHReportCenterPage.jsx'),
+  studentGradebook: path.join(REPO, 'members', 'member2_Frontend', 'src', 'pages', 'student', 'StudentGradebookPage.jsx'),
+  scheduleAdmin: path.join(REPO, 'members', 'member2_Frontend', 'src', 'pages', 'bgh', 'ScheduleAdminPage.jsx'),
   stubs:       path.join(REPO, 'members', 'member2_Frontend', 'src', 'api', 'stubs.js'),
   fePkg:       path.join(REPO, 'members', 'member2_Frontend', 'package.json'),
   ci:          path.join(REPO, '.github', 'workflows', 'ci.yml'),
@@ -61,6 +67,30 @@ function read(p) {
 }
 
 const SRC = Object.fromEntries(Object.entries(P).map(([k, v]) => [k, read(v)]));
+
+/**
+ * Lấy dòng khai báo một route trong server.js để kiểm tra middleware bảo vệ.
+ * Dùng cho nhóm KAN-199: xác minh route nhạy cảm còn gắn requireBGH /
+ * authorizeRoles / verifyCronOrBGH hay không.
+ * @param {'get'|'post'|'put'|'delete'|'patch'} method Phương thức HTTP.
+ * @param {string} routePath Đường dẫn route, ví dụ '/api/schedules'.
+ * @returns {string} Dòng khai báo route (chuỗi rỗng nếu chưa có).
+ */
+function serverRouteLine(method, routePath) {
+  return SRC.server
+    .split('\n')
+    .find((line) => line.includes("app." + method + "('" + routePath + "'")) || '';
+}
+
+/**
+ * Ghép nội dung các màn hình Frontend liên quan để tìm dấu hiệu của một tính năng.
+ * @returns {string} Nội dung gộp của các trang được rà soát.
+ */
+function frontendPages() {
+  return [SRC.gradebook, SRC.reports, SRC.studentGradebook]
+    .filter(Boolean)
+    .join('\n');
+}
 
 /**
  * Một ca kiểm tra khoảng trống.
@@ -249,6 +279,76 @@ const CHECKS = [
     where: 'cypress/e2e/',
     present: () => fs.existsSync(path.join(REPO, 'cypress', 'e2e'))
       && fs.readdirSync(path.join(REPO, 'cypress', 'e2e')).filter((f) => f.endsWith('.cy.js')).length >= 7,
+  },
+
+  // ─── NHÓM 6: KAN-199 / PBI-81 — Bản vá siết RBAC & Tổng kết Cả năm TT22 ───
+  // Nhóm này "khóa" các bản vá phân quyền mới. Nếu ai đó gỡ middleware khỏi
+  // route nhạy cảm, bộ gap detection sẽ báo THIẾU ngay ở đây.
+  {
+    id: 'G33', jira: 'KAN-199 / PBI-81', name: 'POST /api/schedules chỉ Ban Giám Hiệu',
+    where: 'server.js — app.post(\'/api/schedules\') kèm requireBGH',
+    why: 'Học sinh/Phụ huynh không được tự thêm tiết vào thời khóa biểu.',
+    present: () => /requireBGH/.test(serverRouteLine('post', '/api/schedules')),
+  },
+  {
+    id: 'G34', jira: 'KAN-199 / PBI-81', name: 'DELETE /api/schedules chỉ Ban Giám Hiệu',
+    where: 'server.js — app.delete(\'/api/schedules\') kèm requireBGH',
+    why: 'Xóa tiết học là thao tác quản trị, phải chặn vai trò không đủ quyền.',
+    present: () => /requireBGH/.test(serverRouteLine('delete', '/api/schedules')),
+  },
+  {
+    id: 'G35', jira: 'KAN-199 / PBI-81', name: 'POST /api/reports/bgh/approve chỉ BGH',
+    where: 'server.js — app.post(\'/api/reports/bgh/approve\') kèm requireBGH',
+    why: 'Ký duyệt sổ điểm là quyền của Ban Giám Hiệu, không thể để GVCN tự duyệt.',
+    present: () => /requireBGH/.test(serverRouteLine('post', '/api/reports/bgh/approve')),
+  },
+  {
+    id: 'G36', jira: 'KAN-199 / PBI-81', name: 'POST /api/reports/bgh/lock-all chỉ BGH',
+    where: 'server.js — app.post(\'/api/reports/bgh/lock-all\') kèm requireBGH',
+    why: 'Khóa sổ toàn trường ảnh hưởng toàn bộ học kỳ, phải giới hạn ở BGH.',
+    present: () => /requireBGH/.test(serverRouteLine('post', '/api/reports/bgh/lock-all')),
+  },
+  {
+    id: 'G37', jira: 'KAN-199 / PBI-81', name: 'POST /api/gradebook/lock chặn HS/PH',
+    where: 'server.js — authorizeRoles(\'BGH\', \'GVCN\', \'GV\') và không có HS/PH',
+    why: 'Khóa sổ môn học thuộc giáo viên; HS/PH chỉ được đọc.',
+    present: () => {
+      const line = serverRouteLine('post', '/api/gradebook/lock');
+      return /authorizeRoles\('BGH',\s*'GVCN',\s*'GV'\)/.test(line) && !/'(HS|PH)'/.test(line);
+    },
+  },
+  {
+    id: 'G38', jira: 'KAN-199 / PBI-71', name: 'GET /api/cron/daily-alerts bảo vệ CRON_SECRET/BGH',
+    where: 'server.js — verifyCronOrBGH (CRON_SECRET hoặc JWT BGH)',
+    why: 'Cron gửi cảnh báo không được để lộ cho người dùng thường gọi tay.',
+    present: () => /verifyCronOrBGH/.test(serverRouteLine('get', '/api/cron/daily-alerts'))
+      && /const verifyCronOrBGH[\s\S]{0,400}CRON_SECRET/.test(SRC.server),
+  },
+  {
+    id: 'G39', jira: 'KAN-199 / PBI-48', name: 'API tổng kết điểm Cả năm TT22',
+    where: 'server.js — GET /api/gradebooks/annual-summary',
+    why: 'Công thức (ĐTBmhk1 + 2×ĐTBmhk2)/3 là chuẩn Thông tư 22 cho cả năm.',
+    present: () => /\/api\/gradebooks\/annual-summary/.test(SRC.server),
+  },
+  {
+    id: 'G40', jira: 'KAN-199 / PBI-48', name: 'Màn hình hiển thị bảng điểm Cả năm cho HS/PH',
+    where: 'frontend pages — gọi fetchAnnualGradebookSummary hoặc có chọn "Cả năm"',
+    why: 'Hiện API đã có nhưng chưa trang nào hiển thị: phụ huynh chưa xem được điểm cả năm.',
+    present: () => /fetchAnnualGradebookSummary|annual-summary|Cả năm/.test(frontendPages()),
+  },
+  {
+    id: 'G41', jira: 'KAN-199 / PBI-81', name: 'Spec E2E kiểm thử RBAC siết chặt (Playwright)',
+    where: 'members/member5_Modules_QA/playwright/specs/08-*.spec.js',
+    present: () => {
+      const dir = path.join(__dirname, '..', 'playwright', 'specs');
+      if (!fs.existsSync(dir)) return false;
+      return fs.readdirSync(dir).some((f) => /^08-.+\.spec\.js$/.test(f));
+    },
+  },
+  {
+    id: 'G42', jira: 'KAN-199 / PBI-81', name: 'Bộ QA Suite có ca hồi quy KAN-199',
+    where: 'members/member5_Modules_QA/tests/unitTestingSuite.test.js',
+    present: () => /KAN-199/.test(read(path.join(__dirname, 'unitTestingSuite.test.js'))),
   },
 ];
 

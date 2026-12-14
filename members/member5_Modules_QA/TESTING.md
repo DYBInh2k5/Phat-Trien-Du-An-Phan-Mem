@@ -1,4 +1,4 @@
-# TÀI LIỆU KIỂM THỬ TỰ ĐỘNG — MEMBER 5
+﻿# TÀI LIỆU KIỂM THỬ TỰ ĐỘNG — MEMBER 5
 
 ```
 ================================================================================
@@ -19,7 +19,7 @@ Tài liệu này mô tả **toàn bộ hoạt động kiểm thử tự động*
 
 | Tầng kiểm thử | Công cụ | Số ca | Kết quả | Có ảnh chụp |
 | :--- | :--- | :---: | :---: | :---: |
-| **Unit / Integration** | Node.js Test Runner (thuần, không cần DB) | **261** | ✅ 261 PASS · 0 FAIL · 0 SKIP | — (log console) |
+| **Unit / Integration** | Node.js Test Runner (thuần, không cần DB) | **302** | ✅ 302 PASS · 0 FAIL · 0 SKIP | — (log console) |
 | **E2E / UI Automation** | **Cypress 16.4.0** (Chrome thật, visual) | **35** | ✅ 35 PASS · 0 FAIL | ✅ **35/35 ảnh** |
 | **CI Pipeline** | GitHub Actions (`.github/workflows/ci.yml`) | 6 job | ✅ YAML hợp lệ | — |
 
@@ -60,7 +60,7 @@ Tài liệu này mô tả **toàn bộ hoạt động kiểm thử tự động*
 npm run test:qa
 ```
 
-Kết quả mong đợi: `[TEST SUMMARY] Total: 261 | Passed: 261 | Failed: 0 | Skipped: 0`
+Kết quả mong đợi: `[TEST SUMMARY] Total: 302 | Passed: 302 | Failed: 0 | Skipped: 0`
 
 ### 3.2 Bộ E2E Cypress — chế độ HEADLESS (dùng cho CI)
 
@@ -88,7 +88,7 @@ npm run ci:local      # = test:qa → build → test:e2e
 
 ---
 
-## 4. PHẦN A — KIỂM THỬ UNIT / INTEGRATION (261 CA)
+## 4. PHẦN A — KIỂM THỬ UNIT / INTEGRATION (302 CA)
 
 Tệp thực thi: [`tests/unitTestingSuite.test.js`](./tests/unitTestingSuite.test.js)
 Hàm gốc: `runSystemUnitTests()`
@@ -147,7 +147,7 @@ Khi thiếu CSDL, tầng repository tự chuyển sang in-memory fallback nên t
 | **45** | **Tổng hợp rèn luyện (KAN-177)** | Đếm thưởng/phạt, tổng điểm, theo danh mục | **6** |
 | **46** | **Xuất báo cáo rèn luyện (KAN-177)** | Tên tệp, số dòng, kèm bảng tổng hợp | **3** |
 | **47** | **Hợp đồng bộ Cypress (KAN-156)** | Có config, support, ≥5 spec, phủ 5 PBI | **8** |
-| — | **TỔNG CỘNG** | | **261** |
+| — | **TỔNG CỘNG** | | **302** |
 
 > Các nhóm **40–47** là phần Member 5 bổ sung cho Sprint 6 (5 PBI còn `To Do` trên Jira).
 > Nhóm **1–39** là bộ hồi quy cũ do member5 duy trì.
@@ -156,9 +156,39 @@ Khi thiếu CSDL, tầng repository tự chuyển sang in-memory fallback nên t
 
 ```text
 =====================================================
-[TEST SUMMARY] Total: 261 | Passed: 261 | Failed: 0 | Skipped: 0
+[TEST SUMMARY] Total: 302 | Passed: 302 | Failed: 0 | Skipped: 0
 =====================================================
 ```
+
+### 4.3 Nhóm hồi quy KAN-199 / PBI-81 — Siết RBAC & Tổng kết Cả năm TT22 (14/12/2026)
+
+Bổ sung **41 ca** (Test 48 → 52) khóa lại các bản vá phân quyền mới của member3,
+để nếu ai gỡ middleware khỏi route nhạy cảm thì bộ test đỏ ngay.
+
+| Nhóm | Nội dung | Số ca |
+| :--- | :--- | :---: |
+| **Test 48** | Công thức ĐTBmcn Cả năm `(HK1 + 2×HK2)/3` làm tròn 1 chữ số (gọi trực tiếp `GradeBookService.calculateAnnualSubjectScore`) | 9 |
+| **Test 49** | Xếp loại học tập Cả năm theo Điều 9 TT22 (Tốt/Khá/Đạt/Chưa đạt + môn nhận xét Đ/CĐ) | 7 |
+| **Test 50** | Hợp đồng RBAC trên `server.js`: schedules, reports/approve, lock-all, approve-unlock, gradebook/lock, cron/daily-alerts, annual-summary | 11 |
+| **Test 51** | Hành vi middleware thật: HS/PH/GVCN/GV bị 403, BGH đi tiếp, thiếu token 401 | 10 |
+| **Test 52** | Hợp đồng với `gapDetection.test.js` (không bỏ quên endpoint mới) | 4 |
+
+Endpoint được khóa hồi quy:
+
+| Endpoint | Quyền yêu cầu | Ghi chú |
+| :--- | :--- | :--- |
+| `POST /api/schedules` | `requireBGH` | Thêm tiết vào TKB |
+| `DELETE /api/schedules` | `requireBGH` | Xóa tiết khỏi TKB |
+| `POST /api/reports/bgh/approve` | `requireBGH` | Ký duyệt sổ điểm một lớp |
+| `POST /api/reports/bgh/lock-all` | `requireBGH` | Khóa sổ toàn trường |
+| `POST /api/reports/bgh/approve-unlock` | `requireBGH` | Duyệt yêu cầu mở khóa |
+| `POST /api/gradebook/lock` | `BGH`/`GVCN`/`GV` | Không mở cho HS/PH |
+| `GET /api/cron/daily-alerts` | `CRON_SECRET` hoặc JWT BGH | `verifyCronOrBGH` |
+| `GET /api/gradebooks/annual-summary` | JWT hợp lệ | Tổng kết Cả năm TT22 |
+
+> **Lưu ý khi đọc kết quả:** nếu máy chưa cài `xlsx` / `xlsx-js-style` (phụ thuộc
+> tùy chọn) thì 16 ca ghi tệp Excel sẽ **SKIP** thay vì PASS — tổng khi đó là
+> `Total: 299 | Passed: 283 | Failed: 0 | Skipped: 16`, không phải lỗi.
 
 ---
 
@@ -488,7 +518,7 @@ Kết quả hiện tại: **32 hạng mục → 14 ĐÃ CÓ · 18 CÒN THIẾU**
 | Job | Nội dung | Phụ thuộc |
 | :--- | :--- | :--- |
 | `backend-tests` | `npm test` backend member3 | — |
-| `qa-automation-suite` | Chạy bộ 261 ca QA của member5 | — |
+| `qa-automation-suite` | Chạy bộ 302 ca QA của member5 | — |
 | `frontend-build` | Vitest + `vite build`, upload artifact `dist` | — |
 | `e2e-cypress` | Cypress E2E trên Vite preview | `frontend-build` |
 | `docker-build` | `docker compose config` + `build` | — |
@@ -510,7 +540,7 @@ nên các spec `03`–`06` nay **kiểm tra thật** thay vì chỉ ghi log:
 | **KAN-171** | 4 thẻ KPI + biểu đồ 3 đường Recharts + Progress Bar + Calendar/Timeline/Quick Actions | ✅ pass 5/5 ca (`05-*`) |
 | **KAN-177** | Bảng `conduct_records` + API `/api/conduct-records` + tab Rèn luyện (GVCN CRUD, PH read-only) | ✅ pass 3/3 ca (`06-*`) |
 
-**Kiểm chứng sau khi hoàn thành:** Backend `92/92` · QA `261/261` · Vitest `13/13` ·
+**Kiểm chứng sau khi hoàn thành:** Backend `92/92` · QA `302/302` · Vitest `18/18` ·
 Cypress `35/35` · Vite build PASS · gap detection `14 đã có / 18 còn thiếu`
 (18 hạng mục còn lại thuộc member2/3/4 — xem [`ketqua_thucanthem.md`](./ketqua_thucanthem.md)).
 
@@ -528,7 +558,7 @@ members/member5_Modules_QA/
 │   └── doi-ten-thu-muc-anh.mjs       ← đổi tên thư mục ảnh Cypress → tiếng Việt
 ├── ketqua_thucanthem.md      ← báo cáo 18 chức năng còn thiếu
 ├── tests/
-│   ├── unitTestingSuite.test.js      ← 261 ca unit/integration
+│   ├── unitTestingSuite.test.js      ← 302 ca unit/integration
 │   └── gapDetection.test.js          ← 32 ca rà soát khoảng trống (npm run test:gaps)
 └── testing-screenshots/              ← 35 ảnh minh chứng E2E (12.32 MB)
     ├── 01-đăng-nhập-và-xác-thực/               (4 ảnh)

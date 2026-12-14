@@ -1,4 +1,4 @@
-# THÔNG TIN THÀNH VIÊN 5: FUNCTIONAL MODULES DEVELOPER & QA/TESTING LEAD
+﻿# THÔNG TIN THÀNH VIÊN 5: FUNCTIONAL MODULES DEVELOPER & QA/TESTING LEAD
 
 ```
 ================================================================================
@@ -210,7 +210,7 @@ Các nhóm ca mới: **Test 40** (hợp đồng CI workflow), **Test 41–43** (
 | **KAN-171** | Nâng cấp Giám sát chuyên cần | 4 thẻ KPI + biểu đồ đa đường Recharts + Calendar mini/Timeline/Quick Actions cho GV–GVCN |
 | **KAN-177** | Nhật ký Rèn luyện | Bảng `conduct_records` + 4 route `/api/conduct-records` + tab Rèn luyện (GVCN CRUD, phụ huynh read-only) |
 
-**Kiểm chứng cuối:** backend `92/92` · QA `261/261` · Vitest `13/13` · Cypress E2E `35/35` · Playwright E2E `23/23` · gap detection `14 OK / 18 thiếu` (18 còn lại thuộc member2/3/4).
+**Kiểm chứng cuối:** backend `135/135` · QA `302/302` · Vitest `18/18` · Cypress E2E `35/35` · Playwright E2E `31/31` · gap detection `30 OK / 12 thiếu` (12 còn lại thuộc member2/3/4).
 Chi tiết: [`ketqua_thucanthem.md`](./ketqua_thucanthem.md) mục 12.
 
 ---
@@ -224,7 +224,7 @@ Nhằm tối ưu hóa hiệu năng kiểm thử tự động, hỗ trợ chạy 
 - Thư mục tiện ích & Mock API: [`playwright/helpers/auth.js`](./playwright/helpers/auth.js)
 - Báo cáo HTML trực quan: [`playwright-report/index.html`](./playwright-report/index.html)
 
-### Danh Sách 7 Kịch Bản Playwright Đã Triển Khai (23/23 PASS 100%):
+### Danh Sách 8 Kịch Bản Playwright Đã Triển Khai (31/31 PASS 100%):
 1. [`01-auth-login.spec.js`](./playwright/specs/01-auth-login.spec.js): Form đăng nhập, kiểm tra validation rỗng, chuyển hướng theo vai trò (3 tests).
 2. [`02-rbac-guard.spec.js`](./playwright/specs/02-rbac-guard.spec.js): Phân quyền đường dẫn React Router (chưa đăng nhập về `/login`, HS/PH bị chặn khỏi BGH, GVCN/BGH truy cập hợp lệ) (5 tests).
 3. [`03-gradebook-import.spec.js`](./playwright/specs/03-gradebook-import.spec.js): Giao diện Sổ điểm giáo viên, nút Tải file mẫu Excel, nút Import bảng điểm (KAN-159) (3 tests).
@@ -232,10 +232,11 @@ Nhằm tối ưu hóa hiệu năng kiểm thử tự động, hỗ trợ chạy 
 5. [`05-bgh-attendance.spec.js`](./playwright/specs/05-bgh-attendance.spec.js): Màn hình Giám sát chuyên cần BGH, nạp API lớp học, kiểm tra 4 thẻ KPI chuyên cần KAN-171 (3 tests).
 6. [`06-conduct-record.spec.js`](./playwright/specs/06-conduct-record.spec.js): Nhật ký Rèn luyện KAN-177 (GVCN mở tab Rèn luyện, Phụ huynh chỉ đọc lịch sử của con) (2 tests).
 7. [`07-smoke-all-roles.spec.js`](./playwright/specs/07-smoke-all-roles.spec.js): Kiểm thử khói (Smoke Test) truy cập hợp lệ trên toàn bộ 5 vai trò BGH, GVCN, GV, HS, PH (5 tests).
+8. [`08-rbac-hardened.spec.js`](./playwright/specs/08-rbac-hardened.spec.js): **Hồi quy KAN-199** — RBAC siết chặt cho TKB/Báo cáo/khóa sổ: HS/PH/GV bị chặn khỏi `/bgh/schedule-admin` và `/bgh/reports`, BGH mở được và thấy nút "Khóa sổ toàn trường" + hộp thoại xác nhận (8 tests).
 
 ### Lệnh Thực Thi Playwright Của Member 5:
 ```bash
-# Chạy toàn bộ 23 ca test Playwright ở chế độ headless (chạy ngầm song song với Google Chrome)
+# Chạy toàn bộ 31 ca test Playwright ở chế độ headless (chạy ngầm song song với Google Chrome)
 npm run test:playwright
 
 # Mở giao diện trực quan Playwright Test UI Runner (tương tác trực tiếp từng bước, time-travel debug)
