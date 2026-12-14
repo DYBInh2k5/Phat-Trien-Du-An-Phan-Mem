@@ -1,4 +1,4 @@
-/** server.js — Cập nhật sổ điểm học kỳ, nhóm HTQLLH / Codex, 10/12/2026. */
+/** server.js — Composition Root hệ thống, nhóm HTQLLH / Codex, cập nhật 13/12/2026 khi hợp nhất phân quyền tuyến API. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -18,10 +18,11 @@
  */
 
 import express from 'express';
+import { createAcademicTermRouter } from './src/controllers/AcademicTermController.js';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import rateLimit from 'express-rate-limit';
-import { initDatabaseSchema } from './src/config/db.js';
+import { initDatabaseSchema, query } from './src/config/db.js';
 import { seedDemoData } from './src/seeders/dataInitializer.js';
 
 // ── 1. Nạp Tầng Hạ Tầng & Kho Dữ Liệu (Infrastructure & Repositories) ────────
@@ -108,6 +109,10 @@ import { ExamService } from './src/services/ExamService.js';
 import { ExamController } from './src/controllers/ExamController.js';
 import { ConductRecordController } from './src/controllers/ConductRecordController.js';
 import { ConductRecordService } from './src/services/ConductRecordService.js';
+// Cập nhật 12/12/2026 (Codex): quản trị liên kết và giới hạn phạm vi dữ liệu PH.
+import { createParentScope } from './src/middleware/parentScope.js';
+import { ParentManagementRepository } from './src/repositories/ParentManagementRepository.js';
+import { createParentManagementRouter } from './src/controllers/ParentManagementController.js';
 import { createAuthenticateToken } from './src/middleware/authMiddleware.js';
 import { createResolveGvcnClass } from './src/middleware/dataAccessMiddleware.js';
 import { forgotPasswordLimiter, resetPasswordLimiter } from './src/middleware/rateLimiters.js';
@@ -210,7 +215,9 @@ const auditLogService = new AuditLogService({ auditLogger: AuditLogger });
 const aiAssistantService = new AiAssistantService();
 
 // Bước C: Khởi tạo các Middleware & Bộ Điều Khiển HTTP (Controllers)
-const authenticateToken = createAuthenticateToken({ userRepo });
+const authenticateToken = createAuthenticateToken({ userRepo,
+  parentScope: createParentScope({ parentStudentRepo, paymentRepo, tuitionRepo }),
+});
 const resolveGvcnClass = createResolveGvcnClass({ classRepo });
 
 // D?ng chung repository d?ng instance cho c?c route ???c gh?p t? upstream.
@@ -219,10 +226,11 @@ const conductRecordService = new ConductRecordService({ conductRecordRepo: Condu
 const examController = new ExamController({ studentService, examService });
 const conductRecordController = new ConductRecordController({ studentService, conductRecordService });
 const authController = new AuthController({ authService, passwordResetService });
-const studentController = new StudentController({ studentService });
+const parentManagement = new ParentManagementRepository();
+const studentController = new StudentController({ studentService, studentRepo, parentManagement });
 const closureController = new ClosureController({ closureService });
 const gradeBookController = new GradeBookController({ gradeBookService, teachingAssignmentService });
-const attendanceController = new AttendanceController({ attendanceService, teachingAssignmentService });
+const attendanceController = new AttendanceController({ attendanceService, studentRepo, teachingAssignmentService });
 const leaveRequestController = new LeaveRequestController({ leaveRequestService });
 const tuitionController = new TuitionController({ tuitionService });
 const classController = new ClassController({ classService });
@@ -317,9 +325,11 @@ app.use(cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Student-Code'],
 }));
 
+// Chỉ nâng giới hạn JSON cho ảnh minh chứng của đơn nghỉ; Base64 dài hơn ảnh gốc.
+app.use('/api/leave-requests', express.json({ limit: '1400kb' }));
 app.use(express.json({
   verify: (req, res, buf) => {
     // Lưu rawBody phục vụ xác thực chữ ký số HMAC-SHA256 trên webhook thanh toán
@@ -377,6 +387,12 @@ app.get('/api/health', (req, res) => {
 });
 
 // 1. Auth Routes
+app.post('/api/auth/logout', authenticateToken, async (req, res, next) => {
+  try {
+    await userRepo.revokeSessions(req.user.id, req.user.tv ?? 0);
+    return res.sendStatus(204);
+  } catch (error) { return next(error); }
+});
 app.post('/api/auth/login', loginRateLimiter, (req, res) => authController.login(req, res));
 app.post('/api/auth/forgot-password', forgotPasswordLimiter, (req, res) => authController.forgotPassword(req, res));
 app.post('/api/auth/reset-password', resetPasswordLimiter, (req, res) => authController.resetPassword(req, res));
@@ -410,15 +426,38 @@ const sensitiveWriteLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+app.use('/api', createParentManagementRouter({
+  management: parentManagement, parentStudentRepo, authenticateToken, resolveGvcnClass,
+}));
+
 // 2. Students Routes
-app.get('/api/students', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), resolveGvcnClass, (req, res) => studentController.getStudentsPaginated(req, res));
+/**
+ * Giới hạn truy vấn của GVBM theo phân công cố định hoặc lịch của tuần hiện tại.
+ * @param {import('express').Request} req - Yêu cầu đã xác thực.
+ * @param {import('express').Response} res - Phản hồi HTTP.
+ * @param {import('express').NextFunction} next - Chuyển quyền điều khiển hoặc lỗi truy vấn.
+ * @returns {Promise<void>} Luồng tiếp tục sau khi xác định phạm vi lớp.
+ */
+async function resolveTeachingClasses(req, res, next) {
+  if (req.user.role !== 'GV') return next();
+  try {
+    const { rows } = await query(`SELECT class_id FROM schedule_templates WHERE teacher_user_id=$1
+      UNION SELECT class_id FROM schedules WHERE teacher_user_id=$1
+      AND week_start=to_char(date_trunc('week',now() AT TIME ZONE 'Asia/Ho_Chi_Minh'),'YYYY-MM-DD')`, [req.user.id]);
+    req.teachingClasses = rows.map(row => row.class_id);
+    return next();
+  } catch (error) { return next(error); }
+}
+const staffRead = authorizeRoles('BGH','GVCN','GV');
+const homeroomWrite = authorizeRoles('BGH','GVCN');
+app.get('/api/students', authenticateToken, staffRead, resolveTeachingClasses, resolveGvcnClass, (req, res) => studentController.getStudentsPaginated(req, res));
 app.post('/api/students/promote', sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => studentController.promoteStudents(req, res));
-app.get('/api/students/:id', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), resolveGvcnClass, (req, res) => studentController.getStudentById(req, res));
+app.get('/api/students/:id', authenticateToken, staffRead, resolveTeachingClasses, resolveGvcnClass, (req, res) => studentController.getStudentById(req, res));
 app.post('/api/students/import', authenticateToken, requireBGH, (req, res) => studentController.importStudents(req, res));
-app.post('/api/students', authenticateToken, resolveGvcnClass, (req, res) => studentController.createStudent(req, res));
-app.put('/api/students/:id', authenticateToken, resolveGvcnClass, (req, res) => studentController.updateStudent(req, res));
-app.put('/api/students/:id/conduct', authenticateToken, resolveGvcnClass, (req, res) => studentController.updateConduct(req, res));
-app.post('/api/students/:id/calculate-gpa', authenticateToken, (req, res) => studentController.calculateGPA(req, res));
+app.post('/api/students', authenticateToken, homeroomWrite, resolveGvcnClass, (req, res) => studentController.createStudent(req, res));
+app.put('/api/students/:id', authenticateToken, homeroomWrite, resolveGvcnClass, (req, res) => studentController.updateStudent(req, res));
+app.put('/api/students/:id/conduct', authenticateToken, homeroomWrite, resolveGvcnClass, (req, res) => studentController.updateConduct(req, res));
+app.post('/api/students/:id/calculate-gpa', authenticateToken, staffRead, resolveTeachingClasses, resolveGvcnClass, (req, res) => studentController.calculateGPA(req, res));
 app.delete('/api/students/:id', authenticateToken, requireBGH, (req, res) => studentController.deleteStudent(req, res));
 
 // 3. GradeBook Closure & Review Request Routes (đặt trước /api/gradebook tổng quát)
@@ -429,6 +468,10 @@ app.post('/api/gradebook/closure/request-unlock', authenticateToken, (req, res) 
 app.use('/api/gradebook/reviews', createGradeReviewRouter({
   authenticateToken, gradeBookService, repository: new GradeReviewWorkflowRepository(),
 }));
+// Tương thích đường dẫn phúc khảo trong backlog, giữ cùng quyền xử lý.
+app.use('/api/gradebook/review-requests', createGradeReviewRouter({
+  authenticateToken, gradeBookService, repository: new GradeReviewWorkflowRepository(), requestsOnly: true,
+}));
 
 // 4. GradeBook Routes
 app.get('/api/gradebook', authenticateToken, resolveGvcnClass, (req, res) => gradeBookController.getGradeBookPaginated(req, res));
@@ -436,22 +479,83 @@ app.get('/api/gradebook/page-data', authenticateToken, authorizeRoles('BGH', 'GV
 app.get('/api/gradebooks/annual-summary', authenticateToken, (req, res) => gradeBookController.getAnnualSummary(req, res));
 app.post('/api/gradebook/save', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), resolveGvcnClass, (req, res) => gradeBookController.saveGrades(req, res));
 app.post('/api/gradebook/save-spreadsheet', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), resolveGvcnClass, (req, res) => gradeBookController.saveSpreadsheet(req, res));
-app.post('/api/gradebook/lock', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => gradeBookController.lockGradeSheet(req, res));
-app.post('/api/gradebook/unlock', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => gradeBookController.unlockGradeSheet(req, res));
+// Hai API cũ thao tác trên cả lớp/môn qua mọi kỳ; GVBM dùng quy trình gửi yêu cầu mở khóa.
+app.post('/api/gradebook/lock', authenticateToken, authorizeRoles('BGH', 'GVCN'), (req, res) => gradeBookController.lockGradeSheet(req, res));
+app.post('/api/gradebook/unlock', authenticateToken, authorizeRoles('BGH', 'GVCN'), (req, res) => gradeBookController.unlockGradeSheet(req, res));
 app.post('/api/gradebook/send-report-email', authenticateToken, authorizeRoles('BGH', 'GVCN'), (req, res) => gradeBookController.sendReportEmail(req, res));
 
 // 5. Attendance Routes
-app.get('/api/attendance', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), resolveGvcnClass, (req, res) => attendanceController.getAttendance(req, res));
-app.get('/api/attendance/summary', authenticateToken, (req, res) => attendanceController.getAttendanceSummary(req, res));
-app.post('/api/attendance/save', authenticateToken, resolveGvcnClass, (req, res) => attendanceController.saveAttendance(req, res));
+/**
+ * Tra hồ sơ học sinh từ mã liên kết với tài khoản đã xác thực.
+ * @param {import('express').Request} req - Yêu cầu đã xác thực.
+ * @param {import('express').Response} res - Phản hồi HTTP khi thiếu hồ sơ.
+ * @param {import('express').NextFunction} next - Chuyển quyền điều khiển hoặc lỗi truy vấn.
+ * @returns {Promise<void>} Hồ sơ được gắn vào yêu cầu trước khi tiếp tục.
+ */
+async function resolveOwnStudent(req, res, next) {
+  if (req.user.role !== 'HS') return next();
+  try {
+    const { rows } = await query(`SELECT s.id, s.student_code, s.full_name, s.class_name FROM users u
+      JOIN students s ON s.student_code=COALESCE(u.student_profile_code,upper(u.username))
+      WHERE u.id=$1 AND s.deleted_at IS NULL`, [req.user.id]);
+    if (!rows.length) return res.status(403).json({ message: 'Tài khoản chưa được liên kết với hồ sơ học sinh.' });
+    req.ownStudent = rows[0];
+    return next();
+  } catch (error) { return next(error); }
+}
+app.get('/api/attendance/me', authenticateToken, authorizeRoles('HS','PH'), resolveOwnStudent, async (req,res,next) => {
+  try {
+    return res.json(await attendanceService.getAttendance({ studentCode: req.ownStudent?.student_code ?? req.parentStudent.studentCode }));
+  } catch (error) { return next(error); }
+});
+app.get('/api/attendance', authenticateToken, staffRead, resolveTeachingClasses, resolveGvcnClass, (req, res) => attendanceController.getAttendance(req, res));
+app.get('/api/attendance/summary', authenticateToken, homeroomWrite, resolveGvcnClass, (req, res) => attendanceController.getAttendanceSummary(req, res));
+// Cảnh báo BR-06 dùng mã học sinh của phiên hoặc phạm vi lớp đã phân công.
+app.get('/api/attendance/warnings', authenticateToken, authorizeRoles('BGH','GVCN','HS','PH'),
+  resolveOwnStudent, resolveGvcnClass, async (req, res, next) => {
+    try {
+      const schoolYear = req.query.schoolYear;
+      if (schoolYear != null && (typeof schoolYear !== 'string' || !/^\d{4}-\d{4}$/.test(schoolYear)))
+        return res.status(400).json({ message: 'Năm học không hợp lệ.' });
+      const className = req.user.role === 'GVCN' ? req.gvcnClassName : undefined;
+      const studentCode = req.ownStudent?.student_code ?? req.parentStudent?.studentCode;
+      return res.json(await attendanceRepo.findAnnualWarnings({ schoolYear, className, studentCode }));
+    } catch (error) { return next(error); }
+  });
+app.post('/api/attendance/save', authenticateToken, staffRead, resolveTeachingClasses, resolveGvcnClass, (req, res) => attendanceController.saveAttendance(req, res));
 
 // 6. Leave Requests Routes
-app.get('/api/leave-requests', authenticateToken, (req, res) => leaveRequestController.getLeaveRequests(req, res));
-app.post('/api/leave-requests', authenticateToken, (req, res) => leaveRequestController.submitLeaveRequest(req, res));
-app.put('/api/leave-requests/:id/approve', authenticateToken, authorizeRoles('BGH', 'GVCN'), (req, res) => leaveRequestController.approveLeaveRequest(req, res));
+app.get('/api/leave-requests', authenticateToken, authorizeRoles('BGH','GVCN','HS','PH'), resolveOwnStudent, resolveGvcnClass, (req, res) => leaveRequestController.getLeaveRequests(req, res));
+app.post('/api/leave-requests', authenticateToken, authorizeRoles('HS','PH'), resolveOwnStudent, (req, res) => leaveRequestController.submitLeaveRequest(req, res));
+/**
+ * Đối chiếu lớp ghi trên đơn nghỉ với lớp đã phân công cho GVCN.
+ * @param {import("express").Request} req - Yêu cầu có mã đơn và phạm vi lớp từ middleware.
+ * @param {import("express").Response} res - Phản hồi HTTP khi đơn ngoài phạm vi.
+ * @param {import("express").NextFunction} next - Chuyển tiếp khi được phép hoặc gặp lỗi truy vấn.
+ * @returns {Promise<import("express").Response|void>} Phản hồi từ chối hoặc chuyển tiếp yêu cầu.
+ */
+async function checkLeaveClass(req, res, next) {
+  if (req.user.role !== 'GVCN') return next();
+  try {
+    const row = await leaveRequestRepo.findById(req.params.id);
+    if (!row || !req.gvcnClassName || row.class_name !== req.gvcnClassName)
+      return res.status(403).json({ message: 'Đơn nghỉ ngoài phạm vi chủ nhiệm.' });
+    return next();
+  } catch (error) { return next(error); }
+}
+app.put('/api/leave-requests/:id/approve', authenticateToken, homeroomWrite, resolveGvcnClass, checkLeaveClass, (req, res) => leaveRequestController.approveLeaveRequest(req, res));
 
 // 7. Tuition & VietQR Payment Routes (SD-04 & PBI-43 CRUD/Import)
 app.get('/api/tuition', authenticateToken, authorizeRoles('BGH', 'PH', 'HS'), (req, res) => tuitionController.getTuitions(req, res));
+// Chỉ BGH được tra thông tin tối thiểu của học sinh để lập khoản thu.
+app.get('/api/tuition/student/:code', authenticateToken, requireBGH, async (req, res, next) => {
+  try {
+    res.json({ data: await tuitionService.lookupTuitionStudent(req.params.code) });
+  } catch (error) {
+    if (error.statusCode === 404) return res.status(404).json({ message: error.message });
+    next(error);
+  }
+});
 app.post('/api/tuition', sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => tuitionController.createTuition(req, res));
 app.post('/api/tuition/import', sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => tuitionController.importTuitions(req, res));
 app.put('/api/tuition/:id', sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => tuitionController.updateTuition(req, res));
@@ -462,12 +566,15 @@ app.get('/api/tuition/payments/pending', authenticateToken, authorizeRoles('BGH'
 app.get('/api/tuition/payments/:orderCode/status', authenticateToken, authorizeRoles('BGH', 'PH', 'HS'), (req, res) => tuitionController.getPaymentStatus(req, res));
 app.post('/api/tuition/payments/:id/approve', authenticateToken, authorizeRoles('BGH'), (req, res) => tuitionController.approvePayment(req, res));
 app.post('/api/tuition/payments/:id/reject', authenticateToken, authorizeRoles('BGH'), (req, res) => tuitionController.rejectPayment(req, res));
-app.post('/api/tuition/payments/simulate-success', authenticateToken, authorizeRoles('BGH', 'PH'), (req, res) => tuitionController.simulateSuccess(req, res));
+app.post('/api/tuition/payments/simulate-success', authenticateToken, requireBGH, (req, res) => tuitionController.simulateSuccess(req, res));
 app.get('/api/tuition/receipt/:paymentId', authenticateToken, authorizeRoles('BGH', 'PH', 'HS'), (req, res) => tuitionController.getReceipt(req, res));
 app.post('/api/tuition/webhook', (req, res) => tuitionController.handleWebhook(req, res));
-app.get('/api/tuition/sandbox-scan', (req, res) => tuitionController.handleSandboxScan(req, res));
+app.get('/api/tuition/sandbox-scan', authenticateToken, requireBGH, (req, res) => tuitionController.handleSandboxScan(req, res));
 
 // 8. Classes & Subjects Routes
+// Bộ lọc điểm danh bộ môn chỉ hiển thị lớp đã phân công.
+app.get('/api/classes/teaching', authenticateToken, authorizeRoles('GV'), resolveTeachingClasses, (req, res) =>
+  res.json(req.teachingClasses.map(class_name => ({ class_name }))));
 app.get('/api/classes', (req, res) => classController.getClasses(req, res));
 app.post('/api/classes', authenticateToken, requireBGH, (req, res) => classController.createClass(req, res));
 app.put('/api/classes/:id', authenticateToken, requireBGH, (req, res) => classController.updateClass(req, res));
@@ -486,13 +593,35 @@ app.post('/api/teaching-assignments', sensitiveWriteLimiter, authenticateToken, 
 app.delete('/api/teaching-assignments/:id', sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => teachingAssignmentController.deleteAssignment(req, res));
 
 // 9. Dashboard Routes
+/**
+ * Lấy thống kê khi vai trò, phạm vi lớp và kỳ học đã được chuẩn hóa.
+ * @param {import('express').Request} req - Yêu cầu đã xác thực.
+ * @param {import('express').Response} res - Phản hồi JSON.
+ * @param {import('express').NextFunction} next - Chuyển lỗi truy vấn cho middleware.
+ * @returns {Promise<void>} Kết quả cho biểu đồ dashboard.
+ */
+async function getDashboardAnalytics(req, res, next) {
+  try {
+    const { role, username, id: userId } = req.user;
+    const { schoolYear, semester } = req.query;
+    if (schoolYear != null && (typeof schoolYear !== 'string' || !/^\d{4}-\d{4}$/.test(schoolYear)) ||
+        semester != null && !['HK1','HK2'].includes(semester)) return res.status(400).json({ message: 'Kỳ học không hợp lệ.' });
+    const classes = role === 'BGH' ? null :
+      role === 'GVCN' ? [req.gvcnClassName].filter(name => name && name !== '__NO_CLASS__') : req.teachingClasses ?? [];
+    return res.json({ data: await dashboardService.getAnalytics({ role, username, userId, classes, schoolYear, semester }) });
+  } catch (error) { return next(error); }
+}
+app.get(['/api/dashboard/analytics', '/api/dashboard/gv'], authenticateToken, staffRead,
+  resolveTeachingClasses, resolveGvcnClass, getDashboardAnalytics);
+// Giữ quyền đọc dashboard từ upstream và phạm vi duyệt đơn của GVCN.
 app.get('/api/dashboard/bgh', authenticateToken, requireBGH, (req, res) => dashboardController.getBGHDashboard(req, res));
 app.get('/api/dashboard/gvcn', authenticateToken, authorizeRoles('BGH', 'GVCN'), resolveGvcnClass, (req, res) => dashboardController.getGVCNDashboard(req, res));
-app.patch('/api/dashboard/gvcn/leave-requests/:id', authenticateToken, (req, res) => dashboardController.processLeaveRequest(req, res));
+app.patch('/api/dashboard/gvcn/leave-requests/:id', authenticateToken, homeroomWrite, resolveGvcnClass, checkLeaveClass, (req, res) => dashboardController.processLeaveRequest(req, res));
 
 // 10. Schedule Routes
 app.get('/api/schedules/templates', authenticateToken, resolveGvcnClass, (req, res) => scheduleController.getTemplates(req, res));
-app.get('/api/schedules', authenticateToken, resolveGvcnClass, (req, res) => scheduleController.getSchedulePageData(req, res));
+// HS lấy lớp từ hồ sơ đã xác thực, PH lấy lớp từ liên kết do middleware quyền kiểm tra.
+app.get('/api/schedules', authenticateToken, resolveOwnStudent, resolveGvcnClass, (req, res) => scheduleController.getSchedulePageData(req, res));
 app.post('/api/schedules', authenticateToken, requireBGH, (req, res) => scheduleController.saveSlot(req, res));
 app.delete('/api/schedules', authenticateToken, requireBGH, (req, res) => scheduleController.deleteSlot(req, res));
 
@@ -516,6 +645,8 @@ app.put('/api/users/:id', authenticateToken, requireBGH, (req, res) => userContr
 app.patch('/api/users/:id/deactivate', authenticateToken, requireBGH, (req, res) => userController.deactivateUser(req, res));
 app.delete('/api/users/:id', authenticateToken, requireBGH, (req, res) => userController.deleteUser(req, res));
 
+// Dùng chung kỳ học cho các cổng và chỉ cho BGH thay đổi.
+app.use('/api', createAcademicTermRouter({ authenticateToken, requireBGH }));
 app.get('/api/settings/permissions', authenticateToken, (req, res) => settingsController.getPermissions(req, res));
 app.put('/api/settings/permissions', authenticateToken, requireBGH, (req, res) => settingsController.savePermissions(req, res));
 
@@ -523,12 +654,12 @@ app.put('/api/settings/permissions', authenticateToken, requireBGH, (req, res) =
 app.get('/api/audit-logs', authenticateToken, requireBGH, (req, res) => auditLogController.getAuditLogs(req, res));
 
 // 15. Communication Routes (Sổ liên lạc)
-app.get('/api/communication/contacts', authenticateToken, (req, res) => communicationController.getContacts(req, res));
-app.get('/api/communication/page-data', authenticateToken, (req, res) => communicationController.getPageData(req, res));
-app.get('/api/communication/students', authenticateToken, (req, res) => communicationController.getStudents(req, res));
-app.get('/api/communication/messages', authenticateToken, (req, res) => communicationController.getThread(req, res));
-app.post('/api/communication/notifications', authenticateToken, (req, res) => communicationController.sendNotification(req, res));
-app.post('/api/communication/messages', authenticateToken, (req, res) => communicationController.sendMessage(req, res));
+app.get('/api/communication/contacts', authenticateToken, authorizeRoles('BGH','GVCN','PH'), (req, res) => communicationController.getContacts(req, res));
+app.get('/api/communication/page-data', authenticateToken, authorizeRoles('BGH','GVCN','PH'), (req, res) => communicationController.getPageData(req, res));
+app.get('/api/communication/students', authenticateToken, authorizeRoles('BGH','GVCN','PH'), (req, res) => communicationController.getStudents(req, res));
+app.get('/api/communication/messages', authenticateToken, authorizeRoles('BGH','GVCN','PH'), (req, res) => communicationController.getThread(req, res));
+app.post('/api/communication/notifications', authenticateToken, staffRead, (req, res) => communicationController.sendNotification(req, res));
+app.post('/api/communication/messages', authenticateToken, authorizeRoles('BGH','GVCN','PH'), (req, res) => communicationController.sendMessage(req, res));
 
 // 16. Vercel Platform Integrations (PBI-71 Cron, PBI-72 Blob, PBI-73 Gemini AI, PBI-74 Redis Cache)
 // Bảo vệ Cron endpoint: dùng CRON_SECRET khi chạy trên Vercel Cron, hoặc bắt buộc JWT BGH nếu gọi thủ công

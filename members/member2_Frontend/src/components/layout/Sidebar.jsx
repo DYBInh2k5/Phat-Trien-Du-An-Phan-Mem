@@ -1,3 +1,6 @@
+/** Tầng bố cục React. Điều hướng theo quyền và quản lý thao tác đăng xuất trên menu.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -37,6 +40,8 @@ const ROLE_NAV_GROUPS = {
       items: [
         // StudentListPage chỉ quản lý hồ sơ học sinh; CRUD Lớp & Môn nằm tại /bgh/settings
         { label: 'Hồ sơ học sinh',           icon: 'groups',          path: ROUTES.STUDENTS },
+        // Cập nhật 12/12/2026: liên kết quản trị PH cho BGH.
+        { label: 'Quản lý phụ huynh',        icon: 'family_restroom', path: ROUTES.BGH_PARENTS },
         { label: 'Sổ điểm điện tử',         icon: 'grade',           path: ROUTES.GRADEBOOK,          moduleId: 'gradebook' },
         { label: 'Giám sát chuyên cần',      icon: 'monitoring',      path: ROUTES.BGH_ATTENDANCE,     moduleId: 'attendance' },
         { label: 'Xếp thời khóa biểu',      icon: 'edit_calendar',   path: ROUTES.BGH_SCHEDULE_ADMIN, moduleId: 'schedule' },
@@ -187,8 +192,11 @@ function WaveDecor() {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 /**
- * Sidebar Enterprise — Navy HSU Digital Campus
- * @param {{ isCollapsed: boolean, onToggle: Function }} props
+ * Hiển thị nhóm menu theo vai trò và điều khiển trạng thái thu gọn.
+ * @param {Object} props - Trạng thái và hàm đổi bố cục.
+ * @param {boolean} props.isCollapsed - Menu đang thu gọn.
+ * @param {Function} props.onToggle - Đổi trạng thái thu gọn.
+ * @returns {JSX.Element} Thanh điều hướng dọc.
  */
 export default function Sidebar({ isCollapsed, onToggle }) {
   const { role, user, permissions, logout } = useAuth();
@@ -235,8 +243,13 @@ export default function Sidebar({ isCollapsed, onToggle }) {
     return () => { cancelled = true; clearInterval(t); };
   }, [role]);
 
-  function handleLogout() {
-    logout();
+  /**
+   * Đăng xuất từ menu và chỉ rời màn hình khi phiên đã được kết thúc.
+   * @returns {Promise<void>} Kết quả điều hướng hoặc thông báo lỗi.
+   */
+  async function handleLogout() {
+    try { await logout(); }
+    catch { window.alert('Chưa thể đăng xuất. Vui lòng thử lại.'); return; }
     navigate(ROUTES.LOGIN, { replace: true });
   }
 

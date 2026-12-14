@@ -1,3 +1,6 @@
+/** Tầng giao diện React. Trình bày cổng phụ huynh và hồ sơ học sinh đã được cấp quyền.
+ * Nhóm HTQLLH / Codex, cập nhật giao diện phần đầu cổng ngày 13/12/2026.
+ */
 /** ParentPortalPage.jsx — Cập nhật sổ điểm học kỳ, nhóm HTQLLH / Codex, 10/12/2026. */
 /**
  * ==============================================================================
@@ -10,7 +13,7 @@
  * Ngày cập nhật: 29/11/2026 (Bổ sung tab "Rèn luyện" read-only — Jira KAN-177 / PBI-60)
  *
  * Chức năng:
- *   - Tab "Sổ liên lạc & Điểm số": bảng điểm HK1 + thông báo từ GVCN.
+ *   - Tab "Sổ liên lạc & Điểm số": bảng điểm theo kỳ + thông báo từ GVCN.
  *   - Tab "Nộp đơn xin nghỉ học": gửi đơn trực tuyến tới GVCN.
  *   - Tab "Tra cứu & Đóng học phí": danh sách khoản thu + thanh toán VietQR động.
  *   - Tab "Rèn luyện" (KAN-177): nhật ký khen thưởng / vi phạm của CON — CHỈ ĐỌC,
@@ -21,8 +24,11 @@
  */
 
 // Cập nhật 12/12/2026 (Codex): hạn đóng và công nợ trên cổng phụ huynh.
+import { useSemester } from '../../context/SemesterContext.jsx';
+import { AttendanceWarnings, LeaveHistory, readLeaveImage } from '../../components/LeaveHistory.jsx';
 import { formatTuitionDueDate, tuitionStatusKey, tuitionStatuses } from '../../utils/tuitionDisplay.js';
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   fetchGradeBook,
   fetchTuitions,
@@ -32,37 +38,6 @@ import {
 import { apiClient } from '../../api/client.js';
 import { exportTuitionReceiptPDF } from '../../utils/exportEngine.js';
 import VietQrPaymentModal from '../../components/VietQrPaymentModal.jsx';
-import KpiCardSparkline, { makeSparkData } from '../../components/shared/KpiCardSparkline.jsx';
-import { useSemester } from '../../context/SemesterContext.jsx';
-
-const DEFAULT_TUITION = [
-  { id: 'T1', name: 'Học phí chính khóa (HK1)', amount: 1500000, status: 'paid' },
-  { id: 'T2', name: 'Tiền quản lý bán trú & Ăn trưa', amount: 800000, status: 'unpaid' },
-  { id: 'T3', name: 'Bảo hiểm Y tế bắt buộc', amount: 560000, status: 'paid' },
-  { id: 'T4', name: 'Quỹ khuyến học & Cơ sở vật chất', amount: 300000, status: 'unpaid' },
-];
-
-function getStudentCode() {
-  try {
-    const raw = localStorage.getItem('user') || localStorage.getItem('htqllh_auth');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      const u = parsed?.user ?? parsed;
-      // Nếu user có studentCode rõ ràng
-      if (u?.studentCode) return u.studentCode;
-      // Nếu username là phụ huynh ph.hs0001 hoặc ph001 -> trích xuất mã học sinh con
-      const username = u?.username || '';
-      const match = username.match(/hs0*(\d+)/i);
-      if (match) {
-        const num = parseInt(match[1], 10);
-        return `HS${String(num).padStart(3, '0')}`;
-      }
-      if (username === 'ph001' || username.includes('001')) return 'HS001';
-      return u?.username ?? 'HS001';
-    }
-  } catch { /* ignore */ }
-  return 'HS001';
-}
 
 // ─── Helpers cho tab "Rèn luyện" (KAN-177) ───────────────────────────────────
 
@@ -100,19 +75,123 @@ function conductTypeText(recordType) {
   return recordType === 'VIOLATION' ? 'Vi phạm' : 'Khen thưởng';
 }
 
+/**
+ * Hiển thị tiêu đề cổng, hồ sơ đang xem và các thao tác dành cho phụ huynh.
+ * @param {Object} props - Dữ liệu học sinh và các thao tác do cổng cung cấp.
+ * @param {Object} props.child - Học sinh đang được xem.
+ * @param {Object[]} props.students - Học sinh tài khoản hiện có quyền truy cập.
+ * @param {(studentCode: string) => void} props.onSelectStudent - Đổi sang một học sinh khác.
+ * @param {() => void} props.onRefreshAccess - Tải lại quyền từ máy chủ.
+ * @param {() => void} props.onExportReceipt - Xuất PDF biên lai của học sinh đang xem.
+ * @returns {React.ReactElement} Phần đầu cổng phụ huynh.
+ */
+function ParentPortalHeader({ child, students, onSelectStudent, onRefreshAccess, onExportReceipt }) {
+  const { studentCode, studentName, className, gvcnName } = child;
+  const secondaryButton = 'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3 text-label-sm font-medium text-[#004ac6] transition-colors hover:bg-[#eff4ff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]';
+
+  return (
+    <header aria-labelledby="parent-portal-title" className="min-w-0 rounded-xl border border-[#e2e8f0] bg-white shadow-elevation-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-xl border-b border-[#e2e8f0] bg-[#f8fafc] px-4 py-4 sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span aria-hidden="true" className="material-symbols-outlined shrink-0 rounded-xl bg-[#eff4ff] p-2.5 text-[24px] text-[#004ac6]">contact_mail</span>
+          <h1 id="parent-portal-title" className="text-headline-sm font-bold text-[#0f172a] sm:text-headline-md">
+            Sổ liên lạc &amp; Học phí
+          </h1>
+        </div>
+        <button type="button" onClick={onExportReceipt} className={`${secondaryButton} w-full sm:w-auto`}>
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span>
+          In biên lai học phí (PDF)
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-4 px-4 py-4 sm:px-5 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <p className="text-body-md font-semibold text-[#0f172a] [overflow-wrap:anywhere]">{studentName}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-label-sm text-[#475569]">
+            <span className="max-w-full rounded-md bg-[#f1f5f9] px-2 py-0.5 [overflow-wrap:anywhere]">Mã HS {studentCode}</span>
+            {className && <span className="max-w-full rounded-md bg-[#eff4ff] px-2 py-0.5 text-[#1d4ed8] [overflow-wrap:anywhere]">Lớp {className}</span>}
+            <span className="max-w-full [overflow-wrap:anywhere]">GVCN: {gvcnName || '—'}</span>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
+          <div className="min-w-0 flex-1 sm:max-w-sm">
+            <label htmlFor="parent-portal-student" className="mb-1 block text-label-sm font-medium text-[#334155]">Học sinh đang xem</label>
+            <select id="parent-portal-student" value={studentCode} onChange={(event) => onSelectStudent(event.target.value)}
+              className="min-h-10 w-full min-w-0 rounded-lg border border-[#cbd5e1] bg-white px-3 text-body-sm text-[#0f172a] focus:border-[#2563eb] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30">
+              {students.map((student) => (
+                <option key={student.studentCode} value={student.studentCode}>
+                  {student.studentName} · {student.studentCode}{student.className ? ` · ${student.className}` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="button" className={`${secondaryButton} shrink-0`} onClick={onRefreshAccess}>
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
+            Tải lại quyền truy cập
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/**
+ * Đọc danh sách con từ API và hủy cây giao diện cũ khi đổi học sinh.
+ * @returns {React.ReactElement} Bộ chọn và hồ sơ đang xem.
+ */
 export default function ParentPortalPage() {
-  // Student info
-  const studentCode = getStudentCode();
-  const { label: semesterLabel } = useSemester();
-  const userRaw = (() => {
-    try {
-      const raw = localStorage.getItem('user') || localStorage.getItem('htqllh_auth');
-      const p = JSON.parse(raw);
-      return p?.user ?? p;
-    } catch { return null; }
-  })();
-  const studentName  = userRaw?.fullName ?? userRaw?.name ?? 'Nguyễn Thị Ánh';
-  const studentClass = userRaw?.className ?? '10A1';
+  const [children, setChildren] = useState([]);
+  // URL giữ lựa chọn khi tải lại hoặc đi tới/lùi. API vẫn quyết định quyền xem.
+  const [params, setParams] = useSearchParams();
+  const selected = params.get('student') ?? children[0]?.studentCode ?? '';
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    apiClient('/parents/me/students').then(({ data }) => {
+      if (!active) return;
+      setChildren(data);
+      setError('');
+    }).catch((err) => { if (active) { setChildren([]); setError(err.message); } })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [revision]);
+  useEffect(() => {
+    // Quay lại tab sau khi BGH cập nhật quan hệ: đọc lại quyền trước khi hiện hồ sơ.
+    /**
+     * Yêu cầu tải lại liên kết khi người dùng quay lại cửa sổ.
+     * @returns {void}
+     */
+    const validate = () => setRevision((n) => n + 1);
+    window.addEventListener('focus', validate);
+    return () => window.removeEventListener('focus', validate);
+  }, []);
+  const child = children.find((student) => student.studentCode === selected);
+  if (loading) return <p role="status">Đang tải học sinh liên kết…</p>;
+  if (error || !child) return <div className="rounded-xl border bg-white p-5">
+    <p role={error ? 'alert' : 'status'}>{error || 'Tài khoản của bạn chưa được cấp quyền truy cập thông tin học sinh. Vui lòng liên hệ nhà trường để được hỗ trợ.'}</p>
+    <button type="button" className="mt-2 text-[#004ac6]" onClick={() => setRevision((n) => n + 1)}>Kiểm tra lại</button>
+    {children.length > 0 && <button type="button" className="ml-3 text-[#004ac6]" onClick={() => setParams({})}>Xem học sinh còn quyền truy cập</button>}
+  </div>;
+  // Đổi khóa theo học sinh để dữ liệu và tác vụ của hồ sơ cũ không đi theo.
+  return (
+    <ParentStudentPortal key={selected} child={child} students={children}
+      onSelectStudent={(studentCode) => setParams({ student: studentCode })}
+      onRefreshAccess={() => setRevision((n) => n + 1)} />
+  );
+}
+
+/**
+ * Hiển thị dữ liệu riêng của học sinh được API cấp quyền.
+ * @param {Object} props - Học sinh đang xem, danh sách được cấp quyền và thao tác đổi hoặc tải lại quyền.
+ * @returns {React.ReactElement} Cổng phụ huynh theo học sinh.
+ */
+function ParentStudentPortal({ child, students, onSelectStudent, onRefreshAccess }) {
+  const { studentCode, studentName, className: studentClass } = child;
+  const { semester, schoolYear } = useSemester();
 
   // States
   const [activeTab, setActiveTab] = useState('contact');
@@ -135,6 +214,9 @@ export default function ParentPortalPage() {
   const [leaveReason, setLeaveReason] = useState('');
   const [leaveDate, setLeaveDate] = useState(new Date().toISOString().split('T')[0]);
   const [leaveSubmitted, setLeaveSubmitted] = useState(false);
+  const [leaveImage, setLeaveImage] = useState(null);
+  const [leaveRefresh, setLeaveRefresh] = useState(0);
+  const [leaveMessage, setLeaveMessage] = useState('');
 
   const [tuitionItems, setTuitionItems] = useState([]);
   const [tuitionLoading, setTuitionLoading] = useState(true);
@@ -153,8 +235,12 @@ export default function ParentPortalPage() {
   // UC-PAR-04: Fetch grades
   useEffect(() => {
     setGradesLoading(true);
-    fetchGradeBook()
+    // Bỏ phản hồi kỳ cũ khi phụ huynh chuyển nhanh bộ lọc trên thanh điều hướng.
+    let active = true;
+    setStudentGrades([]);
+    fetchGradeBook(studentCode, undefined, undefined, { semester, schoolYear })
       .then((data) => {
+        if (!active) return;
         if (Array.isArray(data) && data.length > 0) {
           // Normalize snake_case (DB) → camelCase (UI)
           const normalize = (row) => ({
@@ -165,17 +251,8 @@ export default function ParentPortalPage() {
             scoreFinalTerm: row.scoreFinalTerm ?? row.score_final_term?? null,
             averageScore:   row.averageScore   ?? row.average_score   ?? null,
             gradeLetter:    row.gradeLetter    ?? row.grade_letter    ?? '',
-            semester:       row.semester       ?? 'HK1',
           });
-          const normalized = data.map(normalize);
-
-          // Lọc chỉ HK1 và de-duplicate theo subjectName
-          // (giữ bản ghi mới nhất nếu có trùng)
-          const hk1 = normalized.filter(row => {
-            const sem = row.semester ?? '';
-            return sem === 'HK1' || sem === 1 || sem === '1';
-          });
-          const target = hk1.length > 0 ? hk1 : normalized;
+          const target = data.map(normalize);
 
           // De-duplicate: mỗi môn chỉ giữ 1 dòng
           const seen = new Set();
@@ -190,9 +267,10 @@ export default function ParentPortalPage() {
           setStudentGrades([]);
         }
       })
-      .catch(() => setStudentGrades([]))
-      .finally(() => setGradesLoading(false));
-  }, []);
+      .catch(() => { if (active) setStudentGrades([]); })
+      .finally(() => { if (active) setGradesLoading(false); });
+    return () => { active = false; };
+  }, [studentCode, semester, schoolYear]);
 
   /**
    * Tải danh sách học phí của học sinh từ Backend API (UC-PAR-07)
@@ -314,25 +392,39 @@ export default function ParentPortalPage() {
   };
 
   // UC-PAR-06: Leave request
+  /**
+   * Gửi đơn nghỉ và tệp minh chứng cho hồ sơ con đang được chọn.
+   * @param {import("react").FormEvent<HTMLFormElement>} e - Sự kiện gửi đơn nghỉ.
+   * @returns {Promise<void>} Cập nhật trạng thái gửi và lịch sử đơn nghỉ.
+   */
   const handleLeaveSubmit = async (e) => {
     e.preventDefault();
-    if (!leaveReason.trim()) return;
+    if (!leaveReason.trim() || leaveSubmitted) return;
+    const form = e.currentTarget;
+    setLeaveSubmitted(true);
+    setLeaveMessage('');
     try {
+      const attachmentUrl = await readLeaveImage(leaveImage);
       await apiClient('/leave-requests', {
         method: 'POST',
-        body: { fromDate: leaveDate, toDate: leaveDate, reason: leaveReason, studentCode },
+        body: { fromDate: leaveDate, toDate: leaveDate, reason: leaveReason, studentCode, attachmentUrl },
       });
-      setLeaveSubmitted(true);
-      setTimeout(() => {
-        setLeaveSubmitted(false);
-        setLeaveReason('');
-        alert('Đã nộp đơn xin nghỉ học tới Giáo viên Chủ nhiệm thành công!');
-      }, 500);
-    } catch {
-      alert('Nộp đơn thất bại. Vui lòng thử lại.');
+      form.reset();
+      setLeaveReason('');
+      setLeaveImage(null);
+      setLeaveRefresh((value) => value + 1);
+      setLeaveMessage('Đã gửi đơn tới giáo viên chủ nhiệm.');
+    } catch (failure) {
+      setLeaveMessage(failure.message);
+    } finally {
+      setLeaveSubmitted(false);
     }
   };
 
+  /**
+   * Xuất biên lai PDF theo các khoản đã đóng của học sinh đang xem.
+   * @returns {void} Lưu tệp biên lai qua trình duyệt.
+   */
   const handleExportTuitionReceipt = () => {
     const studentInfo = {
       studentCode,
@@ -345,86 +437,11 @@ export default function ParentPortalPage() {
 
   return (
     <div className="space-y-6 font-sans">
-      {/* Header */}
-      <div className="bg-white rounded-xl border border-[#cbd5e1] p-6 shadow-xs flex items-center justify-between flex-wrap gap-4">
-        <div>
-          <span className="inline-block px-3 py-1 rounded-full text-label-sm font-semibold bg-[#f0fdf4] text-[#15803d] border border-[#bbf7d0] mb-1">
-            Mã vai trò: ROLE_PARENT (Phụ Huynh Học Sinh)
-          </span>
-          <h1 className="text-headline-md font-bold text-[#0f172a]">
-            Cổng Sổ Liên Lạc Điện Tử &amp; Quản Lý Học Phí
-          </h1>
-          <p className="text-body-sm text-[#64748b] mt-0.5">
-            Học sinh: <strong className="text-[#0f172a]">{studentName}</strong> ({studentCode}) · Lớp {studentClass} · {semesterLabel}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleExportTuitionReceipt}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#004ac6] hover:bg-[#003ea8] text-white text-body-sm font-semibold shadow-xs transition-all"
-        >
-          <span className="material-symbols-outlined text-[18px]">receipt_long</span>
-          In Biên Lai Học Phí (PDF)
-        </button>
-      </div>
+      <ParentPortalHeader child={child} students={students} onSelectStudent={onSelectStudent}
+        onRefreshAccess={onRefreshAccess} onExportReceipt={handleExportTuitionReceipt} />
 
-      {/* ── 4 KPI Sparkline ── */}
-      {(() => {
-        const paidCount   = tuitionItems.filter(t => (t.status||'').toLowerCase() === 'paid').length;
-        const unpaidCount = tuitionItems.filter(t => (t.status||'').toLowerCase() !== 'paid').length;
-        const avgGrade    = (() => {
-          const nums = studentGrades.map(g => Number(g.average_score || g.averageScore)).filter(n => !isNaN(n) && n > 0);
-          return nums.length ? (nums.reduce((a,b) => a+b, 0) / nums.length).toFixed(1) : '—';
-        })();
-        const attRateNum  = 94;
-        return (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <KpiCardSparkline
-              label="Điểm TB các môn"
-              value={avgGrade}
-              icon="grade"
-              iconBg="bg-[#eff4ff]"
-              iconColor="text-[#2563eb]"
-              delta={avgGrade !== '—' && Number(avgGrade) >= 7 ? 'Đạt yêu cầu' : undefined}
-              deltaPositive={Number(avgGrade) >= 7}
-              sparkData={makeSparkData(Number(avgGrade) || 7.5, 1)}
-              sparkColor="#2563eb"
-            />
-            <KpiCardSparkline
-              label="Tỉ lệ chuyên cần"
-              value={`${attRateNum}%`}
-              icon="how_to_reg"
-              iconBg="bg-[#f0fdf4]"
-              iconColor="text-[#15803d]"
-              delta="+0.5%"
-              deltaPositive={true}
-              sparkData={makeSparkData(attRateNum, 2)}
-              sparkColor="#16a34a"
-            />
-            <KpiCardSparkline
-              label="Học phí đã đóng"
-              value={`${paidCount}/${tuitionItems.length} khoản`}
-              icon="payments"
-              iconBg={unpaidCount > 0 ? 'bg-[#fff7ed]' : 'bg-[#f0fdf4]'}
-              iconColor={unpaidCount > 0 ? 'text-[#c2410c]' : 'text-[#15803d]'}
-              delta={unpaidCount > 0 ? `Còn ${unpaidCount} khoản` : 'Đã đóng đủ'}
-              deltaPositive={unpaidCount === 0}
-              sparkData={makeSparkData(paidCount * 25, 5)}
-              sparkColor={unpaidCount > 0 ? '#f97316' : '#16a34a'}
-            />
-            <KpiCardSparkline
-              label="Môn học HK này"
-              value={`${studentGrades.length} môn`}
-              icon="menu_book"
-              iconBg="bg-[#f5f3ff]"
-              iconColor="text-[#7c3aed]"
-              sparkData={makeSparkData(studentGrades.length * 10, 3)}
-              sparkColor="#7c3aed"
-            />
-          </div>
-        );
-      })()}
-
+      {/* Cảnh báo theo năm luôn hiện khi đổi tab của cùng học sinh. */}
+      <AttendanceWarnings studentCode={studentCode} schoolYear={schoolYear} />
       {/* Tabs */}
       <div className="flex border-b border-[#cbd5e1] bg-white rounded-t-xl px-4 pt-2 gap-2">
         <button type="button" onClick={() => setActiveTab('contact')}
@@ -456,7 +473,7 @@ export default function ParentPortalPage() {
           <div className="lg:col-span-7 bg-white rounded-xl border border-[#cbd5e1] shadow-xs p-5 space-y-4">
             <h2 className="text-body-md font-bold text-[#0f172a] pb-2 border-b border-[#f1f5f9] flex items-center gap-2">
               <span className="material-symbols-outlined text-[20px] text-[#004ac6]">grade</span>
-              Bảng Điểm Môn Học Học Kỳ I
+              Bảng Điểm Môn Học · {semester} · {schoolYear}
             </h2>
             {gradesLoading ? (
               <div className="space-y-2">
@@ -494,7 +511,7 @@ export default function ParentPortalPage() {
                 </table>
                 <div className="grid grid-cols-3 gap-3 pt-3 border-t border-[#f1f5f9] text-center">
                   <div className="bg-[#f8fafc] p-2.5 rounded-lg border border-[#e2e8f0]">
-                    <span className="text-label-sm text-[#64748b] block">ĐTB Học kỳ I</span>
+                    <span className="text-label-sm text-[#64748b] block">ĐTB {semester}</span>
                     <span className="text-body-md font-bold text-[#004ac6]">
                       {semesterAverage?.toFixed(1) ?? '—'}
                     </span>
@@ -562,6 +579,12 @@ export default function ParentPortalPage() {
                 className="w-full border border-[#cbd5e1] rounded-lg p-3 text-body-sm text-[#0f172a] focus:border-[#004ac6] focus:outline-none"
               />
             </div>
+            <label className="grid gap-1">
+              Ảnh minh chứng (tối đa 1 MB)
+              <input type="file" accept="image/png,image/jpeg,image/webp"
+                onChange={(event) => setLeaveImage(event.target.files?.[0] ?? null)} />
+            </label>
+            {leaveMessage && <p role="status">{leaveMessage}</p>}
             <button
               type="submit"
               disabled={leaveSubmitted}
@@ -571,6 +594,7 @@ export default function ParentPortalPage() {
               Gửi Đơn Cho Giáo Viên Chủ Nhiệm
             </button>
           </form>
+          <LeaveHistory studentCode={studentCode} refresh={leaveRefresh} />
         </div>
       )}
 
@@ -579,7 +603,7 @@ export default function ParentPortalPage() {
         <div className="bg-white rounded-xl border border-[#cbd5e1] shadow-xs p-6 space-y-6">
           <div className="flex items-center justify-between flex-wrap gap-4 pb-4 border-b border-[#f1f5f9]">
             <div>
-              <h2 className="text-body-md font-bold text-[#0f172a]">Thông Báo &amp; Tra Cứu Học Phí Học Kỳ I</h2>
+              <h2 className="text-body-md font-bold text-[#0f172a]">Thông Báo &amp; Tra Cứu Học Phí · Tất cả học kỳ</h2>
               <p className="text-label-sm text-[#64748b] mt-0.5">
                 Tổng thu: {totalAmount.toLocaleString('vi-VN')} đ · Đã thanh toán: {paidAmount.toLocaleString('vi-VN')} đ
               </p>

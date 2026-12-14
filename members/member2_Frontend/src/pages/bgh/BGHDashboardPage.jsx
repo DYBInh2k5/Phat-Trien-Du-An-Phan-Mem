@@ -1,3 +1,4 @@
+/** Tầng giao diện React. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -18,6 +19,8 @@
  * ==============================================================================
  */
 
+import { useDashboardAnalytics } from '../../components/DashboardAnalytics.jsx';
+import DashboardAnalyticsPanel from '../../components/DashboardAnalyticsPanel.jsx';
 import { useState, useEffect } from 'react';
 import {
   AreaChart, Area,
@@ -59,18 +62,9 @@ function SkeletonBlock({ className = '' }) {
 }
 
 /**
- * KPI Card với icon màu, delta tăng/giảm, mini sparkline area chart.
- *
- * @param {{ label, value, icon, iconBg, iconColor, delta, deltaPositive, sparkData, unit }} props
- *   - label: nhãn chỉ số
- *   - value: giá trị hiển thị (string)
- *   - icon: tên Material Symbol
- *   - iconBg: class Tailwind màu nền icon (vd: 'bg-[#eff4ff]')
- *   - iconColor: class Tailwind màu icon (vd: 'text-[#2563eb]')
- *   - delta: chuỗi chênh lệch (vd: '+2.5%')
- *   - deltaPositive: boolean — true = xanh lá, false = đỏ
- *   - sparkData: Array<{v: number}> — dữ liệu sparkline
- *   - sparkColor: màu đường sparkline
+ * Hiển thị một chỉ số và biểu đồ xu hướng nhỏ khi có chuỗi dữ liệu.
+ * @param {Object} props - Nhãn, giá trị, biểu tượng, mức thay đổi và chuỗi dữ liệu.
+ * @returns {JSX.Element} Thẻ chỉ số tổng quan.
  */
 function KpiCardSparkline({ label, value, icon, iconBg, iconColor, delta, deltaPositive, sparkData = [], sparkColor = '#2563eb' }) {
   return (
@@ -107,7 +101,7 @@ function KpiCardSparkline({ label, value, icon, iconBg, iconColor, delta, deltaP
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={sparkData} margin={{ top: 2, right: 2, bottom: 2, left: 2 }}>
               <defs>
-                <linearGradient id={`spark-${label}`} x1="0" y1="0" x2="0" y2="1">
+                <linearGradient id={`spark-${icon}`} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor={sparkColor} stopOpacity={0.3} />
                   <stop offset="95%" stopColor={sparkColor} stopOpacity={0} />
                 </linearGradient>
@@ -117,7 +111,7 @@ function KpiCardSparkline({ label, value, icon, iconBg, iconColor, delta, deltaP
                 dataKey="v"
                 stroke={sparkColor}
                 strokeWidth={2}
-                fill={`url(#spark-${label})`}
+                fill={`url(#spark-${icon})`}
                 dot={false}
                 isAnimationActive={false}
               />
@@ -182,9 +176,12 @@ function AlertItem({ icon, iconColor, iconBg, title, description, severity }) {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 // Dữ liệu học lực và sparkline được tính toán thật từ DashboardService.getBGHSummary() (PBI-107)
-
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Tải số liệu và bố trí các khối tổng quan dành cho Ban Giám Hiệu.
+ * @returns {JSX.Element} Màn hình tổng quan BGH.
+ */
 export default function BGHDashboardPage() {
   const { user } = useAuth();
   const { label: semesterLabel } = useSemester();
@@ -223,9 +220,12 @@ export default function BGHDashboardPage() {
   const today          = new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const displayName    = user?.name || user?.fullName || user?.username || 'Thầy/Cô';
 
-  // Dữ liệu thật cho các chart từ GET /api/dashboard/bgh (PBI-107)
+  // Dữ liệu thật cho các chart từ GET /api/dashboard/bgh (PBI-107) + fallback analytics
   const trendData      = Array.isArray(data?.attendanceTrend) ? data.attendanceTrend : [];
-  const academicData   = Array.isArray(data?.academicDistribution) ? data.academicDistribution : [];
+  const analytics      = useDashboardAnalytics();
+  const academicData   = (Array.isArray(data?.academicDistribution) && data.academicDistribution.length > 0)
+    ? data.academicDistribution
+    : (analytics.data?.academicDistribution ?? []);
 
   // Sparkline thật từ backend (nếu rỗng thì KpiCardSparkline tự ẩn biểu đồ mini)
   const sparkStudents  = Array.isArray(data?.sparklines?.students) ? data.sparklines.students : [];
@@ -369,6 +369,7 @@ export default function BGHDashboardPage() {
       </section>
 
       {/* ══════════════════════════════════════════════════════════════════════ */}
+      <DashboardAnalyticsPanel {...analytics} showFees />
       {/* SECTION 3: BIỂU ĐỒ AREA + BAR                                         */}
       {/* ══════════════════════════════════════════════════════════════════════ */}
       {error && (
@@ -478,13 +479,15 @@ export default function BGHDashboardPage() {
             </div>
             <div>
               <h2 className="text-[14px] font-semibold text-[#0f172a]">Phân bố học lực</h2>
-              <p className="text-[11px] text-[#64748b]">Theo số học sinh · 3 học kỳ gần nhất</p>
+              <p className="text-[11px] text-[#64748b]">Theo số học sinh · Tối đa 3 kỳ đến {semesterLabel}</p>
             </div>
           </div>
 
           <div className="px-4 py-5">
-            {loading ? (
+            {!analytics.data && !analytics.error ? (
               <SkeletonBlock className="h-56 rounded-lg" />
+            ) : !academicData.length ? (
+              <p className="py-12 text-center text-sm text-slate-500">{analytics.error || 'Chưa có điểm trong các kỳ này.'}</p>
             ) : (
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={academicData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }} barSize={12}>
@@ -511,6 +514,7 @@ export default function BGHDashboardPage() {
                   <Bar dataKey="Khá"        fill={CHART_COLORS.average}   radius={[3, 3, 0, 0]} />
                   <Bar dataKey="Trung bình" fill={CHART_COLORS.fair}      radius={[3, 3, 0, 0]} />
                   <Bar dataKey="Yếu"        fill={CHART_COLORS.weak}      radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="Kém" fill="#9f1239" radius={[3, 3, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}

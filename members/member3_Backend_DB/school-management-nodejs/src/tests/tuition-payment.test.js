@@ -1,3 +1,6 @@
+/** Kiểm thử dịch vụ học phí với học kỳ độc lập cơ sở dữ liệu thật.
+ * Nhóm HTQLLH / Codex, cập nhật 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -14,6 +17,7 @@
  * ==============================================================================
  */
 
+import { pool } from '../config/db.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import { crc16Ccitt, generateVietQrPayload, formatTlv, buildVietQrData } from '../utils/vietQrHelper.js';
@@ -305,7 +309,12 @@ describe('E. QR Demo Sandbox (Camera Scan) Signature Tests', () => {
 });
 
 describe('F. Tuition CRUD & Bulk Import Tests (KAN-160 / PBI-43)', () => {
-  test('createTuition tự tra cứu thông tin học sinh và khởi tạo trạng thái UNPAID/PARTIAL/PAID', async () => {
+  test('createTuition tự tra cứu thông tin học sinh và khởi tạo trạng thái UNPAID/PARTIAL/PAID', async (context) => {
+    // Cô lập PostgreSQL trong kiểm thử đơn vị, dùng HK2 để phát hiện mặc định HK1.
+    context.mock.method(pool, 'query', async (sql) => {
+      assert.match(sql, /FROM academic_terms WHERE is_current/);
+      return { rows: [{ semester: 'HK2', school_year: '2030-2031' }] };
+    });
     let savedEntity = null;
     const tuitionService = new TuitionService({
       tuitionRepo: {
@@ -328,13 +337,20 @@ describe('F. Tuition CRUD & Bulk Import Tests (KAN-160 / PBI-43)', () => {
     }, { username: 'bgh.admin', role: 'BGH' });
 
     assert.strictEqual(created.id, 501);
+    assert.equal(created.semester, 'HK2');
+    assert.equal(created.schoolYear, '2030-2031');
     assert.strictEqual(created.studentCode, 'HS010');
     assert.strictEqual(created.studentName, 'Lê Minh Tuấn');
     assert.strictEqual(created.className, '10A2');
     assert.strictEqual(created.status, 'UNPAID');
   });
 
-  test('updateTuition cập nhật số tiền và tự động chuyển trạng thái PARTIAL/PAID', async () => {
+  test('updateTuition cập nhật số tiền và tự động chuyển trạng thái PARTIAL/PAID', async (context) => {
+    // Cô lập PostgreSQL trong kiểm thử đơn vị, dùng HK2 để phát hiện mặc định HK1.
+    context.mock.method(pool, 'query', async (sql) => {
+      assert.match(sql, /FROM academic_terms WHERE is_current/);
+      return { rows: [{ semester: 'HK2', school_year: '2030-2031' }] };
+    });
     const existing = new Tuition({
       id: 502,
       student_code: 'HS011',
@@ -393,12 +409,19 @@ describe('F. Tuition CRUD & Bulk Import Tests (KAN-160 / PBI-43)', () => {
     assert.strictEqual(deleted.deleted, true);
   });
 
-  test('importTuitions thêm các dòng hợp lệ và trả về danh sách dòng lỗi bị bỏ qua', async () => {
+  test('importTuitions thêm các dòng hợp lệ và trả về danh sách dòng lỗi bị bỏ qua', async (context) => {
+    // Cô lập PostgreSQL trong kiểm thử đơn vị, dùng HK2 để phát hiện mặc định HK1.
+    context.mock.method(pool, 'query', async (sql) => {
+      assert.match(sql, /FROM academic_terms WHERE is_current/);
+      return { rows: [{ semester: 'HK2', school_year: '2030-2031' }] };
+    });
     let nextId = 600;
     const tuitionService = new TuitionService({
       tuitionRepo: {
         save: async (entity) => ({ ...entity, id: ++nextId }),
       },
+      // Dòng hợp lệ phải có hồ sơ thật tương ứng trong kho học sinh của ca kiểm thử.
+      studentRepo: { findByStudentCode: async code => code === 'HS020' ? { full_name: 'Học sinh thử', class_name: '10A1' } : null },
       paymentRepo: {},
       unitOfWorkFactory: createMockUnitOfWork,
     });

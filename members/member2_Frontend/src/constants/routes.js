@@ -1,3 +1,6 @@
+/** Tầng điều hướng React. Định nghĩa đường dẫn và trang đích của từng vai trò.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 import { ROLES } from './roles.js';
 
 export const ROUTES = {
@@ -24,6 +27,8 @@ export const ROUTES = {
   STUDENT_EXAMS: '/student/exams',
   EXAMS_MANAGE: '/exams/manage',
   NOTIFICATIONS: '/notifications',
+  // Cập nhật 12/12/2026: quản trị quan hệ PH.
+  BGH_PARENTS: '/parents',
   BGH_TUITION: '/bgh/tuition',
   BGH_AUDIT_LOGS: '/bgh/audit-logs',
   PROFILE: '/profile',

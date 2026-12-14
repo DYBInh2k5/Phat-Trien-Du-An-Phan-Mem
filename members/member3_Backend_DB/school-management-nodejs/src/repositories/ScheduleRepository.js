@@ -7,10 +7,11 @@
  * Kiến trúc: Clean Architecture - Tầng Giao Tiếp Dữ Liệu (Interface Adapters / Data Access)
  * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
  * Ngày cập nhật: 02/12/2026 (PBI-75: Chuyển sang Instance Class)
+ * Cập nhật 13/12/2026, Nhóm HTQLLH / Codex: lưu và tra lịch theo ID tài khoản giáo viên.
  * ==============================================================================
  */
 
-import { querySafe as query } from '../config/db.js';
+import { querySafe as query, query as queryStrict } from '../config/db.js';
 
 /**
  * ScheduleRepository — Tầng truy cập dữ liệu cho thời khóa biểu.
@@ -29,14 +30,13 @@ export class ScheduleRepository {
    * @param {string} weekStart - YYYY-MM-DD
    */
   async findByClassAndWeek(classId, weekStart) {
-    const res = await query(
+    const { rows } = await queryStrict(
       `SELECT * FROM schedules
        WHERE class_id = $1 AND week_start = $2
        ORDER BY day_of_week ASC, period ASC`,
       [classId, weekStart]
     );
-    if (!res) return [];
-    return res.rows;
+    return rows;
   }
 
   /**
@@ -49,20 +49,20 @@ export class ScheduleRepository {
    * @param {string}      opts.weekStart      - 'YYYY-MM-DD'
    * @param {number}      opts.dayOfWeek      - 1-7
    * @param {number}      opts.period         - Tiết học (1-10)
-   * @param {string}      opts.teacherName    - Tên giáo viên
+   * @param {number}      opts.teacherUserId  - ID tài khoản giáo viên
    * @param {string}      opts.room           - Phòng học ('' = không kiểm tra)
    * @param {string}      opts.currentClassId - Lớp đang được lưu (loại trừ khỏi kết quả)
    * @returns {Promise<Array<{ class_id, teacher_name, room, subject_name }>>}
    */
-  async findConflicts({ weekStart, dayOfWeek, period, teacherName, room, currentClassId }) {
+  async findConflicts({ weekStart, dayOfWeek, period, teacherUserId, room, currentClassId }) {
     // ── PostgreSQL: truy vấn tìm xung đột giáo viên hoặc phòng học ──────────
     const params = [weekStart, dayOfWeek, period, currentClassId];
     const orConditions = [];
 
-    // Luôn kiểm tra giáo viên trùng (teacher_name không rỗng)
-    if (teacherName) {
-      params.push(teacherName);
-      orConditions.push(`teacher_name = $${params.length}`);
+    // So sánh ID để hai giáo viên trùng tên vẫn có thể được xếp riêng.
+    if (teacherUserId) {
+      params.push(teacherUserId);
+      orConditions.push(`teacher_user_id = $${params.length}`);
     }
     // Chỉ kiểm tra phòng trùng khi phòng được điền (tránh null = null)
     if (room && room.trim()) {
@@ -73,7 +73,7 @@ export class ScheduleRepository {
     if (orConditions.length === 0) return [];
 
     const res = await query(
-      `SELECT class_id, teacher_name, room, subject_name
+      `SELECT class_id, teacher_user_id, teacher_name, room, subject_name
        FROM schedules
        WHERE week_start = $1
          AND day_of_week = $2
@@ -92,7 +92,7 @@ export class ScheduleRepository {
       s.period      === period &&
       s.class_id    !== currentClassId &&
       (
-        (teacherName && s.teacher_name === teacherName) ||
+        (teacherUserId && s.teacher_user_id === teacherUserId) ||
         (room && room.trim() && s.room === room.trim())
       )
     );
@@ -117,12 +117,13 @@ export class ScheduleRepository {
    */
   async upsert(slot) {
     const res = await query(
-      `INSERT INTO schedules (class_id, week_start, day_of_week, period, subject_name, teacher_name, room, time_range)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO schedules (class_id, week_start, day_of_week, period, subject_name, teacher_name, room, time_range, teacher_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (class_id, week_start, day_of_week, period)
        DO UPDATE SET
          subject_name = EXCLUDED.subject_name,
          teacher_name = EXCLUDED.teacher_name,
+         teacher_user_id = EXCLUDED.teacher_user_id,
          room         = EXCLUDED.room,
          time_range   = EXCLUDED.time_range
        RETURNING *`,
@@ -135,6 +136,7 @@ export class ScheduleRepository {
         slot.teacherName,
         slot.room,
         slot.timeRange || '',
+        slot.teacherUserId,
       ]
     );
     if (!res) {
@@ -153,6 +155,7 @@ export class ScheduleRepository {
         period:       slot.period,
         subject_name: slot.subjectName,
         teacher_name: slot.teacherName,
+        teacher_user_id: slot.teacherUserId,
         room:         slot.room,
         time_range:   slot.timeRange || '',
       };
@@ -175,30 +178,33 @@ export class ScheduleRepository {
     return res ? res.rowCount : 0;
   }
 
-  /** Lấy danh sách teacher_name distinct từ bảng users (role GV/GVCN). */
-  async findTeacherNames() {
-    const res = await query(
-      `SELECT full_name FROM users WHERE role IN ('GV', 'GVCN') ORDER BY full_name ASC`
+  /**
+   * Lấy danh sách tài khoản để BGH phân biệt được giáo viên trùng họ tên.
+   * @returns {Promise<Object[]>} ID, họ tên và tên đăng nhập đang hoạt động.
+   */
+  async findTeachers() {
+    const { rows } = await queryStrict(
+      `SELECT id, full_name, username FROM users WHERE role IN ('GV','GVCN') AND is_active ORDER BY full_name, username`
     );
-    if (!res) return [];
-    return res.rows.map((r) => r.full_name);
+    return rows;
   }
 
   /**
    * Upsert một slot vào schedule_templates (lịch cố định, không gắn tuần).
    */
-  async upsertTemplate({ classId, dayOfWeek, period, subjectName, teacherName, room }) {
+  async upsertTemplate({ classId, dayOfWeek, period, subjectName, teacherName, teacherUserId, room }) {
     const res = await query(
-      `INSERT INTO schedule_templates (class_id, day_of_week, period, subject_name, teacher_name, room, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, NOW())
+      `INSERT INTO schedule_templates (class_id, day_of_week, period, subject_name, teacher_name, room, updated_at, teacher_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, NOW(), $7)
        ON CONFLICT (class_id, day_of_week, period)
        DO UPDATE SET
          subject_name = EXCLUDED.subject_name,
          teacher_name = EXCLUDED.teacher_name,
+         teacher_user_id = EXCLUDED.teacher_user_id,
          room         = EXCLUDED.room,
          updated_at   = NOW()
        RETURNING *`,
-      [classId, dayOfWeek, period, subjectName, teacherName, room]
+      [classId, dayOfWeek, period, subjectName, teacherName, room, teacherUserId]
     );
     if (!res) return null;
     return res.rows[0];
@@ -206,39 +212,33 @@ export class ScheduleRepository {
 
   /**
    * Lấy toàn bộ slot dạy của một giáo viên trong một tuần (phân quyền GVBM).
-   * @param {string} teacherName - Tên giáo viên chuẩn hóa
+   * @param {number} teacherUserId - ID tài khoản đã xác thực.
    * @param {string} weekStart - YYYY-MM-DD
+   * @returns {Promise<Object[]>} Các tiết đúng tài khoản trong tuần.
    */
-  async findByTeacherAndWeek(teacherName, weekStart) {
-    const pattern = `%${String(teacherName || '').trim()}%`;
-    const res = await query(
+  async findByTeacherAndWeek(teacherUserId, weekStart) {
+    const { rows } = await queryStrict(
       `SELECT * FROM schedules
-       WHERE week_start = $1 AND teacher_name ILIKE $2
+       WHERE week_start = $1 AND teacher_user_id = $2
        ORDER BY day_of_week ASC, period ASC, class_id ASC`,
-      [weekStart, pattern]
+      [weekStart, teacherUserId]
     );
-    if (res && res.rows) return res.rows;
-    return memSchedules.filter(
-      (s) =>
-        s.week_start === weekStart &&
-        String(s.teacher_name || '').toLowerCase().includes(String(teacherName || '').trim().toLowerCase())
-    );
+    return rows;
   }
 
   /**
    * Lấy toàn bộ slot mẫu cố định của một giáo viên (phân quyền GVBM).
-   * @param {string} teacherName - Tên giáo viên chuẩn hóa
+   * @param {number} teacherUserId - ID tài khoản đã xác thực.
+   * @returns {Promise<Object[]>} Các tiết mẫu gắn với tài khoản.
    */
-  async findTemplatesByTeacher(teacherName) {
-    const pattern = `%${String(teacherName || '').trim()}%`;
-    const res = await query(
+  async findTemplatesByTeacher(teacherUserId) {
+    const { rows } = await queryStrict(
       `SELECT * FROM schedule_templates
-       WHERE teacher_name ILIKE $1
+       WHERE teacher_user_id = $1
        ORDER BY day_of_week ASC, period ASC, class_id ASC`,
-      [pattern]
+      [teacherUserId]
     );
-    if (!res) return [];
-    return res.rows;
+    return rows;
   }
 
   /**

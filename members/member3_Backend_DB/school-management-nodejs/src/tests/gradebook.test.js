@@ -1,3 +1,6 @@
+/** Kiểm thử dịch vụ sổ điểm và cách chọn năm học khi gửi phúc khảo.
+ * Nhóm HTQLLH / Codex, cập nhật 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -14,6 +17,7 @@
  *   - Kiểm tra tính nguyên tử của giao dịch Unit of Work (ACID Transaction).
  * ==============================================================================
  */
+import { pool } from '../config/db.js';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { AuditLogger } from '../utils/AuditLogger.js';
@@ -447,7 +451,12 @@ describe('H. Môn học Đánh giá bằng Nhận xét (Đ/CĐ) – KAN-150', ()
 // TESTS – I. Đơn phúc khảo điểm PostgreSQL & Duyệt đơn (KAN-163 / PBI-46)
 // ============================================================
 describe('I. Đơn phúc khảo điểm (grade_review_requests) – KAN-163', () => {
-  it('submitReviewRequest lưu đơn qua GradeReviewRequestRepository và trả về trạng thái PENDING', async () => {
+  it('submitReviewRequest lưu đơn qua GradeReviewRequestRepository và trả về trạng thái PENDING', async (context) => {
+    // Cô lập PostgreSQL trong kiểm thử đơn vị, dùng HK2 để phát hiện mặc định HK1.
+    context.mock.method(pool, 'query', async (sql) => {
+      assert.match(sql, /FROM academic_terms WHERE is_current/);
+      return { rows: [{ semester: 'HK2', school_year: '2030-2031' }] };
+    });
     let createdPayload = null;
     const service = new GradeBookService({
       gradeBookRepo: {},
@@ -470,6 +479,8 @@ describe('I. Đơn phúc khảo điểm (grade_review_requests) – KAN-163', ()
     assert.equal(res.id, 101);
     assert.equal(res.status, 'PENDING');
     assert.equal(createdPayload.studentCode, 'HS001');
+    assert.equal(createdPayload.semester, 'HK1');
+    assert.equal(createdPayload.schoolYear, '2030-2031');
   });
 
   it('reviewGradeRequest duyệt / từ chối đơn hợp lệ và ghi AuditLogger', async () => {

@@ -13,7 +13,7 @@ Trưởng nhóm & Quản lý: **Võ Duy Bình (PM / Lead BA)**
 - **Hệ điều hành**: Windows 10/11, macOS, hoặc Ubuntu Linux 20.04+.
 - **Node.js**: Phiên bản LTS `v18.x` hoặc `v20.x+` (kèm npm `v9.x+`).
 - **Docker & Docker Compose**: Docker Desktop (Windows/macOS) hoặc Docker Engine + Docker Compose Plugin (Linux).
-- **Cơ sở dữ liệu (nếu chạy local không qua Docker)**: PostgreSQL `v14+` hoặc `v15+`.
+- **Cơ sở dữ liệu (nếu chạy local không qua Docker)**: PostgreSQL `v15+`, cùng phiên bản tối thiểu với Docker Compose.
 - **Trình duyệt Web**: Google Chrome, Microsoft Edge, Firefox hoặc Safari phiên bản mới nhất.
 
 ---
@@ -27,6 +27,8 @@ Tại thư mục gốc của dự án, mở terminal (PowerShell hoặc Bash) v�
 ```bash
 docker compose up -d
 ```
+
+Ảnh backend được build từ thư mục gốc để đóng gói [database/schema.sql](../database/schema.sql). Khi khởi động, Node.js áp dụng phần `public` của tệp này và dùng cơ chế nạp dữ liệu demo của ứng dụng. Đặt `SEED_DEMO_DATA=false` khi triển khai với dữ liệu thật. Môi trường serverless cần áp dụng lược đồ trước khi bật backend.
 
 ### Bước 2: Kiểm tra trạng thái vùng chứa (Containers Status)
 Kiểm tra xem các container đã khởi động và đạt trạng thái Healthy:

@@ -870,6 +870,7 @@ function ImportGradebookReportModal({
 export default function GradebookPage() {
   const { role, user } = useAuth();
   const isGVCN     = role === ROLES.GVCN;
+  const isGV       = role === ROLES.GV;
 
   // ── Filter state ─────────────────────────────────────────────────────────
   const [selectedClass,    setSelectedClass]    = useState('');
@@ -884,11 +885,16 @@ export default function GradebookPage() {
   const [students,  setStudents]  = useState([]);
   const [loading,   setLoading]   = useState(false);
   const [error,     setError]     = useState(null);
+  const [loadedTeacherTerm, setLoadedTeacherTerm] = useState('');
+  const [loadedTeacherGrid, setLoadedTeacherGrid] = useState('');
+  const teacherTerm = `${user?.id ?? ''}/${schoolYear}/${selectedSemester}`;
 
   // ── Grade state ───────────────────────────────────────────────────────────
   const [gradeMap,   setGradeMap]  = useState({});
   const savedGradeMap = useRef({}); // Ảnh chụp điểm đã tải hoặc đã lưu thành công.
   const [reloadKey, setReloadKey] = useState(0);
+  const teacherGrid = `${teacherTerm}/${selectedClass}/${reloadKey}`;
+  const teacherScopeReady = !isGV || (loadedTeacherTerm === teacherTerm && loadedTeacherGrid === teacherGrid);
 
   // ── Edit state ────────────────────────────────────────────────────────────
   const [editingCell,  setEditingCell]  = useState(null);
@@ -946,31 +952,44 @@ export default function GradebookPage() {
   const [unlockSentBanner,   setUnlockSentBanner]   = useState(false); // banner sau khi gửi đơn
 
   // GV và GVCN chỉ được sửa khi đã tải thành công trạng thái của kỳ đang chọn.
-  const isReadOnly = role === ROLES.BGH || loading || Boolean(error)
+  const isReadOnly = role === ROLES.BGH || loading || Boolean(error) || !teacherScopeReady
+    || (isGV && !subjects.length)
     || closureStatus?.status === 'submitted'
     || closureStatus?.status === 'locked';
 
   // ── Fetch meta (classes list) on mount ────────────────────────────────────
   useEffect(() => {
+    let cancelled = false;
+
+    /**
+     * Tải danh sách lớp, dùng đúng kỳ và năm đang chọn khi xác định phạm vi GVBM.
+     * @returns {Promise<void>} Cập nhật lựa chọn lớp sau khi tải.
+     */
     async function loadMeta() {
       try {
-        // GVBM (GV): tải đúng danh sách lớp/môn được phân công từ teaching_assignments (PBI-95)
-        if (role === ROLES.GV) {
-          const scope = await fetchMyTeachingAssignments({ semester: selectedSemester, schoolYear });
-          const assignedList = (scope.classNames ?? []).map((cn) => ({ id: cn, name: cn }));
-          setGvAssignedClasses(scope.classNames ?? []);
-          setClasses(assignedList);
-          if (assignedList.length > 0) {
-            setSelectedClass(assignedList[0].id);
-          } else {
-            setError('Bạn chưa được Ban Giám Hiệu phân công giảng dạy lớp nào.');
-          }
-          return;
-        }
         // Load with empty className to get classes + subjects; grades will be empty
         const data = await fetchGradebookPageData({ className: '__meta__', semester: selectedSemester, schoolYear });
+        if (cancelled) return;
+        if (isGV) {
+          let assigned = data.classes ?? [];
+          if (assigned.length === 0 && typeof fetchMyTeachingAssignments === 'function') {
+            const scope = await fetchMyTeachingAssignments({ semester: selectedSemester, schoolYear }).catch(() => ({ classNames: [] }));
+            assigned = (scope.classNames ?? []).map((cn) => ({ id: cn, name: cn }));
+            setGvAssignedClasses(scope.classNames ?? []);
+          } else {
+            setGvAssignedClasses(assigned.map((c) => c.id || c.name));
+          }
+          setClasses(assigned);
+          setSelectedClass((previous) => assigned.some((cls) => cls.id === previous) ? previous : assigned[0]?.id ?? '');
+          setSubjects([]);
+          setStudents([]);
+          setGradeMap({});
+          setLoadedTeacherTerm(teacherTerm);
+          setError(assigned.length ? null : 'Bạn chưa được phân công lớp và môn trong học kỳ này.');
+          return;
+        }
         if (data.classes?.length > 0) {
-          // GVCN chỉ thấy lớp của mình; BGH thấy tất cả
+          // GVCN chỉ thấy lớp của mình, BGH xem được danh mục toàn trường.
           const filteredClasses = isGVCN && user?.className
             ? data.classes.filter((c) => c.id === user.className || c.name === user.className)
             : data.classes;
@@ -980,16 +999,20 @@ export default function GradebookPage() {
           if (isGVCN && user?.className) {
             setSelectedClass(user.className);
           } else {
-            setSelectedClass(filteredClasses[0]?.id ?? '');
+            setSelectedClass((previous) => filteredClasses.some((cls) => cls.id === previous)
+              ? previous : filteredClasses[0]?.id ?? '');
           }
         }
-      } catch {
-        // Silently ignore — main fetch will surface the error
+      } catch (err) {
+        if (isGV && !cancelled) {
+          setLoadedTeacherTerm('');
+          setError(err.message || 'Không thể tải phân công giảng dạy.');
+        }
       }
     }
     loadMeta();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    return () => { cancelled = true; };
+  }, [isGV, isGVCN, user?.className, selectedSemester, schoolYear, teacherTerm]);
 
   // Fix race condition: nếu session restore (/auth/me) hoàn thành SAU mount,
   // user.className mới có giá trị → cập nhật selectedClass cho GVCN
@@ -1000,7 +1023,7 @@ export default function GradebookPage() {
 
   // ── Fetch grades when class / semester changes ────────────────────────────
   useEffect(() => {
-    if (!selectedClass || selectedClass === '__meta__') return;
+    if (!selectedClass || selectedClass === '__meta__' || (isGV && loadedTeacherTerm !== teacherTerm)) return;
     let cancelled = false;
 
     async function load() {
@@ -1025,6 +1048,11 @@ export default function GradebookPage() {
             setClasses(data.classes ?? []);
           }
           setSubjects(data.subjects ?? []);
+          if (isGV) {
+            const allowed = data.subjects ?? [];
+            setSelectedSubject((previous) => allowed.some((subject) => subject.id === previous)
+              ? previous : allowed[0]?.id ?? 'ALL');
+          }
           setStudents(data.students ?? []);
           savedGradeMap.current = buildGradeMapFromRows(data.gradeRows ?? []);
           setGradeMap(savedGradeMap.current);
@@ -1037,6 +1065,7 @@ export default function GradebookPage() {
             schoolYear,
           });
           if (!cancelled) setClosureStatus(closure);
+          if (isGV && !cancelled) setLoadedTeacherGrid(teacherGrid);
         }
       } catch (err) {
         if (!cancelled) setError(err.message || 'Không thể tải sổ điểm.');
@@ -1047,7 +1076,7 @@ export default function GradebookPage() {
 
     load();
     return () => { cancelled = true; };
-  }, [selectedClass, selectedSemester, schoolYear, reloadKey]);
+  }, [selectedClass, selectedSemester, schoolYear, reloadKey, isGV, loadedTeacherTerm, teacherTerm, teacherGrid]);
 
   // ── Auto-poll closure status khi GVCN đã gửi đơn xin mở khóa (chờ BGH duyệt) ──
   useEffect(() => {
@@ -1073,12 +1102,14 @@ export default function GradebookPage() {
     }, 5000); // poll mỗi 5 giây
     return () => clearInterval(interval);
   }, [isGVCN, selectedClass, selectedSemester, schoolYear, unlockSentBanner]); // eslint-disable-line react-hooks/exhaustive-deps
-  const classStudents = students; // already filtered by class via API
+  // Không hiện điểm của lớp hoặc kỳ trước trong lúc máy chủ xác định phân công mới.
+  const classStudents = teacherScopeReady ? students : [];
 
   const displaySubjects = useMemo(() => {
+    if (!teacherScopeReady) return [];
     if (selectedSubject !== 'ALL') return subjects.filter((s) => s.id === selectedSubject);
     return subjects;
-  }, [subjects, selectedSubject]);
+  }, [subjects, selectedSubject, teacherScopeReady]);
 
   // ── Cell edit handlers ────────────────────────────────────────────────────
 
@@ -1853,11 +1884,13 @@ export default function GradebookPage() {
               </span>
             ) : (
               // BGH và các role khác: dropdown như cũ
-              <select value={selectedClass}
+              <select value={isGV && loadedTeacherTerm !== teacherTerm ? '' : selectedClass} aria-label="Lớp học"
+                disabled={isGV && loadedTeacherTerm !== teacherTerm}
                 onChange={(e) => { setSelectedClass(e.target.value); setSelectedSubject('ALL'); }}
                 className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition-all">
-                {classes.length === 0 && <option value="">Đang tải...</option>}
-                {classes.map((cls) => <option key={cls.id} value={cls.id}>{cls.name}</option>)}
+                {(classes.length === 0 || (isGV && loadedTeacherTerm !== teacherTerm)) &&
+                  <option value="">{error && isGV ? 'Chưa có lớp được giao' : 'Đang tải...'}</option>}
+                {(!isGV || loadedTeacherTerm === teacherTerm) && classes.map((cls) => <option key={cls.id} value={cls.id}>{cls.name}</option>)}
               </select>
             )}
           </div>
@@ -1867,7 +1900,8 @@ export default function GradebookPage() {
             <label className="text-label-sm font-medium text-[#434655]">
               <span className="material-symbols-outlined text-[14px] align-middle mr-1">menu_book</span>Môn học
             </label>
-            <select value={selectedSubject}
+            <select value={isGV && !teacherScopeReady ? 'ALL' : selectedSubject} aria-label="Môn học"
+              disabled={isGV && (!teacherScopeReady || !subjects.length)}
               onChange={(e) => {
                 setSelectedSubject(e.target.value);
                 setEditingCell(null);
@@ -1877,8 +1911,9 @@ export default function GradebookPage() {
                 setImportBanner(null);
               }}
               className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition-all">
-              <option value="ALL">Tất cả môn</option>
-              {subjects.filter((sub, idx, arr) => {
+              {isGV ? (!teacherScopeReady || !subjects.length) && <option value="ALL">Chưa có môn khả dụng</option>
+                : <option value="ALL">Tất cả môn</option>}
+              {(!isGV || teacherScopeReady) && subjects.filter((sub, idx, arr) => {
                 const norm = String(sub.name || '').trim().toLowerCase().replace(/^toán học$/, 'toán');
                 return arr.findIndex((x) => String(x.name || '').trim().toLowerCase().replace(/^toán học$/, 'toán') === norm) === idx;
               }).map((sub) => <option key={sub.id} value={sub.id}>{sub.name}</option>)}
@@ -1890,7 +1925,7 @@ export default function GradebookPage() {
             <label className="text-label-sm font-medium text-[#434655]">
               <span className="material-symbols-outlined text-[14px] align-middle mr-1">date_range</span>Học kỳ
             </label>
-            <select value={selectedSemester}
+            <select value={selectedSemester} aria-label="Học kỳ"
               onChange={(e) => {
                 selectSemester({ semester: e.target.value, schoolYear });
                 setEditingCell(null);

@@ -1,3 +1,4 @@
+/** Tầng giao diện React. Hiển thị đúng trạng thái điểm danh đã lưu theo lịch tuần, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -14,28 +15,18 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { AttendanceWarnings } from '../../components/LeaveHistory.jsx';
+import { useSemester } from '../../context/SemesterContext.jsx';
 import { ROLES } from '../../constants/roles.js';
 import {
   fetchAttendance, fetchClasses, handleSaveAttendance,
-  fetchMyTeachingAssignments,
-  fetchScheduleTemplates, fetchStudents,
+  fetchSchedulePageData, fetchStudents,
 } from '../../api/stubs.js';
 import StatusBadge from '../../components/shared/StatusBadge.jsx';
 import { exportToExcel } from '../../utils/exportEngine.js';
+import { schoolToday, schoolWeekStart } from '../../utils/schoolCalendar.js';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function todayISODate() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function getMondayOfWeek(dateStr) {
-  const d = new Date(dateStr + 'T00:00:00');
-  const day = d.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diff);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 /**
  * Các tiết học hiển thị trong dropdown.
@@ -56,6 +47,21 @@ const ACTIVE_STYLES = {
 const INACTIVE_STYLE = 'bg-white text-[#64748b] border-[#e2e8f0] hover:bg-[#f8fafc]';
 const STATUS_LABELS  = { present: 'Có mặt', late: 'Đi trễ', absent: 'Vắng' };
 const STATUS_ICONS   = { present: 'check_circle', late: 'schedule', absent: 'cancel' };
+
+/**
+ * Quy các mã vắng có phép và không phép về nút Vắng của form.
+ * @param {string} status - Mã trạng thái lưu trong API hiện tại hoặc dữ liệu cũ.
+ * @returns {'present'|'late'|'absent'} Trạng thái dùng trên giao diện.
+ * @throws {Error} Khi gặp trạng thái không xác định để tránh ghi đè thành Có mặt.
+ */
+function toAttendanceStatus(status) {
+  const value = status?.trim().toUpperCase();
+  if (value === 'PRESENT') return 'present';
+  if (value === 'LATE') return 'late';
+  if (['ABSENT', 'EXCUSED', 'UNEXCUSED', 'ABSENT_PERMISSION', 'ABSENT_NO_PERMISSION',
+    'ABSENT_EXCUSED', 'ABSENT_UNEXCUSED'].includes(value)) return 'absent';
+  throw new Error('Có bản ghi điểm danh với trạng thái không hợp lệ.');
+}
 
 /**
  * Toggle 3 nút trạng thái điểm danh cho 1 học sinh.
@@ -128,18 +134,28 @@ function SummaryBar({ summary, total }) {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
+/**
+ * Cho giáo viên nhập điểm danh theo lớp, môn và tiết được phân công.
+ * @returns {JSX.Element} Màn hình điểm danh của giáo viên.
+ */
 export default function AttendancePage() {
   const { role, user, isRestoringSession } = useAuth();
+  const term = useSemester();
   const isGVCN = role === ROLES.GVCN;
-  const isGV = role === ROLES.GV;
 
   const [selectedClass,  setSelectedClass]  = useState(() => isGVCN ? (user?.className ?? '') : '');
-  const [selectedDate,   setSelectedDate]   = useState(todayISODate);
+  const [selectedDate,   setSelectedDate]   = useState(schoolToday);
+  // Khi chuyển kỳ, giới hạn ngày xem trong khoảng của kỳ vừa chọn.
+  useEffect(() => {
+    if (term?.startDate && term?.endDate) {
+      setSelectedDate((date) => date < term.startDate ? term.startDate : date > term.endDate ? term.endDate : date);
+    }
+  }, [term?.startDate, term?.endDate]);
   /**
    * selectedPeriod: 0 = đầu giờ GVCN, 1..10 = tiết học GVBM.
    * GVCN mặc định 0, GVBM/BGH có thể chọn.
    */
-  const [selectedPeriod, setSelectedPeriod] = useState(() => isGVCN ? 0 : 0);
+  const [selectedPeriod, setSelectedPeriod] = useState(() => role === ROLES.GV ? 1 : 0);
   /**
    * subjectName cho tiết học (period > 0): lấy từ template TKB hoặc nhập tay.
    */
@@ -152,11 +168,16 @@ export default function AttendancePage() {
 
   const [classStudents,  setClassStudents]  = useState([]);
   const [classes,        setClasses]        = useState([]);
-  const [templateSlots,  setTemplateSlots]  = useState([]);
+  const [daySlots, setDaySlots] = useState([]);
   const [isLoadingData,  setIsLoadingData]  = useState(false);
   const [isSaving,       setIsSaving]       = useState(false);
   const [saveMessage,    setSaveMessage]    = useState(null);
   const [noSchedule,     setNoSchedule]     = useState(false);
+  const [recordsResult, setRecordsResult] = useState(null);
+  const attendanceKey = `${selectedClass}/${selectedDate}/${selectedPeriod}`;
+  const activeRecords = recordsResult?.key === attendanceKey && recordsResult.students === classStudents
+    ? recordsResult : null;
+  const recordsReady = Boolean(activeRecords && !activeRecords.error && !isLoadingData);
 
   // Fix race condition: session restore xong mới có user.className
   useEffect(() => {
@@ -166,28 +187,18 @@ export default function AttendancePage() {
     }
   }, [isGVCN, isRestoringSession, user?.className]); // eslint-disable-line
 
-  // Load danh sách lớp cho BGH/GV (GVBM chỉ thấy các lớp được phân công — PBI-95)
+  // Load danh sách lớp cho BGH/GV
   useEffect(() => {
     if (isGVCN) return;
-    if (isGV) {
-      fetchMyTeachingAssignments()
-        .then((scope) => {
-          const list = (scope.classNames ?? []).map((cn) => ({ id: cn, class_name: cn, name: cn }));
-          setClasses(list);
-          setSelectedClass((prev) => prev || list[0]?.class_name || '');
-        })
-        .catch(() => setClasses([]));
-      return;
-    }
-    fetchClasses().then(data => {
+    fetchClasses({ teachingOnly: role === ROLES.GV }).then(data => {
       if (data?.length > 0) {
         setClasses(data);
         setSelectedClass(prev => prev || data[0].class_name || data[0].id || '');
       }
     });
-  }, [isGVCN, isGV]);
+  }, [isGVCN, role]);
 
-  // Khi class / date thay đổi → load template + danh sách HS + attendance hiện tại
+  // Khi lớp hoặc ngày thay đổi, chỉ dùng các tiết thực tế của tuần đang chọn.
   useEffect(() => {
     if (!selectedClass) return;
     let cancelled = false;
@@ -195,21 +206,21 @@ export default function AttendancePage() {
     setSaveMessage(null);
     setNoSchedule(false);
 
-    const selectedDayObj = new Date(selectedDate + 'T00:00:00');
-    const jsDay = selectedDayObj.getDay();
-    const dayOfWeekSchema = jsDay === 0 ? 0 : jsDay;
+    setDaySlots([]);
+    const dayOfWeek = new Date(selectedDate + 'T00:00:00Z').getUTCDay() || 7;
 
     Promise.all([
-      fetchScheduleTemplates(selectedClass).catch(() => []),
+      fetchSchedulePageData(selectedClass, schoolWeekStart(selectedDate)),
       fetchStudents(selectedClass).catch(() => []),
-    ]).then(([slots, studentList]) => {
+    ]).then(([schedule, studentList]) => {
       if (cancelled) return;
-      setTemplateSlots(slots ?? []);
+      const slots = (schedule.slots ?? []).filter((slot) => slot.classId === selectedClass && slot.dayOfWeek === dayOfWeek);
+      setDaySlots(slots);
+      if (role === ROLES.GV) {
+        setSelectedPeriod((period) => slots.some((slot) => slot.period === period) ? period : (slots[0]?.period ?? 0));
+      }
 
-      const hasSlotToday = Array.isArray(slots) && slots.length > 0
-        && slots.some(s => Number(s.dayOfWeek) === dayOfWeekSchema);
-
-      if (!hasSlotToday) {
+      if (!slots.length) {
         setNoSchedule(true);
         setClassStudents([]);
         setAttendanceMap({});
@@ -227,18 +238,19 @@ export default function AttendancePage() {
 
       setClassStudents(students);
       if (!cancelled) setIsLoadingData(false);
-    }).catch(() => {
+    }).catch((error) => {
       if (!cancelled) {
+        setSaveMessage({ type: 'error', text: error.message || 'Không thể tải thời khóa biểu.' });
         setClassStudents([]);
         setIsLoadingData(false);
       }
     });
     return () => { cancelled = true; };
-  }, [selectedClass, selectedDate]);
+  }, [selectedClass, selectedDate, role]);
 
   // Khi class / date / period thay đổi → reload attendance records cho tiết đó
   useEffect(() => {
-    if (!selectedClass || classStudents.length === 0) return;
+    if (!selectedClass || !selectedDate || isLoadingData || classStudents.length === 0) return;
     let cancelled = false;
 
     fetchAttendance(selectedClass, selectedDate, selectedPeriod)
@@ -246,14 +258,12 @@ export default function AttendancePage() {
         if (cancelled) return;
         const existingMap = {};
         const existingLate = {};
-        if (Array.isArray(records)) {
-          for (const r of records) {
-            const id = r.student_code || r.studentCode || String(r.student_id ?? r.id ?? '');
-            if (id) {
-              existingMap[id] = (r.status || 'present').toLowerCase();
-              if (existingMap[id] === 'late') {
-                existingLate[id] = r.late_minutes || r.lateMinutes || 0;
-              }
+        for (const r of records) {
+          const id = r.student_code || r.studentCode || String(r.student_id ?? r.id ?? '');
+          if (id) {
+            existingMap[id] = toAttendanceStatus(r.status);
+            if (existingMap[id] === 'late') {
+              existingLate[id] = r.late_minutes || r.lateMinutes || 0;
             }
           }
         }
@@ -261,28 +271,22 @@ export default function AttendancePage() {
         classStudents.forEach(s => { map[s.id] = existingMap[s.id] ?? 'present'; });
         setAttendanceMap(map);
         setLateMinutesMap(existingLate);
+        setRecordsResult({ key: attendanceKey, students: classStudents });
       })
-      .catch(() => {
-        // Khởi tạo tất cả present nếu fetch lỗi
-        const map = {};
-        classStudents.forEach(s => { map[s.id] = 'present'; });
-        setAttendanceMap(map);
-        setLateMinutesMap({});
+      .catch((error) => {
+        if (cancelled) return;
+        setRecordsResult({ key: attendanceKey, students: classStudents,
+          error: error.message || 'Không tải được điểm danh đã lưu.' });
       });
 
     return () => { cancelled = true; };
-  }, [selectedClass, selectedDate, selectedPeriod, classStudents]);
+  }, [selectedClass, selectedDate, selectedPeriod, attendanceKey, classStudents, isLoadingData]);
 
-  // Khi chọn tiết → tự điền môn học từ template TKB nếu có
+  // Điền môn học của đúng tiết do BGH xếp.
   useEffect(() => {
-    if (selectedPeriod === 0) { setSubjectName(''); return; }
-    const selectedDayObj = new Date(selectedDate + 'T00:00:00');
-    const dayOfWeekSchema = selectedDayObj.getDay() === 0 ? 0 : selectedDayObj.getDay();
-    const slot = templateSlots.find(
-      s => Number(s.dayOfWeek) === dayOfWeekSchema && Number(s.period) === selectedPeriod
-    );
+    const slot = daySlots.find((item) => item.period === selectedPeriod);
     setSubjectName(slot?.subjectName || slot?.subject_name || '');
-  }, [selectedPeriod, selectedDate, templateSlots]);
+  }, [selectedPeriod, daySlots]);
 
   function handleStatusChange(studentId, status) {
     setAttendanceMap(prev => ({ ...prev, [studentId]: status }));
@@ -307,6 +311,7 @@ export default function AttendancePage() {
   }, [attendanceMap]);
 
   async function handleSave() {
+    if (!recordsReady || isSaving) return;
     setIsSaving(true);
     setSaveMessage(null);
     const entries = Object.entries(attendanceMap).map(([studentCode, status]) => {
@@ -328,8 +333,8 @@ export default function AttendancePage() {
     try {
       await handleSaveAttendance(payload);
       setSaveMessage({ type: 'success', text: `Đã lưu điểm danh ${PERIOD_OPTIONS.find(p => p.value === selectedPeriod)?.label ?? ''} thành công!` });
-    } catch {
-      setSaveMessage({ type: 'error', text: 'Lỗi khi lưu điểm danh. Vui lòng thử lại.' });
+    } catch (error) {
+      setSaveMessage({ type: 'error', text: error.message || 'Lỗi khi lưu điểm danh. Vui lòng thử lại.' });
     } finally {
       setIsSaving(false);
     }
@@ -340,6 +345,7 @@ export default function AttendancePage() {
 
   return (
     <div className="space-y-6">
+      {isGVCN && <AttendanceWarnings schoolYear={term?.schoolYear} refresh={saveMessage?.type === 'success' ? saveMessage : null} />}
 
       {/* ── Page header ── */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -351,7 +357,7 @@ export default function AttendancePage() {
         </div>
         <button
           type="button"
-          disabled={classStudents.length === 0}
+          disabled={!recordsReady || classStudents.length === 0}
           onClick={() => {
             const statusText = { present: 'Có mặt', absent: 'Vắng', late: 'Đi muộn', excused: 'Có phép' };
             const headers = ['STT', 'Mã HS', 'Họ và tên', 'Lớp', 'Ngày', 'Tiết', 'Môn học', 'Trạng thái', 'Đi trễ (phút)'];
@@ -411,7 +417,7 @@ export default function AttendancePage() {
             <label className="text-label-sm font-medium text-[#434655]">
               <span className="material-symbols-outlined text-[14px] align-middle mr-1">calendar_today</span>Ngày điểm danh
             </label>
-            <input type="date" value={selectedDate}
+            <input type="date" value={selectedDate} min={term?.startDate} max={term?.endDate}
               onChange={e => { setSelectedDate(e.target.value); setSaveMessage(null); }}
               className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition" />
           </div>
@@ -423,11 +429,12 @@ export default function AttendancePage() {
               Tiết học
               <span className="ml-1 text-[10px] text-[#2563eb] bg-[#eff4ff] px-1.5 py-0.5 rounded font-bold">UAT-06</span>
             </label>
-            <select value={selectedPeriod}
+            <select value={role === ROLES.GV && !daySlots.length ? '' : selectedPeriod}
               onChange={e => { setSelectedPeriod(Number(e.target.value)); setSaveMessage(null); }}
               className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition"
               aria-label="Chọn tiết học">
-              {PERIOD_OPTIONS.map(opt => (
+              {role === ROLES.GV && !daySlots.length && <option value="">Chưa có tiết được giao</option>}
+              {PERIOD_OPTIONS.filter(opt => isGVCN ? opt.value === 0 : daySlots.some((slot) => slot.period === opt.value)).map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
@@ -440,6 +447,7 @@ export default function AttendancePage() {
                 <span className="material-symbols-outlined text-[14px] align-middle mr-1">book</span>Môn học
               </label>
               <input type="text" value={subjectName}
+                readOnly={role === ROLES.GV}
                 onChange={e => setSubjectName(e.target.value)}
                 placeholder="VD: Toán, Ngữ văn..."
                 className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition" />
@@ -463,16 +471,18 @@ export default function AttendancePage() {
 
       {/* ── Student list ── */}
       <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-elevation-1 overflow-hidden">
-        <div className="sticky top-0 z-10 border-b border-[#f1f5f9] bg-[#f8f9ff] px-5 py-3">
+        {recordsReady && <div className="sticky top-0 z-10 border-b border-[#f1f5f9] bg-[#f8f9ff] px-5 py-3">
           <SummaryBar summary={summary} total={classStudents.length} />
-        </div>
+        </div>}
 
         <div className="grid grid-cols-[1fr_auto] items-center px-5 py-2.5 bg-[#f8fafc] border-b border-[#f1f5f9]">
           <span className="text-label-sm font-semibold text-[#475569] uppercase tracking-wide">Học sinh</span>
           <span className="text-label-sm font-semibold text-[#475569] uppercase tracking-wide text-right">Trạng thái</span>
         </div>
 
-        {isLoadingData ? (
+        {activeRecords?.error && !isLoadingData ? (
+          <p role="alert" className="p-5 text-body-sm text-[#b91c1c]">{activeRecords.error}</p>
+        ) : isLoadingData || (classStudents.length > 0 && !recordsReady) ? (
           <div className="px-5 py-10 text-center text-body-md text-[#64748b]">
             <span className="material-symbols-outlined text-[32px] animate-spin block mx-auto mb-2 text-[#004ac6]">progress_activity</span>
             Đang tải...
@@ -535,15 +545,15 @@ export default function AttendancePage() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4">
         <div className="min-h-[28px]">
           {saveMessage && (
-            <p role="status" className={`flex items-center gap-1.5 text-body-sm font-medium ${saveMessage.type === 'success' ? 'text-[#15803d]' : 'text-[#b91c1c]'}`}>
-              <span className="material-symbols-outlined text-[18px]">{saveMessage.type === 'success' ? 'check_circle' : 'error'}</span>
+            <p role={saveMessage.type === 'success' ? 'status' : 'alert'} className={`flex items-center gap-1.5 text-body-sm font-medium ${saveMessage.type === 'success' ? 'text-[#15803d]' : 'text-[#b91c1c]'}`}>
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{saveMessage.type === 'success' ? 'check_circle' : 'error'}</span>
               {saveMessage.text}
             </p>
           )}
         </div>
 
         <button type="button" onClick={handleSave}
-          disabled={isSaving || classStudents.length === 0 || noSchedule}
+          disabled={isSaving || !recordsReady || classStudents.length === 0 || noSchedule}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#004ac6] hover:bg-[#003ea8] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-body-md shadow-elevation-2 transition-all">
           {isSaving
             ? <><span className="material-symbols-outlined text-[20px] animate-spin">progress_activity</span>Đang lưu...</>

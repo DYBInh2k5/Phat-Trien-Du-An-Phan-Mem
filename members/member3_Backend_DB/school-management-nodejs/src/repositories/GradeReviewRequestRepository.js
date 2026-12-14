@@ -1,3 +1,6 @@
+/** Kho phúc khảo dùng kỳ hiện hành khi tạo đơn thiếu thông tin kỳ.
+ * Nhóm HTQLLH / Codex, cập nhật 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -13,6 +16,7 @@
  * ==============================================================================
  */
 
+import { resolveAcademicTerm } from '../utils/academicTerm.js';
 import { querySafe as query } from '../config/db.js';
 
 // Kho lưu trữ dự phòng trong bộ nhớ khi CSDL PostgreSQL chưa sẵn sàng
@@ -29,8 +33,8 @@ function mapReviewRow(row) {
     id:           row.id,
     studentCode:  row.student_code  ?? row.studentCode,
     subjectName:  row.subject_name  ?? row.subjectName,
-    semester:     row.semester      || 'HK1',
-    schoolYear:   row.school_year   ?? row.schoolYear ?? '2024-2025',
+    semester:     row.semester      || null,
+    schoolYear:   row.school_year   ?? row.schoolYear ?? null,
     reason:       row.reason        ?? '',
     currentScore: row.current_score != null ? parseFloat(row.current_score) : (row.currentScore ?? null),
     status:       row.status        || 'PENDING',
@@ -52,7 +56,8 @@ export class GradeReviewRequestRepository {
    * @param {{ studentCode: string, subjectName: string, semester?: string, schoolYear?: string, reason?: string, currentScore?: number|null }} data
    * @returns {Promise<Object>} Bản ghi đơn phúc khảo vừa tạo
    */
-  async create({ studentCode, subjectName, semester = 'HK1', schoolYear = '2024-2025', reason = '', currentScore = null }) {
+  async create({ studentCode, subjectName, semester, schoolYear, reason = '', currentScore = null }) {
+    ({ semester, schoolYear } = await resolveAcademicTerm({ semester, schoolYear }));
     // Câu truy vấn SQL tham số hóa ($1..$6) thêm đơn phúc khảo mới với trạng thái mặc định PENDING
     const sql = `INSERT INTO grade_review_requests (student_code, subject_name, semester, school_year, reason, current_score, status)
                  VALUES ($1, $2, $3, $4, $5, $6, 'PENDING')

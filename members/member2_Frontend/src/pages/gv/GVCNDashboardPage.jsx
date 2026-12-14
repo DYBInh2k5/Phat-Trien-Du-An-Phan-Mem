@@ -1,3 +1,4 @@
+/** Tầng giao diện React. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -21,6 +22,8 @@
  * ==============================================================================
  */
 
+import { useSemester } from '../../context/SemesterContext.jsx';
+import DashboardAnalytics from '../../components/DashboardAnalytics.jsx';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -33,7 +36,6 @@ import {
 } from '../../api/stubs.js';
 import { ROUTES } from '../../constants/routes.js';
 import KpiCardSparkline, { makeSparkData } from '../../components/shared/KpiCardSparkline.jsx';
-import { useSemester } from '../../context/SemesterContext.jsx';
 
 // ─── Hằng số nghiệp vụ ────────────────────────────────────────────────────────
 
@@ -442,7 +444,12 @@ function fmtPoints(delta) {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Tải tổng quan của lớp chủ nhiệm, chuyên cần và danh sách cần xử lý.
+ * @returns {JSX.Element} Dashboard dành cho giáo viên chủ nhiệm.
+ */
 export default function GVCNDashboardPage() {
+  const { semester, schoolYear } = useSemester();
   const navigate = useNavigate();
   const { label: semesterLabel } = useSemester();
 
@@ -460,6 +467,7 @@ export default function GVCNDashboardPage() {
   // Local leave-request state (optimistic UI)
   const [leaveRequests, setLeaveRequests] = useState([]);
   const [processingId,  setProcessingId]  = useState(null);
+  const [leaveNotes, setLeaveNotes] = useState({});
 
   // Conduct edit state
   const [conductSelects, setConductSelects] = useState({}); // { [studentId]: conductRank }
@@ -557,14 +565,14 @@ export default function GVCNDashboardPage() {
   }, [activeTab, recordsLoaded, homeroomClass, loadConductRecords]);
 
   // ── Leave request handlers ────────────────────────────────────────────────
-  const handleLeaveAction = useCallback(async (id, action) => {
+  const handleLeaveAction = useCallback(async (id, action, reviewNote) => {
     setProcessingId(id);
     // Optimistic update
     setLeaveRequests((prev) =>
       prev.map((r) => r.id === id ? { ...r, status: action === 'approve' ? 'approved' : 'rejected' } : r)
     );
     try {
-      await processLeaveRequest(id, action);
+      await processLeaveRequest(id, action, reviewNote);
     } catch (err) {
       // Rollback on failure
       setLeaveRequests((prev) =>
@@ -587,14 +595,14 @@ export default function GVCNDashboardPage() {
     setSavingConduct(studentId);
     setConductToast(null);
     try {
-      await updateStudentConduct(studentId, { conductRank, schoolYear: '2024-2025', semester: 'HK1' });
+      await updateStudentConduct(studentId, { conductRank, schoolYear, semester });
       setConductToast({ type: 'success', msg: 'Cập nhật hạnh kiểm thành công!' });
     } catch (err) {
       setConductToast({ type: 'error', msg: err.message || 'Cập nhật hạnh kiểm thất bại.' });
     } finally {
       setSavingConduct(null);
     }
-  }, [conductSelects]);
+  }, [conductSelects, schoolYear, semester]);
 
   // ── Handlers cho tab "Rèn luyện" (KAN-177) ────────────────────────────────
 
@@ -746,8 +754,8 @@ export default function GVCNDashboardPage() {
           </h1>
           <p className="text-body-sm text-[#64748b] mt-0.5">
             {classInfo
-              ? `Giáo viên chủ nhiệm: ${classInfo.gvcnName} · ${semesterLabel || 'Niên khóa 2024–2025'}`
-              : semesterLabel || 'Niên khóa 2024–2025'}
+              ? `Giáo viên chủ nhiệm: ${classInfo.gvcnName} · ${semesterLabel || `Niên khóa ${schoolYear}`}`
+              : semesterLabel || `Niên khóa ${schoolYear}`}
           </p>
         </div>
 
@@ -801,6 +809,7 @@ export default function GVCNDashboardPage() {
       {/* ══════════════════════════════════════════════════════════════════ */}
       {activeTab === 'overview' && (
         <>
+          <DashboardAnalytics />
           {/* ── KPI Cards ── */}
           {loading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -897,22 +906,31 @@ export default function GVCNDashboardPage() {
                       <p className="text-body-sm text-[#475569]">Lý do: {req.reason}</p>
 
                       {req.status === 'pending' ? (
+                        <>
+                        <div className="space-y-2 pt-2">
+                          {req.attachmentUrl?.startsWith('data:image/') && <img src={req.attachmentUrl}
+                            alt="Ảnh minh chứng" className="max-h-24 rounded" />}
+                          <input aria-label="Ghi chú duyệt đơn" placeholder="Ghi chú duyệt đơn" maxLength={2000}
+                            value={leaveNotes[req.id] ?? ''} className="w-full rounded border px-2 py-1"
+                            onChange={(event) => setLeaveNotes({ ...leaveNotes, [req.id]: event.target.value })} />
+                        </div>
                         <div className="flex justify-end gap-2 pt-2">
                           <button type="button"
                             disabled={processingId === req.id}
-                            onClick={() => handleLeaveAction(req.id, 'reject')}
+                            onClick={() => handleLeaveAction(req.id, 'reject', leaveNotes[req.id])}
                             className="px-3 py-1.5 rounded text-label-sm font-medium border border-[#e2e8f0] bg-white text-[#b91c1c] hover:bg-[#fef2f2] disabled:opacity-50">
                             Từ Chối
                           </button>
                           <button type="button"
                             disabled={processingId === req.id}
-                            onClick={() => handleLeaveAction(req.id, 'approve')}
+                            onClick={() => handleLeaveAction(req.id, 'approve', leaveNotes[req.id])}
                             className="px-3 py-1.5 rounded text-label-sm font-semibold bg-[#15803d] hover:bg-[#166534] text-white disabled:opacity-50">
                             {processingId === req.id
                               ? <span className="flex items-center gap-1"><span className="material-symbols-outlined text-[14px] animate-spin">progress_activity</span>Đang xử lý</span>
                               : 'Duyệt Nghỉ Có Phép'}
                           </button>
                         </div>
+                        </>
                       ) : (
                         <span className={`inline-block px-2.5 py-0.5 rounded text-label-sm font-semibold ${req.status === 'approved' ? 'bg-[#f0fdf4] text-[#15803d]' : 'bg-[#fef2f2] text-[#b91c1c]'}`}>
                           {req.status === 'approved' ? 'Đã duyệt có phép' : 'Đã từ chối'}
@@ -931,7 +949,7 @@ export default function GVCNDashboardPage() {
                   <span className="material-symbols-outlined text-[20px] text-[#7c3aed]">grade</span>
                   Xếp Loại & Cập Nhật Hạnh Kiểm (GVCN)
                 </h2>
-                <span className="text-label-sm text-[#64748b]">HK1 2024-2025</span>
+                <span className="text-label-sm text-[#64748b]">{semester} {schoolYear}</span>
               </div>
 
               {/* Conduct toast */}

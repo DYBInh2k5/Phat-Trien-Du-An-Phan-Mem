@@ -1,3 +1,6 @@
+/** Tầng hạ tầng kiểm toán. Ghi sự kiện và truy vấn nhật ký với bộ lọc và phân trang.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -106,14 +109,30 @@ export class AuditLogger {
    * @returns {Promise<Array<Object>>}
    */
   static async getAuditLogsFromDB(filter = {}) {
-    try {
-      const res = await querySafe('SELECT * FROM audit_logs ORDER BY timestamp DESC LIMIT 100');
-      if (res && res.rows && res.rows.length > 0) {
-        return res.rows;
-      }
-    } catch {
-      // Fallback khi DB offline
+    const page = Math.max(1, Number.parseInt(filter.page, 10) || 1);
+    const size = filter.page ? 20 : 100;
+    const offset = (page - 1) * size;
+    const { action = '', user = '', entity = '', dateFrom = '', dateTo = '' } = filter;
+    // Áp dụng bộ lọc trước khi đếm và cắt trang; id ổn định thứ tự khi trùng thời điểm.
+    const result = await querySafe(`SELECT *, count(*) OVER () AS total,
+        entity_id AS "entityId", previous_value AS "previousValue", new_value AS "newValue", ip_address AS "ipAddress"
+      FROM audit_logs WHERE ($1 = '' OR action = $1)
+        AND strpos(lower(coalesce(username,'')), lower($2)) > 0 AND strpos(lower(coalesce(entity,'')), lower($3)) > 0
+        AND (NULLIF($4,'') IS NULL OR timestamp >= NULLIF($4,'')::date)
+        AND (NULLIF($5,'') IS NULL OR timestamp < NULLIF($5,'')::date + interval '1 day')
+      ORDER BY timestamp DESC, id DESC LIMIT $6 OFFSET $7`,
+      [action, user, entity, dateFrom, dateTo, size, offset]);
+    if (result) {
+      if (!filter.page) return result.rows;
+      return { data: result.rows, total: Number(result.rows[0]?.total || 0) };
     }
-    return this.getAuditLogs(filter);
+    const matches = this.getAuditLogs().reverse().filter((entry) => {
+      const day = entry.timestamp.slice(0, 10);
+      return (!action || entry.action === action) && (entry.user || '').toLowerCase().includes(user.toLowerCase())
+        && (entry.entity || '').toLowerCase().includes(entity.toLowerCase())
+        && (!dateFrom || day >= dateFrom) && (!dateTo || day <= dateTo);
+    });
+    const data = matches.slice(offset, offset + size);
+    return filter.page ? { data, total: matches.length } : data;
   }
 }

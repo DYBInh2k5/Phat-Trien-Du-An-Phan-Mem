@@ -1,3 +1,4 @@
+/** Tầng giao diện React. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ParentCommunicationPage — Sổ liên lạc phụ huynh
  *
@@ -11,7 +12,10 @@
  * Dữ liệu: /api/communication/* — không dùng mockData.
  */
 
+import ListPager, { PAGE_SIZE } from '../../components/shared/ListPager.jsx';
+import { apiClient } from '../../api/client.js';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { LeaveHistory } from '../../components/LeaveHistory.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import StatusBadge from '../../components/shared/StatusBadge.jsx';
 import {
@@ -691,6 +695,10 @@ function ConversationThread({
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
+/**
+ * Hiển thị thông báo và hội thoại phụ huynh trong phạm vi của tài khoản hiện tại.
+ * @returns {JSX.Element} Sổ liên lạc, bộ lọc và khung hội thoại.
+ */
 export default function ParentCommunicationPage() {
   const { user, role } = useAuth();
   const isParent = role === 'PH';
@@ -699,6 +707,18 @@ export default function ParentCommunicationPage() {
 
   // ── Core state ────────────────────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState('thongbao');
+  const [linkedChildren, setLinkedChildren] = useState([]);
+  const [leaveStudent, setLeaveStudent] = useState('');
+
+  // Chỉ đọc liên kết cho tab đơn nghỉ của phụ huynh, bỏ kết quả nếu đã chuyển tab.
+  useEffect(() => {
+    if (!isParent || activeTab !== 'donnghi') return undefined;
+    const controller = new AbortController();
+    apiClient('/parent/children', { signal: controller.signal }).then(({ data }) => {
+      if (!controller.signal.aborted) setLinkedChildren(data ?? []);
+    }).catch(() => { if (!controller.signal.aborted) setLinkedChildren([]); });
+    return () => controller.abort();
+  }, [isParent, activeTab]);
 
   // Notifications tab
   const [notifications, setNotifications] = useState([]);
@@ -988,6 +1008,9 @@ export default function ParentCommunicationPage() {
     });
   }, [notifications, notifSearch, notifFilterType, notifFilterClass]);
 
+  const [requestedPage, setNotifPage] = useState(1);
+  const notifPage = Math.min(requestedPage, Math.ceil(filteredNotifications.length / PAGE_SIZE) || 1);
+
   // Filtered students (GVCN/BGH)
   const filteredStudents = useMemo(() => {
     const q = studentSearch.trim().toLowerCase();
@@ -1037,6 +1060,8 @@ export default function ParentCommunicationPage() {
             {filteredNotifications.length}
           </span>
         </button>
+        {isParent && <button type="button" className={tabCls('donnghi')}
+          onClick={() => setActiveTab('donnghi')} aria-selected={activeTab === 'donnghi'}>Đơn nghỉ</button>}
         <button type="button" className={tabCls('traodoi')} onClick={() => setActiveTab('traodoi')} aria-selected={activeTab === 'traodoi'}>
           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">forum</span>
           Trao đổi
@@ -1049,6 +1074,17 @@ export default function ParentCommunicationPage() {
       </div>
 
       {/* ═══ TAB: THÔNG BÁO ═══════════════════════════════════════════════════ */}
+      {activeTab === 'donnghi' && isParent && <section className="space-y-4 rounded border bg-white p-4">
+        <label className="flex gap-2">Học sinh
+          <select value={leaveStudent || linkedChildren[0]?.studentCode || ''}
+            onChange={(event) => setLeaveStudent(event.target.value)}>
+            {linkedChildren.map((child) => <option key={child.studentCode} value={child.studentCode}>
+              {child.studentName}
+            </option>)}
+          </select>
+        </label>
+        <LeaveHistory studentCode={leaveStudent || linkedChildren[0]?.studentCode} />
+      </section>}
       {activeTab === 'thongbao' && (
         <div className="space-y-4">
           {/* Toolbar */}
@@ -1080,14 +1116,14 @@ export default function ParentCommunicationPage() {
               <input
                 type="text"
                 value={notifSearch}
-                onChange={(e) => setNotifSearch(e.target.value)}
+                onChange={(e) => { setNotifSearch(e.target.value); setNotifPage(1); }}
                 placeholder="Tìm kiếm theo tiêu đề, nội dung..."
                 className="w-full border border-[#e2e8f0] rounded-lg pl-9 pr-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition-all"
               />
             </div>
             <select
               value={notifFilterType}
-              onChange={(e) => setNotifFilterType(e.target.value)}
+              onChange={(e) => { setNotifFilterType(e.target.value); setNotifPage(1); }}
               className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition-all"
             >
               <option value="all">Tất cả loại</option>
@@ -1099,7 +1135,7 @@ export default function ParentCommunicationPage() {
             {classes.length > 0 && (
             <select
               value={notifFilterClass}
-              onChange={(e) => setNotifFilterClass(e.target.value)}
+              onChange={(e) => { setNotifFilterClass(e.target.value); setNotifPage(1); }}
               className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition-all"
             >
               <option value="all">Tất cả lớp</option>
@@ -1145,9 +1181,10 @@ export default function ParentCommunicationPage() {
               <p className="text-body-sm mt-1">Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {filteredNotifications.map((notif) => <NotificationCard key={notif.id} notif={notif} />)}
+            <><div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {filteredNotifications.slice((notifPage - 1) * PAGE_SIZE, notifPage * PAGE_SIZE).map((notif) => <NotificationCard key={notif.id} notif={notif} />)}
             </div>
+              <ListPager page={notifPage} total={filteredNotifications.length} onChange={setNotifPage} /></>
           )}
         </div>
       )}

@@ -1,3 +1,6 @@
+/** Dịch vụ lịch thi áp dụng kỳ hiện hành cho lịch mới thiếu bộ lọc.
+ * Nhóm HTQLLH / Codex, cập nhật 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -46,9 +49,6 @@ const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 /** Định dạng giờ bắt buộc (nếu có): 'HH:MM'. */
 const TIME_REGEX = /^\d{2}:\d{2}$/;
 
-/** Năm học mặc định khi client không truyền — đồng bộ DEFAULT của bảng exams. */
-const DEFAULT_SCHOOL_YEAR = '2026-2027';
-
 /**
  * Tạo lỗi nghiệp vụ có gắn mã để Controller phân loại HTTP status.
  * @param {string} message - Thông báo tiếng Việt hiển thị cho người dùng
@@ -81,6 +81,7 @@ function isRealDate(value) {
 /**
  * Lớp ExamService - Nghiệp vụ quản lý lịch thi (KAN-166)
  */
+import { resolveAcademicTerm } from '../utils/academicTerm.js';
 export class ExamService {
   /**
    * Nhận kho dữ liệu do điểm khởi tạo ứng dụng cung cấp.
@@ -153,7 +154,7 @@ export class ExamService {
    */
   async createExam(payload = {}) {
     const data = ExamService.normalizeExamPayload(payload, { partial: false });
-    return this.examRepo.create(data);
+    return this.examRepo.create({ ...data, ...await resolveAcademicTerm(data) });
   }
 
   /**
@@ -217,7 +218,7 @@ export class ExamService {
    *  - `exam_date` phải đúng định dạng 'YYYY-MM-DD' và là ngày có thật.
    *  - `duration_minutes` phải là số nguyên dương.
    *  - `exam_type` thuộc 5 loại kiểm tra/thi của trường.
-   *  - `semester` thuộc HK1/HK2 (mặc định HK1).
+   *  - `semester` thuộc HK1/HK2 (mặc định theo kỳ hiện hành).
    *  - `start_time` (nếu có) đúng định dạng 'HH:MM'.
    *
    * @param {Object} payload - Dữ liệu thô từ HTTP body (camelCase hoặc snake_case)
@@ -321,8 +322,6 @@ export class ExamService {
         throw businessError('Học kỳ không hợp lệ. Giá trị cho phép: HK1, HK2.');
       }
       data.semester = semester;
-    } else if (!partial) {
-      data.semester = 'HK1'; // DEFAULT 'HK1' của bảng exams
     }
 
     // ── 7. Năm học ───────────────────────────────────────────────────────────
@@ -335,8 +334,6 @@ export class ExamService {
       if (!schoolYear) throw businessError('Năm học không được để trống.');
       if (schoolYear.length > 20) throw businessError('Năm học tối đa 20 ký tự.');
       data.schoolYear = schoolYear;
-    } else if (!partial) {
-      data.schoolYear = DEFAULT_SCHOOL_YEAR;
     }
 
     // ── 8. Giờ bắt đầu (tùy chọn) ────────────────────────────────────────────

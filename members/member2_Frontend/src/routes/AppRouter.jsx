@@ -1,3 +1,6 @@
+/** Tầng điều hướng React. Ghép tuyến ứng dụng với bố cục và quyền truy cập tương ứng.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -29,6 +32,8 @@ const ExamManagementPage = lazy(() => import('../pages/schedule/ExamManagementPa
 
 // Communication & Parent Portal pages
 const ParentCommunicationPage = lazy(() => import('../pages/communication/ParentCommunicationPage.jsx'));
+// Cập nhật 12/12/2026: màn hình quản lý PH dành cho BGH.
+const ParentManagementPage = lazy(() => import('../pages/parents/ParentManagementPage.jsx'));
 const ParentPortalPage = lazy(() => import('../pages/communication/ParentPortalPage.jsx'));
 
 // BGH pages
@@ -64,6 +69,10 @@ function PageLoadingFallback() {
   );
 }
 
+/**
+ * Ghép các tuyến xác thực, bố cục và trang nghiệp vụ với quyền truy cập tương ứng.
+ * @returns {JSX.Element} Cây điều hướng của ứng dụng.
+ */
 export default function AppRouter() {
   const { isAuthenticated, role } = useAuth();
 
@@ -109,9 +118,9 @@ export default function AppRouter() {
             <Route path={ROUTES.EXAMS_MANAGE} element={<ExamManagementPage />} />
           </Route>
 
-          {/* GV / GVCN / PH / HS */}
-          <Route element={<ProtectedRoute roles={[ROLES.GV, ROLES.GVCN, ROLES.PH, ROLES.HS]} />}>
-            <Route path={ROUTES.SCHEDULE} element={<TimetablePage />} />
+          {/* Giữ đường dẫn cũ cho mỗi vai trò và dùng lịch học sinh đã xác minh cho HS/PH. */}
+          <Route element={<ProtectedRoute roles={[ROLES.GV, ROLES.GVCN, ROLES.HS, ROLES.PH]} />}>
+            <Route path={ROUTES.SCHEDULE} element={role === ROLES.HS || role === ROLES.PH ? <StudentSchedulePage /> : <TimetablePage />} />
           </Route>
 
           {/* GVCN / BGH / PH */}
@@ -130,6 +139,7 @@ export default function AppRouter() {
             <Route path={ROUTES.BGH_ATTENDANCE} element={<BGHAttendanceMonitorPage />} />
             <Route path={ROUTES.BGH_SCHEDULE_ADMIN} element={<ScheduleAdminPage />} />
             <Route path={ROUTES.BGH_REPORTS} element={<BGHReportCenterPage />} />
+            <Route path={ROUTES.BGH_PARENTS} element={<ParentManagementPage />} />
             <Route path={ROUTES.BGH_TUITION} element={<BGHTuitionPage />} />
             <Route path={ROUTES.BGH_SETTINGS} element={<SystemSettingsPage />} />
             <Route path={ROUTES.BGH_AUDIT_LOGS} element={<AuditLogsPage />} />

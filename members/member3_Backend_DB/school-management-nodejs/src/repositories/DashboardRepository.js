@@ -1,3 +1,4 @@
+/** Tầng truy cập dữ liệu PostgreSQL. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -18,6 +19,77 @@ import { querySafe as query } from '../config/db.js';
  * Chỉ chứa các câu lệnh SQL thuần, không có business logic.
  */
 export class DashboardRepository {
+  /**
+   * Tổng hợp xu hướng tám tuần và dữ liệu gần đây theo phạm vi đã xác thực.
+   * @param {Object} scope - Vai trò, tài khoản, lớp và kỳ học được chọn.
+   * @returns {Promise<Object>} Các chuỗi thống kê và danh sách hoạt động.
+   */
+  async getAnalytics({ role, username, userId, classes, schoolYear, semester }) {
+    const finance = role === 'BGH';
+    const [attendance, fees, notifications, activities, ranks] = await Promise.all([
+      query(`WITH bounds AS (
+        SELECT start_date, LEAST(end_date, CURRENT_DATE) AS end_date FROM academic_terms
+        WHERE CASE WHEN $2::text IS NULL OR $3::text IS NULL THEN is_current
+                   ELSE school_year=$2 AND semester=$3 END
+      ), weeks AS (
+        SELECT generate_series(date_trunc('week', end_date)-interval '7 weeks',
+          date_trunc('week',end_date),interval '1 week')::date AS day, start_date, end_date FROM bounds
+      )
+      SELECT to_char(w.day,'DD/MM') AS week,
+        round(100.0 * count(a.id) FILTER (WHERE a.status IN ('PRESENT','LATE')) / NULLIF(count(a.id),0))::int AS rate
+      FROM weeks w LEFT JOIN attendances a ON a.att_date BETWEEN greatest(w.day,w.start_date)::text
+         AND least(w.day+6,w.end_date)::text AND ($1::text[] IS NULL OR a.class_name=ANY($1))
+         AND (CASE WHEN $4='GV' THEN a.period>0 ELSE a.period=0 END)
+      GROUP BY w.day ORDER BY w.day`, [classes, schoolYear ?? null, semester ?? null, role]),
+      finance ? query(`WITH bounds AS (
+        SELECT start_date, end_date FROM academic_terms WHERE CASE WHEN $1::text IS NULL OR $2::text IS NULL
+          THEN is_current ELSE school_year=$1 AND semester=$2 END
+      ), months AS (
+        SELECT generate_series(date_trunc('month', start_date::timestamp),date_trunc('month',end_date::timestamp),interval '1 month') AS month,
+          start_date, end_date FROM bounds
+      )
+      SELECT to_char(m.month,'MM/YYYY') AS month, coalesce(sum(p.amount),0)::float8 AS amount
+      FROM months m LEFT JOIN payments p ON p.status='PAID'
+        AND p.paid_at >= (greatest(m.month,m.start_date) AT TIME ZONE 'Asia/Ho_Chi_Minh')
+        AND p.paid_at < (least(m.month+interval '1 month',m.end_date+1) AT TIME ZONE 'Asia/Ho_Chi_Minh')
+      GROUP BY m.month ORDER BY m.month`, [schoolYear ?? null, semester ?? null]) : null,
+      query(`SELECT id, title, sent_at AS time FROM notifications
+        WHERE $1 = ANY(recipients) OR $2 = ANY(recipients) OR $3 = sender_id
+        ORDER BY sent_at DESC,id DESC LIMIT 5`, [username, role, String(userId)]),
+      query(`SELECT id, action, entity, timestamp AS time FROM audit_logs WHERE $2::boolean OR username=$1
+        ORDER BY timestamp DESC,id DESC LIMIT 5`, [username, finance]),
+      // Chỉ BGH xem phân bố toàn trường. Chọn tối đa ba kỳ kết thúc ở kỳ đang xem.
+      // Mỗi học sinh có điểm đóng góp một lần mỗi kỳ, theo ngưỡng của báo cáo học lực.
+      finance ? query(`WITH terms AS (
+        SELECT school_year, semester, start_date FROM academic_terms
+        WHERE start_date <= (SELECT start_date FROM academic_terms WHERE
+          CASE WHEN $1::text IS NULL OR $2::text IS NULL THEN is_current
+               ELSE school_year=$1 AND semester=$2 END)
+        ORDER BY start_date DESC LIMIT 3
+      ), scores AS (
+        SELECT t.start_date, t.school_year, t.semester, g.student_code, avg(g.average_score) AS gpa
+        FROM terms t JOIN grade_books g USING (school_year, semester)
+        JOIN students s ON s.student_code=g.student_code AND s.deleted_at IS NULL AND s.status='ACTIVE'
+        WHERE g.deleted_at IS NULL AND g.average_score IS NOT NULL
+        GROUP BY t.start_date,t.school_year,t.semester,g.student_code
+      )
+      SELECT semester || ' ' || school_year AS name,
+        count(*) FILTER (WHERE gpa >= 9)::int AS "Xuất sắc",
+        count(*) FILTER (WHERE gpa >= 8 AND gpa < 9)::int AS "Giỏi",
+        count(*) FILTER (WHERE gpa >= 6.5 AND gpa < 8)::int AS "Khá",
+        count(*) FILTER (WHERE gpa >= 5 AND gpa < 6.5)::int AS "Trung bình",
+        count(*) FILTER (WHERE gpa >= 3.5 AND gpa < 5)::int AS "Yếu",
+        count(*) FILTER (WHERE gpa < 3.5)::int AS "Kém"
+      FROM scores GROUP BY start_date,school_year,semester ORDER BY start_date`,
+      [schoolYear ?? null, semester ?? null]) : null,
+    ]);
+    return {
+      ...(finance && { academicDistribution: ranks?.rows ?? [] }),
+      attendanceTrend: attendance?.rows ?? [], feeCollectionTrend: fees?.rows ?? [],
+      recentNotifications: notifications?.rows ?? [], recentActivities: activities?.rows ?? [],
+    };
+  }
+
   /**
    * Nhận kho hồ sơ học sinh để dashboard và sổ điểm dùng cùng phạm vi danh sách lớp.
    * @param {Object} deps - Các phụ thuộc của repository.
@@ -305,7 +377,7 @@ export class DashboardRepository {
    */
   async getPendingLeaveRequests(className) {
     const res = await query(
-      `SELECT id, student_code, student_name, from_date, to_date, reason, status, created_at
+      `SELECT id, student_code, student_name, from_date, to_date, reason, status, created_at, attachment_url
        FROM leave_requests
        WHERE class_name = $1 AND status = 'PENDING'
        ORDER BY created_at DESC`,
@@ -319,6 +391,7 @@ export class DashboardRepository {
       fromDate:    r.from_date,
       toDate:      r.to_date,
       reason:      r.reason,
+      attachmentUrl: r.attachment_url,
       status:      r.status.toLowerCase(),
       createdAt:   r.created_at,
     }));

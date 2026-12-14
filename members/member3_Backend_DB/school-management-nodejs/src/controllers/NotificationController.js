@@ -97,7 +97,8 @@ export class NotificationController {
   async markRead(req, res) {
     try {
       const { id } = req.params;
-      await this.notificationService.markRead(id);
+      const updated = await this.notificationService.markRead(id, req.user);
+      if (!updated) return res.status(404).json({ success: false, message: 'Không tìm thấy thông báo.' });
       return res.json({ success: true });
     } catch (err) {
       console.error('[NotificationController] markRead error:', err);

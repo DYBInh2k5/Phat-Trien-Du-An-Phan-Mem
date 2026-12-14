@@ -42,6 +42,10 @@ Trưởng nhóm & Quản lý: **Võ Duy Bình (PM / Lead BA)**
 
 ## Chi Tiết Kết Quả Hoàn Thành Dự Án (Tuần 1 -> Tuần 15)
 
+Ngày 13/12/2026, đồng bộ khối thống kê trên dashboard BGH, GVCN và GVBM, nâng cấp giao diện Năm học & Học kỳ, và phân trang 20 mục cho thông báo sổ liên lạc, nhật ký kiểm toán và tài khoản. PostgreSQL local đã có 6 kỳ mẫu và xác nhận HK1 2026–2027 là kỳ hiện hành. Frontend build thành công và 19/19 kiểm thử đạt. [Biên bản đối chiếu Tuần 13](BrainStorm/Week13.md#đối-chiếu-local-ngày-13122026)
+
+Trong cùng đợt rà soát, Jira KAN chuyển 9 task từ To Do sang In Review và 3 task sang In Progress. Tổng cộng có 14 task In Review và 3 task In Progress trong phạm vi 17 task của Huỳnh Trung Tính. Kiểm thử tại thư mục gốc đạt 529 ca, bỏ qua 4 ca và có 0 lỗi. CI trên commit đã push đạt 4/6 job do Docker build thất bại và CI Summary Gate chặn hợp nhất. [Kết quả rà soát và chuẩn bị PR](BrainStorm/Week13.md#kết-quả-rà-soát-jira-và-chuẩn-bị-pull-request)
+
 Ngày 10/12/2026, sửa luồng sổ điểm điện tử: tính trung bình theo các ô đã nhập, đối chiếu mã với tên môn cũ, kiểm tra khóa trong giao dịch lưu, cập nhật đủ bảy cột, tính lại GPA theo điểm số và xuất đầy đủ môn đang chọn.
 
 Ngày 03/12/2026, backend hoàn tất phần triển khai PBI-75 (KAN-192). Hai controller lịch thi và rèn luyện chuyển truy vấn xuống repository qua service, đồng thời bổ sung hai ca hồi quy cho phạm vi truy cập học sinh.

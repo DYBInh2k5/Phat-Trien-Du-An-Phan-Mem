@@ -1,3 +1,6 @@
+/** Tầng truy cập PostgreSQL. Đọc và cập nhật thông báo trong phạm vi tài khoản.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -42,6 +45,9 @@ function matchesRecipient(notif, username, role) {
   return recs.includes(username) || (role && recs.includes(role));
 }
 
+/**
+ * Lọc thông báo theo người nhận và ghi trạng thái đã đọc.
+ */
 export class NotificationRepository {
   /**
    * Tạo một notification mới (gửi đơn lẻ).
@@ -156,7 +162,15 @@ export class NotificationRepository {
    * @param {number|string} id
    * @returns {Promise<Object|null>}
    */
-  async markRead(id) {
+  async markRead(id, recipient = null) {
+    // Xác minh người nhận ngay trong UPDATE để yêu cầu HTTP chỉ sửa được thông báo của phiên.
+    if (recipient) {
+      const result = await queryStrict(
+        'UPDATE notifications SET read_at = NOW() WHERE id = $1 AND ($2 = ANY(recipients) OR $3 = ANY(recipients)) RETURNING id',
+        [id, recipient.username, recipient.role]
+      );
+      return result.rows[0] ?? null;
+    }
     // Thử PostgreSQL
     try {
       const res = await queryStrict(

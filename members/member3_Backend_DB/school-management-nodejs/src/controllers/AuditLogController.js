@@ -35,6 +35,7 @@ export class AuditLogController {
   async getAuditLogs(req, res) {
     try {
       const logs = await this.auditLogService.getAuditLogs(req.query);
+      if (req.query.page) return res.json({ success: true, count: logs.data.length, ...logs });
       return res.json({ success: true, count: logs.length, data: logs });
     } catch (err) {
       return res.status(500).json({ success: false, message: err.message });

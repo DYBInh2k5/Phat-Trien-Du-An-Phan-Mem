@@ -11,6 +11,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import ProfilePage from '../pages/profile/ProfilePage.jsx';
 
 vi.mock('../context/AuthContext.jsx', () => ({
@@ -64,7 +65,11 @@ describe('ProfilePage — Cập nhật Avatar, SĐT, Địa chỉ & Tiểu sử 
       },
     });
 
-    render(<ProfilePage />);
+    render(
+      <MemoryRouter>
+        <ProfilePage />
+      </MemoryRouter>
+    );
 
     fireEvent.click(screen.getByRole('button', { name: /Chỉnh sửa/i }));
     fireEvent.change(screen.getByLabelText(/Số điện thoại/i), { target: { value: '0987654321' } });

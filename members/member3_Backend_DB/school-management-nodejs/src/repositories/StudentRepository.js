@@ -1,3 +1,4 @@
+/** Tầng truy cập dữ liệu PostgreSQL. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -70,12 +71,16 @@ export class StudentRepository {
    * @param {string}  [opts.status='']   - Lọc theo trạng thái ACTIVE/INACTIVE ('' = tất cả)
    * @returns {Promise<{ data: Array, total: number, page: number, totalPages: number }>}
    */
-  async findPaginated({ page = 1, limit = 0, search = '', className = '', status = '' } = {}) {
+  async findPaginated({ page = 1, limit = 0, search = '', className = '', status = '', allowedClasses } = {}) {
     // ── Thử truy vấn PostgreSQL ──────────────────────────────────────────────
     const params = [];
     // PBI-36: Luôn loại trừ các bản ghi đã xóa mềm
     const conditions = ['deleted_at IS NULL'];
 
+    if (allowedClasses) {
+      params.push(allowedClasses);
+      conditions.push(`class_name = ANY($${params.length}::text[])`);
+    }
     // Điều kiện lọc theo lớp
     if (className) {
       params.push(className);
@@ -123,6 +128,7 @@ export class StudentRepository {
 
     // ── Fallback in-memory khi DB chưa sẵn sàng ─────────────────────────────
     let filtered = memStudents.filter(s => !s.deleted_at);
+    if (allowedClasses) filtered = filtered.filter(s => allowedClasses.includes(s.class_name ?? s.className));
     if (className) filtered = filtered.filter(s => s.class_name === className || s.className === className);
     if (status)    filtered = filtered.filter(s => normalizeStudentStatus(s.status) === normalizeStudentStatus(status));
     if (search) {
@@ -184,12 +190,14 @@ export class StudentRepository {
    * @returns {Promise<object|null>} Hồ sơ phù hợp hoặc null nếu không tra được.
    */
   async findByAccountFullName(userId) {
-    // Dùng ID tài khoản làm tham số và giữ cách đối chiếu họ tên của hai phân hệ.
+    // Ưu tiên mã hồ sơ chính thức. Với dữ liệu cũ chỉ nhận họ tên khớp duy nhất.
     const result = await query(
-      `SELECT students.* FROM students
-       JOIN users ON LOWER(students.full_name) = LOWER(users.full_name)
-       WHERE users.id = $1 AND users.full_name <> '' AND students.deleted_at IS NULL
-       LIMIT 1`,
+      `WITH candidates AS (
+        SELECT s.* FROM students s JOIN users u ON u.id=$1 AND u.role='HS'
+        WHERE s.deleted_at IS NULL AND
+         (s.student_code = u.student_profile_code OR
+           (u.student_profile_code IS NULL AND lower(s.full_name)=lower(u.full_name) AND u.full_name<>''))
+       ) SELECT * FROM candidates WHERE (SELECT count(*) FROM candidates)=1`,
       [userId]
     );
     return result?.rows?.[0] ?? null;
@@ -228,9 +236,10 @@ export class StudentRepository {
    * @param {Object} s - Dữ liệu học sinh mới
    * @returns {Promise<Object>} Bản ghi học sinh sau khi lưu
    */
-  async create(s) {
+  async create(s, db = null) {
     const normalizedStatus = normalizeStudentStatus(s.status);
-    const res = await query(
+    // Giao dịch tạo học sinh kèm liên kết dùng cùng client và không fallback.
+    const res = await (db ? db.query.bind(db) : query)(
       `INSERT INTO students (student_code, full_name, gender, dob, class_name, parent_name, parent_phone, gpa, academic_rank, conduct_rank, status, avatar, email, phone, address, citizen_id, admission_date)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING *`,
       [

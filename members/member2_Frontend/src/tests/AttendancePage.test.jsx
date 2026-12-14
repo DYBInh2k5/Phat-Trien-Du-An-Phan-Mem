@@ -1,13 +1,17 @@
 /**
  * AttendancePage.test.jsx
  * Tests: class lock GVCN, ngày có lịch học, ngày không có lịch, toggle trạng thái
+ * Tầng kiểm thử React, Nhóm HTQLLH / Codex, cập nhật 13/12/2026 cho các trạng thái vắng lưu trong API.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { apiClient } from '../api/client.js';
 import AttendancePage from '../pages/gv/AttendancePage.jsx';
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
+
+vi.mock('../api/client.js', () => ({ apiClient: vi.fn() }));
 
 vi.mock('../context/AuthContext.jsx', () => ({
   useAuth: vi.fn(),
@@ -20,7 +24,6 @@ vi.mock('../api/stubs.js', () => ({
   fetchClasses: vi.fn(),
   handleSaveAttendance: vi.fn(),
   fetchSchedulePageData: vi.fn(),
-  fetchScheduleTemplates: vi.fn(),
   fetchStudents: vi.fn(),
 }));
 
@@ -29,35 +32,19 @@ import {
   fetchAttendance,
   fetchClasses,
   fetchSchedulePageData,
-  fetchScheduleTemplates,
   fetchStudents,
   handleSaveAttendance,
 } from '../api/stubs.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-/** Trả về dayOfWeek (1=Mon..6=Sat, 0=Sun) của ngày hôm nay */
-function getTodayDayOfWeek() {
-  const jsDay = new Date().getDay(); // 0=Sun..6=Sat
-  return jsDay; // dùng trực tiếp vì component dùng jsDay làm dayOfWeek
-}
-
-/** scheduleData có slot cho ngày hôm nay */
+/** @returns {Object} Lịch lớp chủ nhiệm có tiết vào ngày thứ Hai cố định của ca kiểm thử. */
 function makeScheduleWithToday() {
-  const dow = getTodayDayOfWeek();
-  // Nếu là Chủ nhật (0) hoặc Thứ 7 (6), dùng 1 (Thứ Hai) thay
-  const validDow = dow === 0 || dow === 6 ? 1 : dow;
   return {
     success: true,
-    slots: [{ dayOfWeek: validDow, period: 1, subjectName: 'Toán', teacherName: 'GV Test' }],
+    slots: [{ classId: '10A1', dayOfWeek: 1, period: 1, subjectName: 'Toán', teacherName: 'GV Test' }],
     allWeekSlots: [],
   };
-}
-
-function makeScheduleTemplatesWithToday() {
-  const dow = getTodayDayOfWeek();
-  const validDow = dow === 0 || dow === 6 ? 1 : dow;
-  return [{ dayOfWeek: validDow, period: 1, subjectName: 'Toán', teacherName: 'GV Test' }];
 }
 
 function makeScheduleEmpty() {
@@ -85,9 +72,70 @@ function renderPage() {
 describe('AttendancePage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    fetchAttendance.mockResolvedValue(null); // không có data điểm danh cũ
+    apiClient.mockResolvedValue([]);
+    // Dùng thứ Hai theo lịch Việt Nam để ca có tiết chạy được cả khi CI chạy cuối tuần.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T08:00:00+07:00'));
+    fetchAttendance.mockResolvedValue([]); // API đã xác nhận chưa có điểm danh
     handleSaveAttendance.mockResolvedValue({ success: true });
-    fetchScheduleTemplates.mockResolvedValue([]);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('hiện cảnh báo cấm thi của lớp chủ nhiệm khi vượt ngưỡng năm học', async () => {
+    useAuth.mockReturnValue(gvcnAuth);
+    fetchSchedulePageData.mockResolvedValue(makeScheduleWithToday());
+    fetchStudents.mockResolvedValue([]);
+    apiClient.mockResolvedValue([{ studentCode: 'HS01', studentName: 'Học sinh A', absentSessions: 46 }]);
+    renderPage();
+    expect(await screen.findByText(/Cảnh báo cấm thi/)).toBeVisible();
+    expect(screen.getByText('Học sinh A · 46 buổi')).toBeVisible();
+  });
+
+  it('đọc lại các mã vắng hiện tại và lịch sử, giữ trạng thái đi trễ', async () => {
+    useAuth.mockReturnValue(gvcnAuth);
+    fetchSchedulePageData.mockResolvedValue(makeScheduleWithToday());
+    const statuses = ['ABSENT', 'EXCUSED', 'UNEXCUSED', 'ABSENT_NO_PERMISSION', 'ABSENT_PERMISSION', 'LATE'];
+    const roster = statuses.map((_, index) => ({ student_code: `HS${index}`, full_name: `Học sinh ${index}` }));
+    fetchStudents.mockResolvedValue(roster);
+    fetchAttendance.mockResolvedValue(roster.map((student, index) => ({
+      ...student, status: statuses[index], late_minutes: statuses[index] === 'LATE' ? 7 : 0,
+    })));
+
+    const { unmount } = renderPage();
+    /**
+     * Đối chiếu các nút trạng thái và số phút đi trễ trước và sau khi tải lại.
+     * @returns {Promise<void>} Hoàn tất khi mọi dòng hiển thị đúng trạng thái đã lưu.
+     * @throws {Error} Khi thiếu dòng hoặc trạng thái hiển thị sai.
+     */
+    const assertStatuses = async () => {
+      const rows = await screen.findAllByRole('listitem');
+      expect(rows).toHaveLength(statuses.length);
+      rows.slice(0, -1).forEach((row) => {
+        expect(within(row).getByRole('button', { name: 'Vắng' })).toHaveAttribute('aria-pressed', 'true');
+      });
+      expect(within(rows.at(-1)).getByRole('button', { name: 'Đi trễ' })).toHaveAttribute('aria-pressed', 'true');
+      expect(within(rows.at(-1)).getByRole('spinbutton')).toHaveValue(7);
+    };
+    await assertStatuses();
+    fireEvent.click(screen.getByRole('button', { name: /Lưu Đầu giờ/i }));
+    await waitFor(() => expect(handleSaveAttendance).toHaveBeenCalledWith(expect.objectContaining({
+      entries: expect.arrayContaining([{ studentCode: 'HS0', studentName: 'Học sinh 0', status: 'absent', lateMinutes: 0 }]),
+    })));
+    unmount();
+    renderPage();
+    await assertStatuses();
+  });
+
+  it('khóa lưu khi không đọc được bản ghi điểm danh đã có', async () => {
+    useAuth.mockReturnValue(gvcnAuth);
+    fetchSchedulePageData.mockResolvedValue(makeScheduleWithToday());
+    fetchStudents.mockResolvedValue([{ student_code: 'HS001', full_name: 'Học sinh kiểm thử' }]);
+    fetchAttendance.mockRejectedValue(new Error('Không thể kết nối dữ liệu điểm danh.'));
+
+    renderPage();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể kết nối dữ liệu điểm danh.');
+    expect(screen.getByRole('button', { name: /Lưu Đầu giờ/i })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Có mặt' })).toBeNull();
   });
 
   // A. GVCN class lock — chip cố định, không có dropdown lớp học
@@ -114,18 +162,8 @@ describe('AttendancePage', () => {
 
   // B. Ngày có lịch học → hiển thị danh sách học sinh và nút lưu
   it('B. Ngày có lịch học: hiển thị học sinh và nút Lưu điểm danh enabled', async () => {
-    // Force today to be a weekday — if weekend, test skips gracefully
-    const dow = getTodayDayOfWeek();
-    if (dow === 0 || dow === 6) {
-      // Weekend: skip bằng cách dùng schedule có slot cho thứ 1
-      // Component dùng jsDay ngày hôm nay nên nếu cuối tuần sẽ không có slot
-      // Test vẫn pass khi no schedule
-      return;
-    }
-
     useAuth.mockReturnValue(gvcnAuth);
     fetchSchedulePageData.mockResolvedValue(makeScheduleWithToday());
-    fetchScheduleTemplates.mockResolvedValue(makeScheduleTemplatesWithToday());
     fetchStudents.mockResolvedValue([
       { student_code: 'HS001', full_name: 'Nguyễn Thị Ánh', class_name: '10A1' },
     ]);
@@ -158,12 +196,8 @@ describe('AttendancePage', () => {
 
   // D. Toggle trạng thái điểm danh — click nút "Vắng" → aria-pressed="true"
   it('D. Toggle trạng thái: click Vắng → button có aria-pressed=true', async () => {
-    const dow = getTodayDayOfWeek();
-    if (dow === 0 || dow === 6) return; // Cuối tuần: bỏ qua
-
     useAuth.mockReturnValue(gvcnAuth);
     fetchSchedulePageData.mockResolvedValue(makeScheduleWithToday());
-    fetchScheduleTemplates.mockResolvedValue(makeScheduleTemplatesWithToday());
     fetchStudents.mockResolvedValue([
       { student_code: 'HS001', full_name: 'Nguyễn Thị Ánh', class_name: '10A1' },
     ]);

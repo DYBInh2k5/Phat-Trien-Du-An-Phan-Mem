@@ -15,7 +15,8 @@
  * ==============================================================================
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import ListPager, { PAGE_SIZE } from '../../components/shared/ListPager.jsx';
+import { Fragment, useRef, useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../../api/client.js';
 import { exportToExcel } from '../../utils/exportEngine.js';
 
@@ -107,6 +108,10 @@ function SkeletonRow() {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Tra cứu nhật ký kiểm toán của BGH theo bộ lọc và trang đang chọn.
+ * @returns {JSX.Element} Bộ lọc, bảng nhật ký và thanh phân trang.
+ */
 export default function AuditLogsPage() {
   // ── Filter state ──────────────────────────────────────────────────────────
   const [filterAction,   setFilterAction]   = useState('');
@@ -116,6 +121,9 @@ export default function AuditLogsPage() {
   const [filterDateTo,   setFilterDateTo]   = useState('');
 
   // ── Data state ────────────────────────────────────────────────────────────
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const requestId = useRef(0);
   const [logs,    setLogs]    = useState([]);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState(null);
@@ -128,6 +136,7 @@ export default function AuditLogsPage() {
    * API đã yêu cầu role BGH (server trả 403 nếu không phải BGH).
    */
   const fetchLogs = useCallback(async () => {
+    const current = ++requestId.current;
     setLoading(true);
     setError(null);
     try {
@@ -138,26 +147,39 @@ export default function AuditLogsPage() {
       if (filterDateFrom) params.set('dateFrom',  filterDateFrom);
       if (filterDateTo)   params.set('dateTo',    filterDateTo);
 
+      params.set('page', page);
       const qs = params.toString();
       const res = await apiClient(`/audit-logs${qs ? '?' + qs : ''}`);
       // Backend trả { success, count, data }
       const data = res?.data ?? (Array.isArray(res) ? res : []);
+      if (current !== requestId.current) return;
+      setTotal(res.total ?? data.length);
+      if (!data.length && page > 1) setPage(1);
       setLogs(data);
     } catch (err) {
-      setError(err.message || 'Không thể tải nhật ký kiểm toán.');
+      if (current === requestId.current) setError(err.message || 'Không thể tải nhật ký kiểm toán.');
     } finally {
-      setLoading(false);
+      if (current === requestId.current) setLoading(false);
     }
-  }, [filterAction, filterUsername, filterEntity, filterDateFrom, filterDateTo]);
+  }, [page, filterAction, filterUsername, filterEntity, filterDateFrom, filterDateTo]);
 
   useEffect(() => { fetchLogs(); }, [fetchLogs]);
 
   /**
    * Xuất danh sách nhật ký hiện tại ra file Excel.
    */
-  function handleExport() {
+  async function handleExport() {
+    const params = new URLSearchParams({ action: filterAction, user: filterUsername, entity: filterEntity,
+      dateFrom: filterDateFrom, dateTo: filterDateTo });
+    let exportLogs;
+    try {
+      exportLogs = (await apiClient('/audit-logs?' + params)).data;
+    } catch (err) {
+      setError(err.message || 'Không xuất được nhật ký.');
+      return;
+    }
     const headers = ['ID', 'Thời gian', 'Hành động', 'Người thực hiện', 'Vai trò', 'Thực thể', 'ID thực thể', 'Giá trị cũ', 'Giá trị mới', 'Địa chỉ IP'];
-    const rows = logs.map(log => [
+    const rows = exportLogs.map(log => [
       log.id,
       formatDateTime(log.timestamp),
       log.action,
@@ -172,7 +194,12 @@ export default function AuditLogsPage() {
     exportToExcel('NhatKy_KiemToan_HTQLLH', 'AuditLogs', headers, rows);
   }
 
+  /**
+   * Xóa toàn bộ bộ lọc và quay lại trang nhật ký đầu tiên.
+   * @returns {void}
+   */
   function resetFilters() {
+    setPage(1);
     setFilterAction(''); setFilterUsername(''); setFilterEntity('');
     setFilterDateFrom(''); setFilterDateTo('');
   }
@@ -212,7 +239,7 @@ export default function AuditLogsPage() {
           {/* Lọc theo hành động */}
           <div className="flex flex-col gap-1">
             <label className="text-label-sm font-medium text-[#334155]">Hành động</label>
-            <select value={filterAction} onChange={e => setFilterAction(e.target.value)} className={inputCls}>
+            <select value={filterAction} onChange={e => { setFilterAction(e.target.value); setPage(1); }} className={inputCls}>
               {ACTION_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </div>
@@ -220,7 +247,7 @@ export default function AuditLogsPage() {
           {/* Lọc theo username */}
           <div className="flex flex-col gap-1">
             <label className="text-label-sm font-medium text-[#334155]">Người thực hiện</label>
-            <input type="text" value={filterUsername} onChange={e => setFilterUsername(e.target.value)}
+            <input type="text" value={filterUsername} onChange={e => { setFilterUsername(e.target.value); setPage(1); }}
               placeholder="VD: admin, teacher1..."
               className={`${inputCls} w-44`} />
           </div>
@@ -228,7 +255,7 @@ export default function AuditLogsPage() {
           {/* Lọc theo thực thể */}
           <div className="flex flex-col gap-1">
             <label className="text-label-sm font-medium text-[#334155]">Thực thể</label>
-            <input type="text" value={filterEntity} onChange={e => setFilterEntity(e.target.value)}
+            <input type="text" value={filterEntity} onChange={e => { setFilterEntity(e.target.value); setPage(1); }}
               placeholder="VD: students, grade_books..."
               className={`${inputCls} w-44`} />
           </div>
@@ -236,11 +263,11 @@ export default function AuditLogsPage() {
           {/* Lọc theo khoảng ngày */}
           <div className="flex flex-col gap-1">
             <label className="text-label-sm font-medium text-[#334155]">Từ ngày</label>
-            <input type="date" value={filterDateFrom} onChange={e => setFilterDateFrom(e.target.value)} className={inputCls} />
+            <input type="date" value={filterDateFrom} onChange={e => { setFilterDateFrom(e.target.value); setPage(1); }} className={inputCls} />
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-label-sm font-medium text-[#334155]">Đến ngày</label>
-            <input type="date" value={filterDateTo} onChange={e => setFilterDateTo(e.target.value)} className={inputCls} />
+            <input type="date" value={filterDateTo} onChange={e => { setFilterDateTo(e.target.value); setPage(1); }} className={inputCls} />
           </div>
 
           {/* Nút xóa bộ lọc */}
@@ -254,7 +281,7 @@ export default function AuditLogsPage() {
 
           {/* Số bản ghi */}
           <span className="ml-auto text-label-sm text-[#94a3b8] self-end pb-2">
-            {loading ? 'Đang tải...' : `${logs.length} bản ghi`}
+            {loading ? 'Đang tải...' : `${total} bản ghi`}
           </span>
         </div>
       </div>
@@ -298,10 +325,10 @@ export default function AuditLogsPage() {
                 </tr>
               ) : (
                 logs.map((log, idx) => (
-                  <>
-                    <tr key={log.id ?? idx}
+                  <Fragment key={log.id ?? idx}>
+                    <tr
                       className={`hover:bg-[#fafafa] transition-colors ${expandedId === (log.id ?? idx) ? 'bg-[#fffbeb]' : ''}`}>
-                      <td className="px-4 py-3 text-[#94a3b8] font-mono text-[11px]">{idx + 1}</td>
+                      <td className="px-4 py-3 text-[#94a3b8] font-mono text-[11px]">{(page - 1) * PAGE_SIZE + idx + 1}</td>
                       <td className="px-4 py-3 whitespace-nowrap text-[#334155] font-mono text-[11px]">
                         {formatDateTime(log.timestamp)}
                       </td>
@@ -370,7 +397,7 @@ export default function AuditLogsPage() {
                         </td>
                       </tr>
                     )}
-                  </>
+                  </Fragment>
                 ))
               )}
             </tbody>
@@ -378,13 +405,7 @@ export default function AuditLogsPage() {
         </div>
       </div>
 
-      {/* ── Footer info ── */}
-      {!loading && logs.length > 0 && (
-        <p className="text-label-sm text-[#94a3b8] text-center">
-          Hiển thị {logs.length} bản ghi nhật ký gần nhất · Dữ liệu được ghi vào bảng{' '}
-          <span className="font-mono font-semibold text-[#475569]">audit_logs</span> (PostgreSQL Table 18)
-        </p>
-      )}
+      {!loading && !error && <ListPager page={page} total={total} onChange={setPage} />}
     </div>
   );
 }

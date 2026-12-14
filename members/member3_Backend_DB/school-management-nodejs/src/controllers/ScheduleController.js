@@ -7,6 +7,7 @@
  * Kiến trúc: Clean Architecture - Tầng Giao Tiếp Ngoại Vi (Interface Adapters)
  * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
  * Ngày cập nhật: 02/12/2026 (PBI-75: Chuyển sang Instance Class + Constructor DI)
+ * Cập nhật 13/12/2026, Nhóm HTQLLH / Codex: cấp lịch tuần đúng lớp hoặc tài khoản giáo viên.
  * ==============================================================================
  */
 
@@ -34,14 +35,6 @@ export class ScheduleController {
       const role = req.user?.role;
       const { classId, weekStart } = req.query;
 
-      // HS và PH tra cứu qua /api/student/schedule, không dùng API quản trị TKB
-      if (role === 'HS' || role === 'PH') {
-        return res.status(403).json({
-          success: false,
-          message: 'Bạn không có quyền truy cập dữ liệu thời khóa biểu quản trị.',
-        });
-      }
-
       if (!weekStart) {
         return res.status(400).json({
           success: false,
@@ -49,48 +42,40 @@ export class ScheduleController {
         });
       }
 
-      // GVBM (GV): chỉ trả về lịch giảng dạy của chính giáo viên đó (liên thông teaching_assignments)
+      // Tài khoản được phân công quyết định phạm vi, kể cả khi môn dạy thay đổi.
       if (role === 'GV') {
-        const data = await this.scheduleService.getTeacherSchedulePageData(
-          req.user?.name || req.user?.fullName || req.user?.username,
-          weekStart,
-          req.user?.id
-        );
+        const data = await this.scheduleService.getTeacherSchedulePageData(req.user.id, weekStart);
         return res.json({ success: true, ...data });
       }
 
-      // GVCN: chỉ được xem thời khóa biểu lớp mình chủ nhiệm
-      let targetClassId = classId;
-      if (role === 'GVCN') {
-        const ownedClass = req.gvcnClassName && req.gvcnClassName !== '__NO_CLASS__'
-          ? req.gvcnClassName
-          : req.user?.className;
-        if (!ownedClass) {
+      if (role !== 'BGH') {
+        // Lớp được xác định từ hồ sơ mà middleware đã xác minh, không dùng lớp do khách tự khai.
+        const ownedClass = role === 'HS' ? req.ownStudent?.class_name
+          : role === 'PH' ? req.parentStudent?.className
+            : role === 'GVCN' ? req.gvcnClassName : null;
+        if (!ownedClass || ownedClass === '__NO_CLASS__') {
           return res.status(403).json({
             success: false,
-            message: 'Tài khoản GVCN chưa được phân công lớp chủ nhiệm.',
+            message: 'Tài khoản chưa được cấp quyền xem thời khóa biểu của lớp.',
           });
         }
         if (classId && classId !== ownedClass) {
           return res.status(403).json({
             success: false,
-            message: `GVCN chỉ được xem thời khóa biểu lớp ${ownedClass}.`,
+            message: `Bạn chỉ được xem thời khóa biểu lớp ${ownedClass}.`,
           });
         }
-        targetClassId = ownedClass;
+        const data = await this.scheduleService.getClassSchedulePageData(ownedClass, weekStart);
+        return res.json({ success: true, ...data });
       }
 
-      if (!targetClassId) {
+      if (!classId) {
         return res.status(400).json({
           success: false,
           message: 'Thiếu tham số classId hoặc weekStart',
         });
       }
-      const data = await this.scheduleService.getSchedulePageData(targetClassId, weekStart);
-      if (role === 'GVCN') {
-        // Không trả lịch các lớp khác qua allWeekSlots cho GVCN
-        data.allWeekSlots = data.slots;
-      }
+      const data = await this.scheduleService.getSchedulePageData(classId, weekStart);
       return res.json({ success: true, ...data });
     } catch (err) {
       console.error('[ScheduleController] getSchedulePageData error:', err);
@@ -106,16 +91,19 @@ export class ScheduleController {
    */
   async saveSlot(req, res) {
     try {
-      const { classId, weekStart, dayOfWeek, period, subjectName, teacherName, room } = req.body ?? {};
-      if (!classId || !weekStart || !dayOfWeek || !period || !subjectName || !teacherName || !room) {
+      const { classId, weekStart, dayOfWeek, period, subjectName, teacherName, teacherUserId, room } = req.body ?? {};
+      if (!classId || !weekStart || !dayOfWeek || !period || !subjectName || (!teacherUserId && !teacherName) || !room) {
         return res.status(400).json({
           success: false,
-          message: 'Thiếu thông tin bắt buộc: classId, weekStart, dayOfWeek, period, subjectName, teacherName, room',
+          message: 'Vui lòng chọn lớp, tuần, ngày, tiết, môn, tài khoản giáo viên và phòng học.',
         });
       }
       const saved = await this.scheduleService.saveSlot(req.body);
       return res.json({ success: true, data: saved });
     } catch (err) {
+      if (err.code === 'INVALID_SCHEDULE_TEACHER') {
+        return res.status(400).json({ success: false, message: err.message });
+      }
       if (err.code === 'CONFLICT_409') {
         return res.status(409).json({
           success:   false,
@@ -186,12 +174,9 @@ export class ScheduleController {
         return res.json({ success: true, templates, className: ownClass, scope: 'STUDENT' });
       }
 
-      // GVBM (GV): chỉ trả về các tiết do chính giáo viên này giảng dạy (liên thông teaching_assignments)
+      // Các luồng còn đọc lịch mẫu cũng chỉ nhận tiết của đúng tài khoản.
       if (role === 'GV') {
-        const templates = await this.scheduleService.getTemplatesByTeacher(
-          req.user?.name || req.user?.fullName || req.user?.username,
-          req.user?.id
-        );
+        const templates = await this.scheduleService.getTemplatesByTeacher(req.user.id);
         return res.json({ success: true, templates, scope: 'TEACHER' });
       }
 

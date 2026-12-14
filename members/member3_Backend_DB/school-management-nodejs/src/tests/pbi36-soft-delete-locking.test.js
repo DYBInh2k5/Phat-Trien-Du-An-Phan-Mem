@@ -7,17 +7,30 @@
  * Kiến trúc: Clean Architecture - Unit Test Suite
  * Tác giả: Võ Duy Bình (PM & Lead BA)
  * Ngày tạo: 04/12/2026
+ * Cập nhật: Nhóm HTQLLH / Codex, 13/12/2026, cô lập dữ liệu cho các ca unit test.
  * ==============================================================================
  */
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
+import { pool } from '../config/db.js';
 import { StudentRepository, normalizeStudentStatus } from '../repositories/StudentRepository.js';
 import { StudentService } from '../services/StudentService.js';
 import { StudentController } from '../controllers/StudentController.js';
 
+/**
+ * Chọn kho nhớ dự phòng vốn có của repository cho ca unit test hiện tại.
+ * @param {import('node:test').TestContext} context - Phiên kiểm thử tự khôi phục truy vấn khi kết thúc ca.
+ * @returns {void}
+ */
+function useInMemoryStudents(context) {
+  // Thay điểm vào PostgreSQL trong ca này để thao tác xóa/sửa chỉ dùng dữ liệu mẫu trong bộ nhớ.
+  context.mock.method(pool, 'query', async () => null);
+}
+
 describe('PBI-36: Soft Delete & Optimistic Locking Tests', () => {
-  test('Soft Delete ẩn học sinh khỏi findAll/findById nhưng vẫn khôi phục được qua restoreById', async () => {
+  test('Soft Delete ẩn học sinh khỏi findAll/findById nhưng vẫn khôi phục được qua restoreById', async (context) => {
+    useInMemoryStudents(context);
     const repo = new StudentRepository();
     const before = await repo.findById('HS005');
     assert.ok(before, 'HS005 phải tồn tại trước khi xóa mềm');
@@ -40,7 +53,8 @@ describe('PBI-36: Soft Delete & Optimistic Locking Tests', () => {
     assert.ok(afterRestore, 'HS005 phải tìm thấy lại sau khi khôi phục');
   });
 
-  test('Optimistic Locking cho phép update khi đúng version và chặn 409 khi version cũ', async () => {
+  test('Optimistic Locking cho phép update khi đúng version và chặn 409 khi version cũ', async (context) => {
+    useInMemoryStudents(context);
     const repo = new StudentRepository();
     const current = await repo.findById('HS004');
     const v1 = current.version || 1;
@@ -136,7 +150,8 @@ describe('PBI-36: Soft Delete & Optimistic Locking Tests', () => {
     assert.deepStrictEqual(jsonBody.data, mockStudent);
   });
 
-  test('StudentRepository chuẩn hóa status chữ thường ("inactive"/"active") thành IN HOA ("INACTIVE"/"ACTIVE") và lọc chính xác', async () => {
+  test('StudentRepository chuẩn hóa status chữ thường ("inactive"/"active") thành IN HOA ("INACTIVE"/"ACTIVE") và lọc chính xác', async (context) => {
+    useInMemoryStudents(context);
     assert.strictEqual(normalizeStudentStatus('inactive'), 'INACTIVE');
     assert.strictEqual(normalizeStudentStatus('NghiHoc'), 'INACTIVE');
     assert.strictEqual(normalizeStudentStatus('active'), 'ACTIVE');

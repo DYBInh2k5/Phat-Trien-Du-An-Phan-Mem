@@ -23,7 +23,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'htqllh-secret-key-2025';
  * @param {Object} deps.userRepo - Kho dữ liệu người dùng (có phương thức findAuthStateById)
  * @returns {import('express').RequestHandler} Middleware Express xác thực phiên đăng nhập
  */
-export function createAuthenticateToken({ userRepo }) {
+export function createAuthenticateToken({ userRepo, parentScope }) {
   return async function authenticateToken(req, res, next) {
     const authHeader = req.headers['authorization'];
     const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
@@ -41,7 +41,7 @@ export function createAuthenticateToken({ userRepo }) {
 
     try {
       const state = await userRepo.findAuthStateById(decoded.id);
-      if (!state || state.token_version !== (decoded.tv ?? 0)) {
+      if (!state || state.is_active === false || state.token_version !== (decoded.tv ?? 0)) {
         return res.status(401).json({
           success: false,
           message: 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.',
@@ -49,6 +49,8 @@ export function createAuthenticateToken({ userRepo }) {
         });
       }
       req.user = decoded;
+      // Cập nhật 12/12/2026: kiểm tra lại quan hệ PH trên từng request.
+      if (decoded.role === 'PH' && parentScope) return await parentScope(req, res, next);
       return next();
     } catch (err) {
       console.error('[authMiddleware] Lỗi kiểm tra phiên:', err.message);

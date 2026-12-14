@@ -220,21 +220,26 @@ QA/QC Testing Lead: **Nguyễn Minh Quốc Bảo (Member 5 - Tester)**
 ### 6.1. Tra cứu vết sửa đổi dữ liệu (Get Audit Logs)
 - **Endpoint**: `GET /api/audit-logs`
 - **Headers**: `Authorization: Bearer <token>`
-- **Quyền hạn**: Chỉ dành riêng cho `ROLE_ADMIN`
-- **Query Params**: `?action=GRADE_UPDATE&user=gv_toan&limit=50`
-- **Response 200 OK**:
+- **Quyền hạn**: Chỉ dành cho BGH (`BGH`)
+- `page` bắt đầu từ 1, với 20 bản ghi mỗi trang. API lọc toàn bộ kết quả trước khi phân trang.
+- Bộ lọc tùy chọn gồm `action`, `user`, `entity`, `dateFrom` và `dateTo`. Hai tham số ngày dùng định dạng `YYYY-MM-DD`.
+- Ví dụ `GET /api/audit-logs?page=1&action=UPDATE_GRADE&user=gv_toan`.
+- Phản hồi phân trang trả `count` cho số bản ghi trong trang và `total` cho tổng số bản ghi phù hợp. Khi bỏ `page`, API trả tối đa 100 bản ghi gần nhất với `count`.
+
+Ví dụ phản hồi HTTP 200 khi có tham số `page`
 ```json
 {
   "success": true,
+  "count": 1,
   "total": 1,
   "data": [
     {
       "id": 104,
       "timestamp": "2026-10-10T10:15:30.123Z",
-      "user": "gv_toan",
-      "role": "ROLE_SUBJECT_TEACHER",
-      "action": "GRADE_UPDATE",
-      "entity": "GradeBook",
+      "username": "gv_toan",
+      "role": "GV",
+      "action": "UPDATE_GRADE",
+      "entity": "grade_books",
       "entityId": "HS001_TOAN",
       "previousValue": "8.0",
       "newValue": "9.0",
@@ -257,3 +262,15 @@ QA/QC Testing Lead: **Nguyễn Minh Quốc Bảo (Member 5 - Tester)**
 | **Rèn luyện (TT22)** | `GET/POST/PUT/DELETE /api/conduct-records` | `BGH`, `GVCN`, `PH` (read) | Nhật ký Khen thưởng / Vi phạm làm căn cứ xếp loại Hạnh kiểm (`PBI-60`) |
 | **Thông báo** | `PATCH /api/notifications/read-all`, `POST /api/notifications/broadcast` | Authenticated / `BGH` | Đánh dấu đã đọc tất cả & BGH Broadcast theo Khối/Lớp/Vai trò (`PBI-61`) |
 | **Học phí SePay QR** | `POST /api/tuition/:id/checkout`, `GET /api/tuition/payments/:orderCode/status`, `POST /api/tuition/webhook`, `GET /api/tuition/sandbox-scan` | `BGH`, `PH`, `HS` / Webhook | Sinh mã **SePay QR** (`https://qr.sepay.vn/img`), đối soát Webhook SePay/payOS HMAC-SHA256 & Sandbox (`PBI-76`, `PBI-38`) |
+
+## 8. Học kỳ và thống kê dashboard
+
+| Method và endpoint | Quyền | Dữ liệu |
+| --- | --- | --- |
+| `GET /api/academic-terms` | Đã đăng nhập | Danh mục kỳ học trong `data`, sắp xếp theo ngày bắt đầu mới nhất |
+| `GET /api/terms/active` | Đã đăng nhập | Kỳ hiện hành trong `data` hoặc HTTP 404 khi chưa có kỳ hiện hành |
+| `POST /api/academic-terms`, `PUT /api/academic-terms/:id` | BGH | Tạo hoặc chỉnh sửa theo `schoolYear`, `semester`, `label`, `startDate` và `endDate` |
+| `PUT /api/academic-terms/:id/activate` | BGH | Kích hoạt kỳ đã chọn và đóng kỳ hiện hành trước đó trong cùng giao dịch |
+| `GET /api/dashboard/analytics` | BGH, GVCN, GVBM | Nhận cặp tham số `schoolYear` và `semester` hoặc dùng kỳ hiện hành. Trả xu hướng chuyên cần, thông báo và hoạt động gần đây theo quyền truy cập |
+
+Tỉ lệ chuyên cần `rate` là số phần trăm từ 0 đến 100 hoặc `null` cho tuần chưa ghi nhận. `feeCollectionTrend` có dữ liệu học phí theo tháng cho BGH và là danh sách rỗng cho giáo viên.

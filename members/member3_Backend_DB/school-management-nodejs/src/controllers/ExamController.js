@@ -52,6 +52,7 @@ export class ExamController {
    * @returns {Promise<Array<string>>} Danh sách tên lớp (rỗng nếu chưa liên kết con em)
    */
   async resolveParentClassNames(req) {
+    if (req.parentStudent) return [req.parentStudent.className].filter(Boolean);
     const children = await this.studentService.getLinkedStudents(req.user?.id);
     // Loại bỏ trùng lặp + giá trị rỗng trước khi dùng làm điều kiện lọc
     const classNames = [...new Set(

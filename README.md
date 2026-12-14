@@ -15,7 +15,7 @@ CƠ CHẾ ĐỒNG BỘ: DUAL-REMOTE PUSH (1 LỆNH PUSH CẬP NHẬT CẢ GITHUB
 BẢNG JIRA KANBAN BOARD: https://reputyze-team-vx3aseym.atlassian.net/jira/software/projects/KAN/boards/2
 KHÔNG GIAN DỰ ÁN CLICKUP: https://app.clickup.com/1100320000025585/v/s/1100320000109903
 BẢN SLIDE TRỰC TUYẾN CANVA: https://www.canva.com/d/75iOEEpReWqgOuN
-THỜI ĐIỂM TIẾN ĐỘ HIỆN TẠI: 13/12/2026 (TUẦN 15 / HOÀN THIỆN FRONTEND PR — DUYỆT/TỪ CHỐI THANH TOÁN HỌC PHÍ G13, TỔNG KẾT CẢ NĂM TT22, ĐƠN PHÚC KHẢO, TÍNH LẠI GPA, KẾT CHUYỂN LÊN LỚP BGH, CẤU HÌNH ESLINT 9 PBI-79 (0 ERRORS), ĐỒNG BỘ PACKAGE.JSON THEO UPSTREAM/MAIN, VITEST 19/19 PASS & VITE BUILD PASS — PUSH GITHUB (Osutsuki93/pr/my-contributions))
+THỜI ĐIỂM TIẾN ĐỘ HIỆN TẠI: 14/12/2026 (TUẦN 15 / HOÀN THIỆN TOÀN DIỆN — ĐÃ MERGE PR #86, #87, #91: QUẢN LÝ LỊCH THI PBI-83, PHÂN CÔNG GIẢNG DẠY PBI-95, TKB HS/PH PBI-96, PROFILE AVATAR PBI-100, HỒ SƠ HS/LỚP PBI-105, PHỤ HUYNH–HỌC SINH, THỐNG KÊ CHUYÊN CẦN THEO NGÀY, ĐỒNG BỘ HỌC KỲ, ESLINT PBI-79, DUYỆT THANH TOÁN BGH G13 & TỔNG KẾT TT22 — PUSH GITHUB (DYBInh2k5) & BITBUCKET)
 ================================================================================
 ```
 
@@ -107,7 +107,7 @@ THỜI ĐIỂM TIẾN ĐỘ HIỆN TẠI: 13/12/2026 (TUẦN 15 / HOÀN THIỆN 
 - [docs/project2_specs.md](docs/project2_specs.md): Đặc tả yêu cầu kỹ thuật đồ án môn học.
 
 ### 5.3 Hồ Sơ Phân Tích & Tiến Độ 15 Tuần (BrainStorm/)
-- [timeline.md](timeline.md): Tiến độ & Lộ trình thực hiện dự án 15 tuần (Bắt đầu từ 14/09/2026, thời điểm hiện tại: 14/11/2026 - Chính thức bước vào Tuần 10: Tích hợp hệ thống & An ninh OWASP).
+- [timeline.md](timeline.md) theo dõi tiến độ dự án 15 tuần, bắt đầu từ 14/09/2026.
 - [USE_CASES.md](USE_CASES.md): Tài liệu tổng hợp đặc tả chi tiết 43 Use Cases cho 5 nhóm tác nhân.
 - [BrainStorm/Week1 TL SRS .md](BrainStorm/Week1%20TL%20SRS%20.md): Tuần 1 - Tài liệu Phân tích Yêu cầu Phần mềm (SRS IEEE 830), Ma trận RBAC, Rules & NFRs.
 - [BrainStorm/Week2 UXUI .md](BrainStorm/Week2%20UXUI%20.md): Tuần 2 - Chuyên đề Nghiên cứu UI/UX (Design System, Tailwind CSS, 8 Wireframes phân hệ).
@@ -121,7 +121,7 @@ THỜI ĐIỂM TIẾN ĐỘ HIỆN TẠI: 13/12/2026 (TUẦN 15 / HOÀN THIỆN 
 - [BrainStorm/Week10.md](BrainStorm/Week10.md): Tuần 10 - Tích hợp Toàn Hệ Thống, Kiểm thử Bảo mật & Phòng thủ Lỗ hổng OWASP Top 10 (Security Hardening, Rate Limiting, Helmet Headers, Chống SQLi & BOLA, 400/400 Tests PASS 100%). *(Đã hoàn thành xuất sắc)*
 - [BrainStorm/Week11.md](BrainStorm/Week11.md): Tuần 11 - Tối ưu hóa Hiệu năng, Đóng học phí VietQR Phụ huynh, Kiểm toán RBAC 5 Roles, Cổng đăng nhập Enterprise SSO, Triển khai Vercel Live & Neon DB 100% dữ liệu. *(Đã hoàn thành xuất sắc)*
 - [BrainStorm/Week12.md](BrainStorm/Week12.md): Tuần 12 - Đóng gói Docker, Docker Compose & Tự động hóa CI/CD GitHub Actions.
-- [BrainStorm/Week13.md](BrainStorm/Week13.md): Tuần 13 - Báo cáo Thẩm định Kỹ thuật & Nghiệm thu Người dùng UAT Toàn diện (43 Use Cases).
+- Báo cáo Tuần 13 ghi kết quả đối chiếu mã nguồn và Jira ngày 13/12/2026. Sau rà soát 17 task của Huỳnh Trung Tính, 14 task ở In Review và 3 task ở In Progress. [BrainStorm/Week13.md](BrainStorm/Week13.md#kết-quả-rà-soát-jira-và-chuẩn-bị-pull-request)
 - [BrainStorm/Week14.md](BrainStorm/Week14.md): Tuần 14 - Đóng gói Bản phát hành Release v1.0.0 & Cẩm nang Hướng dẫn Sử dụng.
 - [BrainStorm/Week15.md](BrainStorm/Week15.md): Tuần 15 - Tổng kết Toàn diện Dự án, Kịch bản Thuyết trình Đồ án & Đánh giá KPI 5 Thành viên.
   - PBI-75 (KAN-192) đã hoàn tất refactor Clean Architecture ở backend, bao gồm lịch thi, nhật ký rèn luyện và kiểm thử hồi quy qua Dependency Injection.
@@ -139,8 +139,8 @@ THỜI ĐIỂM TIẾN ĐỘ HIỆN TẠI: 13/12/2026 (TUẦN 15 / HOÀN THIỆN 
 - [CHUYENDE/Chuyên đề 8 Testing.docx](CHUYENDE/Chuy%C3%AAn%20%C4%91%E1%BB%81%208%20Testing.docx): Chuyên đề 8 - Nghiên cứu và triển khai chiến lược kiểm thử phần mềm & QA (Unit, Integration, Security, UAT).
 
 ### 5.5 Cơ Sở Dữ Liệu & Mô Hình Dữ Liệu (database/)
-- [database/schema.sql](database/schema.sql): Tập lệnh DDL khởi tạo toàn bộ 8 bảng CSDL PostgreSQL 3NF, ràng buộc toàn vẹn và chỉ mục.
-- [database/ERD.md](database/ERD.md): Sơ đồ thực thể quan hệ ERD Mermaid & Từ điển dữ liệu Data Dictionary chi tiết 8 bảng.
+- PostgreSQL dùng một tập lệnh lược đồ gồm phần vận hành `public` và phần mở rộng `v2_enterprise`. Phần `public` có danh mục học kỳ, chỉ mục bảo đảm tối đa một kỳ hiện hành và dữ liệu mẫu có thể nạp lại. [database/schema.sql](database/schema.sql)
+- Sơ đồ ERD, từ điển dữ liệu và ghi chú đối chiếu giữa lược đồ trong repo và PostgreSQL local. [database/ERD.md](database/ERD.md)
 - [members/member3_Backend_DB/POSTGRESQL_GUIDE.md](members/member3_Backend_DB/POSTGRESQL_GUIDE.md): Cẩm nang toàn diện quản trị, tối ưu hóa và vận hành CSDL PostgreSQL.
 - [docs/HUONG_DAN_KET_NOI_POSTGRESQL_EXTENSION.md](docs/HUONG_DAN_KET_NOI_POSTGRESQL_EXTENSION.md): Cẩm nang hướng dẫn kết nối và sử dụng PostgreSQL Extension trên IDE, thao tác xem bảng và truy vấn dữ liệu.
 

@@ -1,6 +1,6 @@
 /**
  * Quy trình phúc khảo và giao dịch PostgreSQL, tầng Data Access.
- * Tác giả: Nhóm HTQLLH / Codex. Cập nhật 12/12/2026.
+ * Tác giả: Nhóm HTQLLH / Codex. Cập nhật 13/12/2026.
  */
 import { pool } from '../config/db.js';
 import { normalizeGradeSemester, normalizeSubjectKey } from '../domain/gradeIdentity.js';
@@ -166,12 +166,14 @@ export class GradeReviewWorkflowRepository {
       );
       if (!campaign) rejectReview(409, 'Đợt phúc khảo đã đóng hoặc chưa đến thời gian nhận đơn.');
       const { rows: [grade] } = await db.query(
-        `SELECT gb.*, s.name AS catalog_name, s.evaluation_mode FROM grade_books gb
+        `SELECT gb.*, s.name AS catalog_name, s.evaluation_mode, origin.grader_user_id AS original_grader_id
+         FROM grade_books gb
          LEFT JOIN LATERAL (
            SELECT name, evaluation_mode FROM subjects WHERE code = gb.subject_name OR name = gb.subject_name
            ORDER BY (code = gb.subject_name) DESC, id LIMIT 1
          ) s ON TRUE
-         WHERE gb.id = $1 AND gb.student_code = $2 AND gb.deleted_at IS NULL`, [data.gradeId, studentCode],
+         LEFT JOIN grade_score_origins origin ON origin.grade_id = gb.id AND origin.score_field = $3
+         WHERE gb.id = $1 AND gb.student_code = $2 AND gb.deleted_at IS NULL`, [data.gradeId, studentCode, data.scoreField],
       );
       const subjectKey = normalizeSubjectKey(grade?.catalog_name || grade?.subject_name);
       const subjectName = campaign.subject_names.find((name) => normalizeSubjectKey(name) === subjectKey);
@@ -185,11 +187,11 @@ export class GradeReviewWorkflowRepository {
       const { rows: [request] } = await db.query(
         `INSERT INTO grade_review_requests
           (campaign_id, grade_id, score_field, student_user_id, student_code, subject_name,
-           semester, school_year, reason, current_score, expected_score, workflow_state)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'PENDING')
+           semester, school_year, reason, current_score, expected_score, original_grader_id, workflow_state)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'PENDING')
          ON CONFLICT (grade_id, score_field) WHERE campaign_id IS NOT NULL DO NOTHING RETURNING id, workflow_state`,
         [campaign.id, grade.id, data.scoreField, user.id, studentCode, subjectName,
-          semester, grade.school_year, reason, grade[data.scoreField], expected],
+          semester, grade.school_year, reason, grade[data.scoreField], expected, grade.original_grader_id],
       );
       if (!request) rejectReview(409, 'Đầu điểm này đã được gửi phúc khảo.');
       return request;
@@ -206,8 +208,10 @@ export class GradeReviewWorkflowRepository {
     if (['GV', 'GVCN'].includes(user.role)) {
       const { rows } = await pool.query(
         `SELECT id, subject_name, semester, school_year, score_field, anonymized_work,
-                workflow_state, proposed_score, grading_note, created_at
-         FROM grade_review_requests WHERE grader_id = $1 ORDER BY id DESC`, [user.id],
+                workflow_state, proposed_score, grading_note, created_at,
+                grader_id = $1 AS "canGrade",
+                reviewer_user_id = $1 AND grader_id <> $1 AND original_grader_id <> $1 AS "canDecide"
+         FROM grade_review_requests WHERE grader_id = $1 OR reviewer_user_id = $1 ORDER BY id DESC`, [user.id],
       );
       return rows;
     }
@@ -215,13 +219,17 @@ export class GradeReviewWorkflowRepository {
       `SELECT r.id,r.campaign_id,r.student_code,r.subject_name,r.semester,r.school_year,r.score_field,
               r.reason,r.current_score,r.expected_score,r.proposed_score,r.final_score,r.grading_note,
               r.reviewer_note,r.reviewed_by,r.anonymized_work,r.workflow_state,
+              origin.grader_user_id AS original_grader_id, origin.grader_name AS original_grader_name,
+              origin.grader_username AS original_grader_username,
               COALESCE(r.workflow_state,r.status) AS display_state,c.title AS campaign_title
        FROM grade_review_requests r LEFT JOIN grade_review_campaigns c ON c.id = r.campaign_id
+       LEFT JOIN grade_score_origins origin ON $1::boolean AND origin.grade_id = r.grade_id AND origin.score_field = r.score_field
        WHERE $1::boolean OR r.student_user_id = $2 OR (r.student_user_id IS NULL AND r.student_code = $3)
        ORDER BY r.id DESC`, [user.role === 'BGH', user.id, studentCode],
     );
     if (user.role === 'BGH') return rows;
-    return rows.map(({ student_code, anonymized_work, proposed_score, grading_note, ...row }) => ({
+    return rows.map(({ student_code, anonymized_work, proposed_score, grading_note,
+      original_grader_id, original_grader_name, original_grader_username, ...row }) => ({
       ...row,
       ...(row.display_state === 'COMPLETED' ? { proposed_score, grading_note } : {}),
     }));
@@ -238,41 +246,64 @@ export class GradeReviewWorkflowRepository {
   async advance(id, user, data) {
     return this.transaction(async (db) => {
       const { rows: [row] } = await db.query(
-        `SELECT r.* FROM grade_review_requests r
-         JOIN grade_review_campaigns c ON c.id = r.campaign_id WHERE r.id = $1 FOR UPDATE OF r`, [id],
+        `SELECT r.*, origin.grader_user_id AS verified_original_grader_id FROM grade_review_requests r
+         JOIN grade_review_campaigns c ON c.id = r.campaign_id
+         LEFT JOIN grade_score_origins origin ON origin.grade_id = r.grade_id AND origin.score_field = r.score_field
+         WHERE r.id = $1 FOR UPDATE OF r`, [id],
       );
       if (!row) rejectReview(404, 'Không tìm thấy đơn thuộc đợt phúc khảo.');
-      const allowed = data.action === 'grade'
-        ? ['GV', 'GVCN'].includes(user.role) && Number(row.grader_id) === Number(user.id)
-        : user.role === 'BGH';
+      const isTeacher = ['GV', 'GVCN'].includes(user.role);
+      const isGrader = isTeacher && Number(row.grader_id) === Number(user.id);
+      // Giáo viên quyết định phải được giao đúng đơn và độc lập với cả hai người chấm.
+      const independentReviewer = isTeacher && Number(row.reviewer_user_id) === Number(user.id)
+        && !isGrader && Number(row.original_grader_id) !== Number(user.id);
+      const allowed = data.action === 'grade' ? isGrader
+        : user.role === 'BGH' || (independentReviewer && ['publish', 'reject'].includes(data.action));
       if (!allowed) {
         rejectReview(403, 'Bạn không được xử lý đơn phúc khảo này.');
       }
       const transitions = {
-        assign: 'PENDING', grade: 'ASSIGNED', publish: 'GRADED', reject: 'PENDING',
+        assign: ['PENDING'], grade: ['ASSIGNED'], publish: ['GRADED'],
+        reject: user.role === 'BGH' ? ['PENDING', 'GRADED'] : ['GRADED'],
       };
-      if (transitions[data.action] !== row.workflow_state) rejectReview(409, 'Đơn không ở bước xử lý phù hợp.');
+      if (!Object.hasOwn(transitions, data.action) || !transitions[data.action].includes(row.workflow_state)) {
+        rejectReview(409, 'Đơn không ở bước xử lý phù hợp.');
+      }
 
       let next = row.workflow_state;
       let finalScore = null;
       let auditGrade = null;
-      const note = String(data.note ?? '').trim().slice(0, 2000);
+      const note = typeof data.note === 'string' ? data.note.trim().slice(0, 2000) : '';
       if (data.action === 'assign') {
         const grader = Number(data.graderId);
-        const original = Number(data.originalGraderId);
+        // Chỉ nguồn gốc của đúng ô điểm được dùng để xác minh người chấm ban đầu.
+        const original = row.verified_original_grader_id;
+        if (original == null) rejectReview(409, 'Đầu điểm này chưa có thông tin xác thực về người chấm ban đầu.');
+        if (Object.hasOwn(data, 'originalGraderId') && Number(data.originalGraderId) !== original) {
+          rejectReview(400, 'Không thể thay đổi người chấm ban đầu đã ghi nhận.');
+        }
+        const reviewer = data.reviewerId === '' || data.reviewerId == null ? null : Number(data.reviewerId);
         const work = String(data.anonymizedWork ?? '').trim();
-        if (!Number.isInteger(grader) || !Number.isInteger(original) || grader === original ||
+        if (!Number.isInteger(grader) || grader === original ||
             !work || work.length > 500 || !/^https:\/\/[^\s]+$/i.test(work)) {
-          rejectReview(400, 'Chọn hai giáo viên khác nhau và cung cấp liên kết HTTPS đến bài đã ẩn danh.');
+          rejectReview(400, 'Chọn người chấm lại khác người chấm ban đầu và cung cấp liên kết HTTPS đến bài đã ẩn danh.');
+        }
+        if (reviewer !== null && (!Number.isInteger(reviewer) || reviewer === grader || reviewer === original)) {
+          rejectReview(400, 'Người duyệt phải khác người chấm ban đầu và người chấm lại.');
+        }
+        const staff = [grader];
+        if (reviewer !== null) staff.push(reviewer);
+        if (staff.some((accountId) => accountId < 1 || accountId > 2147483647)) {
+          rejectReview(400, 'Mã tài khoản chấm hoặc duyệt không hợp lệ.');
         }
         const { rows } = await db.query(
           "SELECT id FROM users WHERE id = ANY($1::int[]) AND role IN ('GV','GVCN') AND is_active = TRUE",
-          [[grader, original]],
+          [staff],
         );
-        if (rows.length !== 2) rejectReview(400, 'Tài khoản chấm không hợp lệ.');
+        if (rows.length !== staff.length) rejectReview(400, 'Tài khoản chấm hoặc duyệt không hợp lệ.');
         await db.query(
-          'UPDATE grade_review_requests SET grader_id=$2, original_grader_id=$3, anonymized_work=$4 WHERE id=$1',
-          [id, grader, original, work],
+          'UPDATE grade_review_requests SET grader_id=$2, original_grader_id=$3, anonymized_work=$4, reviewer_user_id=$5 WHERE id=$1',
+          [id, grader, original, work, reviewer],
         );
         next = 'ASSIGNED';
       } else if (data.action === 'grade') {
@@ -283,9 +314,12 @@ export class GradeReviewWorkflowRepository {
         next = 'GRADED';
       } else {
         next = data.action === 'reject' ? 'REJECTED' : 'COMPLETED';
-        if (data.action === 'reject' && !note) rejectReview(400, 'Hãy nhập lý do từ chối.');
+        // Mọi quyết định đều cần lý do trước khi ghi điểm và nhật ký, kể cả của BGH.
+        if (!note) {
+          rejectReview(400, 'Hãy nhập lý do hoặc ghi chú cho quyết định phúc khảo.');
+        }
         if (next === 'COMPLETED') {
-          finalScore = Number(row.proposed_score);
+          finalScore = score(row.proposed_score);
           auditGrade = await this.applyResult(db, row, finalScore);
         }
         await db.query(
@@ -309,7 +343,7 @@ export class GradeReviewWorkflowRepository {
          VALUES ($1,$2,$3,'grade_review_requests',$4,$5,$6)`,
         [`GRADE_REVIEW_${data.action.toUpperCase()}`, user.username, user.role, String(id),
           JSON.stringify({ state: row.workflow_state, score: row.current_score }),
-          JSON.stringify({ state: next, finalScore, gradeChange: auditGrade })],
+          JSON.stringify({ state: next, finalScore, gradeChange: auditGrade, note: note || null })],
       );
       return { id, workflow_state: next };
     });
@@ -319,7 +353,7 @@ export class GradeReviewWorkflowRepository {
    * Công bố điểm dưới khóa dòng; giữ trạng thái khóa sổ và từ chối dữ liệu đã thay đổi.
    * @param {Object} db - Kết nối đang trong giao dịch.
    * @param {Object} row - Đơn đã chấm.
-   * @param {number} finalScore - Điểm do BGH phê duyệt.
+   * @param {number} finalScore - Điểm được người có quyền duyệt công bố.
    * @returns {Promise<Object|null>} Thay đổi ghi audit hoặc null khi giữ nguyên.
    * @throws {Error} Nếu điểm gốc không còn khớp hoặc hồ sơ đã xóa.
    */

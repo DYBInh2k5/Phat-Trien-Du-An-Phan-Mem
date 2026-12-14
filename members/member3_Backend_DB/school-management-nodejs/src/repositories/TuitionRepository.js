@@ -1,3 +1,6 @@
+/** Kho học phí giữ kỳ do dịch vụ xác định khi lưu vào bộ nhớ.
+ * Nhóm HTQLLH / Codex, cập nhật 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -17,6 +20,9 @@
 // Cập nhật 12/12/2026 (Codex): lọc theo hạn và lưu lượt gửi nhắc phí.
 import { querySafe as query, query as queryStrict } from '../config/db.js';
 import { Tuition } from '../entities/Tuition.js';
+
+// Khoản thu cũ có thể lưu dấu gạch thay cho lớp trống. Lọc và hiển thị theo cùng một lớp.
+const resolvedClass = "COALESCE(NULLIF(NULLIF(TRIM(t.class_name), ''), '—'), s.class_name)";
 
 // Dữ liệu học phí mẫu dự phòng (In-Memory Fallback khi CSDL chưa khởi tạo học phí)
 const inMemoryTuitions = [
@@ -86,7 +92,7 @@ export class TuitionRepository {
     const res = await query(
       `SELECT t.*,
               COALESCE(NULLIF(TRIM(s.full_name), ''), NULLIF(TRIM(t.student_name), '')) AS full_name,
-              COALESCE(NULLIF(TRIM(t.class_name), ''), s.class_name) AS resolved_class_name
+              ${resolvedClass} AS resolved_class_name
        FROM tuitions t
        LEFT JOIN students s ON s.student_code = t.student_code
        ORDER BY t.id ASC`
@@ -137,7 +143,7 @@ export class TuitionRepository {
     // Lọc theo tên lớp học (đối chiếu cả cột class_name trên tuitions và hồ sơ gốc students)
     if (className && className !== 'all' && String(className).trim()) {
       params.push(String(className).trim());
-      conditions.push(`LOWER(COALESCE(NULLIF(TRIM(t.class_name), ''), s.class_name, '')) = LOWER($${params.length})`);
+      conditions.push(`LOWER(COALESCE(${resolvedClass}, '')) = LOWER($${params.length})`);
     }
 
     // Dùng ngày Việt Nam để lọc trước phân trang và tổng hợp KPI đúng kết quả.
@@ -190,7 +196,7 @@ export class TuitionRepository {
         SELECT
           t.*,
           COALESCE(NULLIF(TRIM(s.full_name), ''), NULLIF(TRIM(t.student_name), '')) AS full_name,
-          COALESCE(NULLIF(TRIM(t.class_name), ''), s.class_name) AS resolved_class_name
+          ${resolvedClass} AS resolved_class_name
         FROM tuitions t
         LEFT JOIN students s ON s.student_code = t.student_code
         ${whereClause}
@@ -206,10 +212,10 @@ export class TuitionRepository {
 
       // Lấy danh sách tất cả các lớp hiện có khoản thu để hiển thị đầy đủ trên dropdown lọc Lớp
       const classesRes = await query(`
-        SELECT DISTINCT COALESCE(NULLIF(TRIM(t.class_name), ''), s.class_name) AS class_name
+        SELECT DISTINCT ${resolvedClass} AS class_name
         FROM tuitions t
         LEFT JOIN students s ON s.student_code = t.student_code
-        WHERE COALESCE(NULLIF(TRIM(t.class_name), ''), s.class_name) IS NOT NULL
+        WHERE ${resolvedClass} IS NOT NULL
         ORDER BY class_name ASC
       `);
 
@@ -312,7 +318,7 @@ export class TuitionRepository {
     const res = await query(
       `SELECT t.*,
               COALESCE(NULLIF(TRIM(s.full_name), ''), NULLIF(TRIM(t.student_name), '')) AS full_name,
-              COALESCE(NULLIF(TRIM(t.class_name), ''), s.class_name) AS resolved_class_name
+              ${resolvedClass} AS resolved_class_name
        FROM tuitions t
        LEFT JOIN students s ON s.student_code = t.student_code
        WHERE t.student_code = $1
@@ -337,10 +343,10 @@ export class TuitionRepository {
     const res = await query(
       `SELECT t.*,
               COALESCE(NULLIF(TRIM(s.full_name), ''), NULLIF(TRIM(t.student_name), '')) AS full_name,
-              COALESCE(NULLIF(TRIM(t.class_name), ''), s.class_name) AS resolved_class_name
+              ${resolvedClass} AS resolved_class_name
        FROM tuitions t
        LEFT JOIN students s ON s.student_code = t.student_code
-       WHERE t.class_name = $1
+       WHERE ${resolvedClass} = $1
        ORDER BY t.id ASC`,
       [className]
     );
@@ -418,9 +424,9 @@ export class TuitionRepository {
         studentName: t.studentName,
         class_name: t.className,
         className: t.className,
-        semester: t.semester || 'HK1',
-        school_year: t.schoolYear || '2025-2026',
-        schoolYear: t.schoolYear || '2025-2026',
+        semester: t.semester,
+        school_year: t.schoolYear,
+        schoolYear: t.schoolYear,
         item_name: t.itemName || t.item_name || null,
         itemName: t.itemName || t.item_name || null,
         amount_due: Number(t.amountDue) || 0,
@@ -540,7 +546,7 @@ export class TuitionRepository {
               t.id, t.item_name, s.full_name AS student_name, t.student_code,
               t.due_date::text AS due_date, t.amount_due - COALESCE(t.amount_paid, 0) AS outstanding
        FROM tuitions t JOIN students s ON s.student_code = t.student_code AND s.deleted_at IS NULL
-       JOIN parent_students ps ON ps.student_code = t.student_code
+       JOIN parent_students ps ON ps.student_code = t.student_code AND ps.deleted_at IS NULL AND ps.can_view_records
        JOIN users u ON u.id = ps.parent_user_id
        WHERE ($2::int IS NULL OR u.id = $2) AND u.role = 'PH' AND u.is_active = TRUE
          AND trim(u.email) ~ '^[^[:space:]@,;]+@[^[:space:]@,;]+$'

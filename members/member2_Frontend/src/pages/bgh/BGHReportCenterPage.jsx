@@ -1,3 +1,6 @@
+/** Giao diện báo cáo BGH dùng kỳ đang chọn trên thanh điều hướng.
+ * Nhóm HTQLLH / Codex, cập nhật 13/12/2026.
+ */
 /**
  * BGHReportCenterPage — Trung tâm báo cáo BGH
  *
@@ -11,6 +14,7 @@
  * Dữ liệu: GET /api/reports/bgh — không dùng mockData.
  */
 
+import { useSemester } from '../../context/SemesterContext.jsx';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import * as XLSX from 'xlsx';
 import Modal from '../../components/shared/Modal.jsx';
@@ -269,8 +273,9 @@ function ChatSoTab({ loading, submissionRate, scoreDistribution }) {
 
 export default function BGHReportCenterPage() {
   const [activeTab,        setActiveTab]        = useState('hocluc');
-  const [selectedSemester, setSelectedSemester] = useState('HK1');
-  const [selectedYear,     setSelectedYear]     = useState('2024-2025');
+  // Báo cáo và thao tác khóa sổ dùng cùng lựa chọn với thanh điều hướng.
+  const { semester: selectedSemester, schoolYear: selectedYear, options, selectSemester } = useSemester();
+  const years = [...new Set(options.map((term) => term.schoolYear))];
   const [isExporting,      setIsExporting]      = useState(false);
 
   // Data from API
@@ -576,18 +581,19 @@ export default function BGHReportCenterPage() {
       <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-elevation-1 p-4 flex flex-wrap gap-4 items-end">
         <div className="flex flex-col gap-1.5 min-w-[140px]">
           <label className="text-label-sm font-medium text-[#434655]">Học kỳ</label>
-          <select value={selectedSemester} onChange={(e) => setSelectedSemester(e.target.value)}
+          <select value={selectedSemester} onChange={(e) => selectSemester({ semester: e.target.value, schoolYear: selectedYear })}
             className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition-all">
-            <option value="HK1">Học kỳ 1</option>
-            <option value="HK2">Học kỳ 2</option>
+            {options.filter((term) => term.schoolYear === selectedYear).map(({ semester }) =>
+              <option key={semester} value={semester}>Học kỳ {semester.slice(-1)}</option>)}
           </select>
         </div>
         <div className="flex flex-col gap-1.5 min-w-[160px]">
           <label className="text-label-sm font-medium text-[#434655]">Năm học</label>
-          <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)}
+          <select value={selectedYear} onChange={(e) => selectSemester(
+            options.find((term) => term.schoolYear === e.target.value && term.semester === selectedSemester)
+              ?? options.find((term) => term.schoolYear === e.target.value))}
             className="border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md text-[#0b1c30] bg-white focus:outline-none focus:border-[#004ac6] focus:ring-2 focus:ring-[#004ac6]/15 transition-all">
-            <option value="2024-2025">2024–2025</option>
-            <option value="2023-2024">2023–2024</option>
+            {years.map((year) => <option key={year} value={year}>{year}</option>)}
           </select>
         </div>
       </div>

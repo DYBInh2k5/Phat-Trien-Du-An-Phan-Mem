@@ -1,10 +1,10 @@
 /**
  * GradebookPage.test.jsx
  * Tầng giao diện — kiểm thử phân quyền và trạng thái chốt sổ.
- * Tác giả: Nhóm HTQLLH / Codex. Cập nhật 10/12/2026.
+ * Tác giả: Nhóm HTQLLH / Codex. Cập nhật 13/12/2026 cho bộ lọc phân công GVBM.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { SemesterProvider } from '../context/SemesterContext.jsx';
 import GradebookPage from '../pages/gv/GradebookPage.jsx';
@@ -26,6 +26,11 @@ vi.mock('../api/stubs.js', () => ({
     classNames: ['10A1'],
     subjectsByClass: { '10A1': ['Toán'] },
   }),
+}));
+
+// Cấp danh mục học kỳ rỗng tại biên HTTP để kiểm thử dùng kỳ mặc định mà không gọi backend.
+vi.mock('../api/client.js', () => ({
+  apiClient: vi.fn().mockResolvedValue({ data: [] }),
 }));
 
 vi.mock('../utils/exportEngine.js', () => ({
@@ -60,6 +65,27 @@ describe('GradebookPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     fetchClosureStatus.mockResolvedValue(null);
+  });
+
+  it('GVBM chỉ chọn được môn của lớp hiện tại, cập nhật danh sách môn khi đổi lớp', async () => {
+    useAuth.mockReturnValue({ role: 'GV', user: { id: 42, role: 'GV' } });
+    const classes = [...successData.classes, { id: '10A2', name: '10A2' }];
+    fetchGradebookPageData.mockImplementation(async ({ className }) => ({
+      ...successData,
+      classes,
+      subjects: className === '10A1' ? [{ id: 'TOAN', name: 'Toán' }]
+        : className === '10A2' ? [{ id: 'ANH', name: 'Tiếng Anh' }] : [],
+    }));
+
+    renderPage();
+    const subjects = screen.getByRole('combobox', { name: 'Môn học' });
+    await waitFor(() => expect(subjects).toHaveValue('TOAN'));
+    expect(within(subjects).queryByRole('option', { name: 'Tiếng Anh' })).toBeNull();
+    expect(within(subjects).queryByRole('option', { name: 'Tất cả môn' })).toBeNull();
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Lớp học' }), { target: { value: '10A2' } });
+    await waitFor(() => expect(subjects).toHaveValue('ANH'));
+    expect(within(subjects).queryByRole('option', { name: 'Toán' })).toBeNull();
   });
 
   it('GV xem được trạng thái chốt và không có nút lưu điểm', async () => {

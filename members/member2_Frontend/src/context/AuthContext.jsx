@@ -1,3 +1,6 @@
+/** Tầng ngữ cảnh React. Quản lý phiên đăng nhập và quyền tài khoản dùng chung.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -195,7 +198,12 @@ export function AuthProvider({ children }) {
    * Xử lý đăng xuất:
    * Xóa sạch các khóa lưu trữ phiên và đưa state về null.
    */
-  const logout = useCallback(() => {
+  const logout = useCallback(async ({ revoked = false } = {}) => {
+    // Xóa phiên cục bộ sau khi server xác nhận đã thu hồi. JWT hết hiệu lực cũng có thể xóa ngay.
+    if (!revoked) {
+      try { await apiClient('/auth/logout', { method: 'POST' }); }
+      catch (error) { if (error.status !== 401) throw error; }
+    }
     clearAuth();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -1,3 +1,4 @@
+/** Tầng giao diện React. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -27,6 +28,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { fetchExams } from '../../api/stubs.js';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useSemester } from '../../context/SemesterContext.jsx';
 
 // ─── Hằng số hiển thị ─────────────────────────────────────────────────────────
 
@@ -848,21 +850,17 @@ function MakeupExamModal({ exams, onClose }) {
  * @returns {JSX.Element}
  */
 export default function StudentExamsPage() {
-  const { user, className: authClassName } = useAuth();
-
-  // Lớp của học sinh: ưu tiên AuthContext, dự phòng localStorage, cuối cùng '10A1'
-  const className = authClassName
-    || user?.className
-    || (() => {
-      try {
-        const parsed = JSON.parse(localStorage.getItem('htqllh_auth') || 'null');
-        return parsed?.user?.className ?? '';
-      } catch { return ''; }
-    })()
-    || '10A1';
+  const { user } = useAuth();
+  // Lớp thật được lấy từ hồ sơ phiên đã xác thực.
+  const className = user?.className;
+  const academicTerm = useSemester();
 
   // Học kỳ + năm học mặc định suy ra từ lịch năm học Việt Nam (đổi được bằng select)
   const [term, setTerm] = useState(() => deriveCurrentTerm());
+  // Đổi kỳ trên Header sẽ đưa lịch thi về cùng học kỳ và năm học đã chọn.
+  useEffect(() => {
+    if (academicTerm?.id) setTerm({ semester: academicTerm.semester, schoolYear: academicTerm.schoolYear });
+  }, [academicTerm?.id, academicTerm?.semester, academicTerm?.schoolYear]);
 
   const [exams, setExams] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -882,6 +880,7 @@ export default function StudentExamsPage() {
     setError(null);
 
     try {
+      if (!className) { setExams([]); return; }
       const raw = await fetchExams({
         className,
         semester: term.semester,
@@ -991,7 +990,7 @@ export default function StudentExamsPage() {
             <span className="material-symbols-outlined text-[20px] text-[#004ac6]">meeting_room</span>
           </div>
           <div className="text-data-metric font-bold text-[#0f172a]">P.302</div>
-          <div className="text-label-sm text-[#94a3b8] mt-0.5">SBD: <strong className="text-[#004ac6]">10A1-24</strong></div>
+          <div className="text-label-sm text-[#94a3b8] mt-0.5">SBD: <strong className="text-[#004ac6]">{user?.examNumber ?? 'Chưa có SBD'}</strong></div>
         </div>
         <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-elevation-1 p-4">
           <div className="flex items-center justify-between mb-2">

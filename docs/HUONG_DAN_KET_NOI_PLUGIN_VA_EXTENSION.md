@@ -41,7 +41,7 @@ Khi mở mã nguồn dự án trong **VS Code** hoặc **Cursor IDE**, lập tr�
   - **SSL Mode:** `Require`
   - **Connection String:**
     ```text
-    postgresql://neondb_owner:npg_rgyP6vbZsR7U@ep-wispy-rain-be6an41h-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require
+    postgresql://<user>:<password>@<neon-host>/<database>?sslmode=require
     ```
 
 ### 2.2. Thunder Client (hoặc Postman for VS Code)
@@ -84,7 +84,7 @@ Hệ thống HTQLLH chính thức được triển khai trên 3 trụ cột đá
   - **URL Trực Tuyến:** [https://htqllh-backend.vercel.app](https://htqllh-backend.vercel.app)
   - **Thư mục gốc:** `members/member3_Backend_DB/school-management-nodejs`
   - **Biến môi trường:**
-    - `DATABASE_URL=postgresql://neondb_owner:npg_rgyP6vbZsR7U@ep-wispy-rain-be6an41h-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require`
+    - `DATABASE_URL=postgresql://<user>:<password>@<neon-host>/<database>?sslmode=require`
     - `JWT_SECRET=htqllh_super_secret_jwt_key_2026_school_management_production`
     - `FRONTEND_URL=https://htqllh-frontend.vercel.app`
     - `NODE_ENV=production`

@@ -111,6 +111,70 @@ export default function ChatbotWidget() {
   const [isLoading, setIsLoading] = useState(false);
   const [messages, setMessages] = useState(() => [createWelcomeMessage(user)]);
   const messagesEndRef = useRef(null);
+  const drag = useRef(null);
+  const suppressClick = useRef(false);
+  // Lưu vị trí theo tỷ lệ vùng kéo để nút vẫn nằm trong khung nhìn khi đổi kích thước.
+  const [position, setPosition] = useState(() => {
+    try {
+      const point = JSON.parse(localStorage.getItem('htqllh_chat_position'));
+      if ([point?.x, point?.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) return point;
+    } catch { /* Bộ nhớ trình duyệt có thể bị chặn. */ }
+    return { x: 1, y: 1 };
+  });
+
+  /**
+   * Ghi nhận vị trí con trỏ và khóa sự kiện vào nút kéo đang thao tác.
+   * @param {import("react").PointerEvent<HTMLButtonElement>} event - Sự kiện bắt đầu kéo.
+   * @returns {void}
+   */
+  function startDrag(event) {
+    if (!event.isPrimary || event.button !== 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY,
+      offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top };
+    suppressClick.current = false;
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  /**
+   * Cập nhật vị trí nút chatbot khi vượt ngưỡng chuyển động để phân biệt kéo với nhấn.
+   * @param {import("react").PointerEvent<HTMLButtonElement>} event - Tọa độ con trỏ đang kéo.
+   * @returns {void}
+   */
+  function moveDrag(event) {
+    const start = drag.current;
+    if (!start || start.id !== event.pointerId) return;
+    if (!start.point && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 5) return;
+    const button = event.currentTarget;
+    const area = button.parentElement.getBoundingClientRect();
+    /**
+     * Quy đổi tọa độ kéo sang tỉ lệ 0–1 để vị trí giữ được khi khung thay đổi kích thước.
+     * @param {number} offset - Khoảng cách đến mép khung.
+     * @param {number} range - Chiều dài có thể kéo.
+     * @returns {number} Tọa độ chuẩn hóa.
+     */
+    const ratio = (offset, range) => Math.max(0, Math.min(1, offset / Math.max(1, range)));
+    start.point = {
+      x: ratio(event.clientX - area.left - start.offsetX, area.width - button.offsetWidth),
+      y: ratio(event.clientY - area.top - start.offsetY, area.height - button.offsetHeight),
+    };
+    suppressClick.current = true;
+    setPosition(start.point);
+  }
+
+  /**
+   * Kết thúc thao tác kéo và lưu tọa độ vào bộ nhớ trình duyệt.
+   * @param {import("react").PointerEvent<HTMLButtonElement>} event - Sự kiện kết thúc thao tác kéo.
+   * @returns {void}
+   */
+  function finishDrag(event) {
+    const start = drag.current;
+    if (!start || start.id !== event.pointerId) return;
+    if (start.point) {
+      try { localStorage.setItem('htqllh_chat_position', JSON.stringify(start.point)); } catch { /* Vẫn dùng vị trí trong phiên. */ }
+    }
+    drag.current = null;
+  }
 
   const role = user?.role || 'HS';
   const quickPrompts = QUICK_PROMPTS_BY_ROLE[role] || QUICK_PROMPTS_BY_ROLE.HS;
@@ -189,12 +253,15 @@ export default function ChatbotWidget() {
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end">
+    <div className="pointer-events-none fixed inset-3 z-40 sm:inset-5">
       {isOpen && (
         <div
           role="dialog"
           aria-label="Trợ lý Học đường AI HTQLLH"
-          className="mb-3 flex h-[480px] w-[360px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+          style={{ left: position.x * 100 + '%', transform: 'translateX(-' + position.x * 100 + '%)',
+            [position.y >= 0.5 ? 'bottom' : 'top']: 'calc(' + (position.y >= 0.5 ? 1 - position.y : position.y) * 100 + '% + 3.75rem)',
+            maxHeight: 'calc(' + Math.max(position.y, 1 - position.y) * 100 + '% - 3.75rem)' }}
+          className="pointer-events-auto absolute flex h-[480px] w-[360px] max-w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
         >
           {/* Thanh tiêu đề Chatbot chuẩn màu HSU Navy */}
           <div className="flex items-center justify-between bg-[#1B365D] px-4 py-3 text-white">
@@ -306,12 +373,21 @@ export default function ChatbotWidget() {
         </div>
       )}
 
-      {/* Nút bong bóng mở Chatbot nổi */}
+      {/* Đo nút theo nội dung để khoảng trống cạnh mép phải không làm co biểu tượng hoặc ngắt dòng. */}
       <button
         type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
+        style={{ left: position.x * 100 + '%', top: position.y * 100 + '%',
+          transform: `translate(-${position.x * 100}%, -${position.y * 100}%)`,
+          pointerEvents: 'auto', touchAction: 'none', position: 'absolute', userSelect: 'none', cursor: 'grab' }}
+        title="Bấm để mở hoặc đóng. Kéo để di chuyển."
+        onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={finishDrag}
+        onPointerCancel={finishDrag} onLostPointerCapture={finishDrag}
+        onClick={event => {
+          if (!suppressClick.current || event.detail === 0) setIsOpen(prev => !prev);
+          suppressClick.current = false;
+        }}
         aria-label={isOpen ? 'Thu gọn Trợ lý Học đường AI' : 'Mở Trợ lý Học đường AI'}
-        className="flex items-center gap-2 rounded-full bg-[#1B365D] px-4 py-3 text-sm font-medium text-white shadow-lg transition hover:scale-105 hover:bg-[#142947] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+        className="flex w-max items-center gap-2 whitespace-nowrap rounded-full bg-[#1B365D] px-4 py-3 text-sm font-medium text-white shadow-lg transition-colors hover:bg-[#142947] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
       >
         {isOpen ? <CloseIcon className="h-5 w-5" /> : <ChatBubbleIcon className="h-5 w-5 text-[#D4AF37]" />}
         <span className="hidden sm:inline">{isOpen ? 'Đóng Trợ lý' : 'Trợ lý AI'}</span>

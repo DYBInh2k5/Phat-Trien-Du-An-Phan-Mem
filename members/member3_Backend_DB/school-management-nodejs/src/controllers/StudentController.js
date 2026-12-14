@@ -22,8 +22,10 @@ export class StudentController {
    * @param {Object} deps - Phụ thuộc được tiêm vào
    * @param {Object} deps.studentService - Dịch vụ nghiệp vụ học sinh
    */
-  constructor({ studentService }) {
+  constructor({ studentService, studentRepo, parentManagement }) {
     this.studentService = studentService;
+    this.studentRepo = studentRepo;
+    this.parentManagement = parentManagement;
   }
 
   /**
@@ -83,7 +85,7 @@ export class StudentController {
     try {
       const { page, limit, search = '', className, status = '' } = req.query;
 
-      if (!page && !limit) {
+      if (!page && !limit && !req.teachingClasses) {
         return this.getStudents(req, res);
       }
 
@@ -94,14 +96,15 @@ export class StudentController {
 
       const result = await this.studentService.getAllStudentsPaginated({
         page: pageNum,
-        limit: limitNum,
+        limit: !page && !limit ? 0 : limitNum,
+        allowedClasses: req.teachingClasses,
         search: search.trim(),
         className: className || '',
         status,
         restrictClassName: req.gvcnClassName ?? null,
       });
 
-      return res.json({ success: true, ...result });
+      return res.json(!page && !limit ? result.data : { success: true, ...result });
     } catch (err) {
       if (err.code === 'GVCN_NOT_ASSIGNED') {
         return res.status(403).json({ success: false, message: err.message, code: err.code });
@@ -147,6 +150,8 @@ export class StudentController {
           return res.status(403).json({ success: false, message: 'Không có quyền truy cập dữ liệu học sinh ngoài lớp chủ nhiệm.', code: 'GVCN_SCOPE_VIOLATION' });
         }
       }
+      if (req.teachingClasses && !req.teachingClasses.includes(student.class_name ?? student.className))
+        return res.status(403).json({ message: 'Học sinh ngoài lớp được phân công.' });
       return res.json(student);
     } catch (err) {
       return res.status(404).json({ success: false, message: err.message });
@@ -170,7 +175,14 @@ export class StudentController {
           return res.status(403).json({ success: false, message: 'GVCN chỉ được tạo học sinh thuộc lớp chủ nhiệm.', code: 'GVCN_SCOPE_VIOLATION' });
         }
       }
-      const created = await this.studentService.createStudent(req.body, req.user);
+      // BGH có thể kèm liên kết trong cùng giao dịch tạo hồ sơ.
+      const { parentAssociation, ...student } = req.body ?? {};
+      if (parentAssociation && req.user?.role !== 'BGH') {
+        return res.status(403).json({ success: false, message: 'Chỉ BGH được tạo liên kết phụ huynh.' });
+      }
+      const created = parentAssociation
+        ? await this.parentManagement.createStudent(this.studentRepo, student, parentAssociation, { ...req.user, ip: req.ip })
+        : await this.studentService.createStudent(student, req.user);
       return res.status(201).json({
         success: true,
         message: 'Thêm học sinh mới thành công.',
@@ -199,6 +211,8 @@ export class StudentController {
           return res.status(403).json({ success: false, message: 'Không có quyền sửa dữ liệu học sinh ngoài lớp chủ nhiệm.', code: 'GVCN_SCOPE_VIOLATION' });
         }
       }
+      if (req.gvcnClassName && [req.body.className, req.body.class_name].some(c => c !== undefined && c !== req.gvcnClassName))
+        return res.status(403).json({ message: 'GVCN không thể chuyển học sinh sang lớp khác.' });
       const updated = await this.studentService.updateStudent(req.params.id, req.body, req.user);
       return res.json({
         success: true,
@@ -221,6 +235,11 @@ export class StudentController {
    */
   async calculateGPA(req, res) {
     try {
+      const classes = req.teachingClasses ?? (req.gvcnClassName ? [req.gvcnClassName] : null);
+      if (classes) {
+        const student = await this.studentService.getStudentById(req.params.id);
+        if (!classes.includes(student.class_name ?? student.className)) return res.status(403).json({ message: 'Học sinh ngoài phạm vi.' });
+      }
       const updated = await this.studentService.calculateAcademicPerformance(req.params.id);
       return res.json(updated);
     } catch (err) {

@@ -7,6 +7,7 @@
  * Kiến trúc: Clean Architecture - Tầng Ứng Dụng (Application Business Rules)
  * Tác giả: Nhóm Đồ Án PTDA Phần Mềm (Huỳnh Trung Tính - Backend & DBA)
  * Ngày cập nhật: 02/12/2026 (PBI-75: Áp dụng Constructor DI, gỡ import cứng 3 Repositories)
+ * Cập nhật 13/12/2026, Nhóm HTQLLH / Codex: dùng lịch tuần và tài khoản được phân công.
  * Mô tả:
  *   - Quản lý lịch học theo tuần và lịch mẫu cố định (schedule_templates).
  *   - Phát hiện xung đột trùng giáo viên hoặc trùng phòng học tại cùng tiết dạy (CONFLICT_409).
@@ -70,30 +71,17 @@ export class ScheduleService {
   }
 
   /**
-   * Chuẩn hóa tên giáo viên (bỏ hậu tố ghi chú trong ngoặc đơn, ví dụ "Nguyễn Văn An (GV Toán)" -> "Nguyễn Văn An").
-   * @param {string} fullName
-   * @returns {string}
-   */
-  normalizeTeacherName(fullName) {
-    return String(fullName || '').replace(/\s*\([^)]*\)\s*/g, '').trim();
-  }
-
-  /**
-   * Lấy lịch cố định hàng tuần theo giáo viên giảng dạy (liên thông teaching_assignments nếu có).
+   * Lấy lịch cố định hàng tuần theo giáo viên giảng dạy (chỉ các lớp GVBM phụ trách).
    * @async
-   * @param {string} fullName - Họ tên giáo viên từ JWT
-   * @param {number|string|null} [teacherId=null] - ID tài khoản giáo viên
+   * @param {number} teacherUserId - ID tài khoản giáo viên từ phiên đã xác thực.
    * @returns {Promise<Array>}
    */
-  async getTemplatesByTeacher(fullName, teacherId = null) {
-    const normalized = this.normalizeTeacherName(fullName);
-    if (!normalized) return [];
-    const rows = await this.scheduleRepo.findTemplatesByTeacher(normalized);
-    if (!this.teachingAssignmentService || !teacherId) return rows;
-
-    const scope = await this.teachingAssignmentService.getTeacherScope(teacherId);
+  async getTemplatesByTeacher(teacherUserId, maybeTeacherId = null) {
+    const resolvedId = maybeTeacherId ?? teacherUserId;
+    const rows = await this.scheduleRepo.findTemplatesByTeacher(resolvedId);
+    if (!this.teachingAssignmentService || !resolvedId) return rows;
+    const scope = await this.teachingAssignmentService.getTeacherScope(resolvedId);
     if (!scope.assignments || scope.assignments.length === 0) return rows;
-
     return rows.filter((row) => {
       const cls = row.class_id || row.classId;
       const subj = String(row.subject_name || row.subjectName || '').trim().toLowerCase();
@@ -105,18 +93,16 @@ export class ScheduleService {
   /**
    * Lấy dữ liệu lịch dạy tuần dành riêng cho GVBM (liên thông teaching_assignments nếu có).
    * @async
-   * @param {string} fullName - Họ tên giáo viên từ JWT
+   * @param {number} teacherUserId - ID tài khoản giáo viên từ phiên đã xác thực.
    * @param {string} weekStart - Ngày bắt đầu tuần YYYY-MM-DD
    * @param {number|string|null} [teacherId=null] - ID tài khoản giáo viên
    * @returns {Promise<Object>}
    */
-  async getTeacherSchedulePageData(fullName, weekStart, teacherId = null) {
-    const normalized = this.normalizeTeacherName(fullName);
-    let rawSlots = normalized
-      ? await this.scheduleRepo.findByTeacherAndWeek(normalized, weekStart)
-      : [];
-    if (this.teachingAssignmentService && teacherId) {
-      const scope = await this.teachingAssignmentService.getTeacherScope(teacherId);
+  async getTeacherSchedulePageData(teacherUserId, weekStart, maybeTeacherId = null) {
+    const resolvedId = maybeTeacherId ?? teacherUserId;
+    let rawSlots = await this.scheduleRepo.findByTeacherAndWeek(resolvedId, weekStart);
+    if (this.teachingAssignmentService && resolvedId) {
+      const scope = await this.teachingAssignmentService.getTeacherScope(resolvedId);
       if (scope.assignments && scope.assignments.length > 0) {
         rawSlots = rawSlots.filter((row) => {
           const cls = row.class_id || row.classId;
@@ -126,24 +112,38 @@ export class ScheduleService {
         });
       }
     }
-    const toDto = (row) => ({
-      id:          row.id,
-      classId:     row.class_id,
-      weekStart:   row.week_start,
-      dayOfWeek:   row.day_of_week,
-      period:      row.period,
-      subjectName: row.subject_name,
-      teacherName: row.teacher_name,
-      room:        row.room,
-      timeRange:   row.time_range || '',
-    });
-    const slots = rawSlots.map(toDto);
+    const slots = rawSlots.map((row) => this.toWeeklySlot(row));
     return {
       slots,
       allWeekSlots: slots,
       classes:      [],
       subjects:     [],
-      teacherNames: normalized ? [normalized] : [],
+      teacherNames: [],
+    };
+  }
+
+  /**
+   * Lấy lịch tuần của lớp đã được bộ điều khiển xác minh quyền truy cập.
+   * @param {string} classId - Tên lớp được phép xem.
+   * @param {string} weekStart - Ngày thứ Hai dạng YYYY-MM-DD.
+   * @returns {Promise<Object>} Lịch của lớp được chọn.
+   */
+  async getClassSchedulePageData(classId, weekStart) {
+    const rows = await this.scheduleRepo.findByClassAndWeek(classId, weekStart);
+    const slots = rows.map((row) => this.toWeeklySlot(row));
+    return { classId, slots, allWeekSlots: slots };
+  }
+
+  /**
+   * Chuyển một tiết từ PostgreSQL sang định dạng lịch tuần dùng chung.
+   * @param {Object} row - Bản ghi lịch tuần.
+   * @returns {Object} Tiết học, lớp và nội dung đã xếp.
+   */
+  toWeeklySlot(row) {
+    return {
+      id: row.id, classId: row.class_id, weekStart: row.week_start,
+      dayOfWeek: row.day_of_week, period: row.period, subjectName: row.subject_name,
+      teacherName: row.teacher_name, room: row.room, timeRange: row.time_range || '',
     };
   }
 
@@ -155,26 +155,21 @@ export class ScheduleService {
    * @returns {Promise<Object>}
    */
   async getSchedulePageData(classId, weekStart) {
-    const [rawSlots, rawAllWeek, rawClasses, rawSubjects, teacherNames] =
+    const [rawSlots, rawAllWeek, rawClasses, rawSubjects, teachers] =
       await Promise.all([
         this.scheduleRepo.findByClassAndWeek(classId, weekStart),
         this.scheduleRepo.findByWeek(weekStart),
         this.classRepo.findAll(),
         this.subjectRepo.findAll(),
-        this.scheduleRepo.findTeacherNames(),
+        this.scheduleRepo.findTeachers(),
       ]);
 
-    const toDto = (row) => ({
-      id:          row.id,
-      classId:     row.class_id,
-      weekStart:   row.week_start,
-      dayOfWeek:   row.day_of_week,
-      period:      row.period,
-      subjectName: row.subject_name,
-      teacherName: row.teacher_name,
-      room:        row.room,
-      timeRange:   row.time_range || '',
-    });
+    /**
+     * Giữ ID tài khoản trong dữ liệu quản trị để BGH đối chiếu khi giáo viên trùng tên.
+     * @param {Object} row - Bản ghi tiết học PostgreSQL có mã tài khoản giáo viên.
+     * @returns {Object} Tiết học theo cấu trúc giao diện với ID dùng để kiểm tra xung đột.
+     */
+    const toAdminSlot = (row) => ({ ...this.toWeeklySlot(row), teacherUserId: row.teacher_user_id });
 
     const classes = rawClasses.map((c) => ({
       id:   c.class_name,
@@ -187,11 +182,12 @@ export class ScheduleService {
     }));
 
     return {
-      slots:        rawSlots.map(toDto),
-      allWeekSlots: rawAllWeek.map(toDto),
+      slots:        rawSlots.map(toAdminSlot),
+      allWeekSlots: rawAllWeek.map(toAdminSlot),
       classes,
       subjects,
-      teacherNames,
+      teachers,
+      teacherNames: teachers.map((teacher) => teacher.full_name),
     };
   }
 
@@ -202,12 +198,24 @@ export class ScheduleService {
    * @returns {Promise<Object>}
    * @throws {Error} Kèm mã 'CONFLICT_409' nếu trùng lịch giáo viên hoặc phòng học
    */
-  async saveSlot(slot) {
+  async saveSlot(input) {
+    const teachers = await this.scheduleRepo.findTeachers();
+    // Hỗ trợ request cũ chỉ có tên nếu tên đó xác định được duy nhất một tài khoản.
+    const matching = teachers.filter((teacher) => input.teacherUserId != null
+      ? String(teacher.id) === String(input.teacherUserId)
+      : teacher.full_name === input.teacherName);
+    if (matching.length !== 1) {
+      const error = new Error('Vui lòng chọn một tài khoản giáo viên đang hoạt động.');
+      error.code = 'INVALID_SCHEDULE_TEACHER';
+      throw error;
+    }
+    const [teacher] = matching;
+    const slot = { ...input, teacherName: teacher.full_name, teacherUserId: teacher.id };
     const conflicts = await this.scheduleRepo.findConflicts({
       weekStart:      slot.weekStart,
       dayOfWeek:      slot.dayOfWeek,
       period:         slot.period,
-      teacherName:    slot.teacherName || '',
+      teacherUserId:  slot.teacherUserId,
       room:           slot.room        || '',
       currentClassId: slot.classId,
     });
@@ -215,7 +223,7 @@ export class ScheduleService {
     if (conflicts.length > 0) {
       const details = conflicts.map((c) => {
         const reasons = [];
-        if (slot.teacherName && c.teacher_name === slot.teacherName) {
+        if (c.teacher_user_id === slot.teacherUserId) {
           reasons.push(`giáo viên "${c.teacher_name}" đang dạy lớp ${c.class_id}`);
         }
         if (slot.room && slot.room.trim() && c.room === slot.room.trim()) {
@@ -242,20 +250,11 @@ export class ScheduleService {
       period:      slot.period,
       subjectName: slot.subjectName,
       teacherName: slot.teacherName,
+      teacherUserId: slot.teacherUserId,
       room:        slot.room,
     });
 
-    return {
-      id:          saved.id,
-      classId:     saved.class_id,
-      weekStart:   saved.week_start,
-      dayOfWeek:   saved.day_of_week,
-      period:      saved.period,
-      subjectName: saved.subject_name,
-      teacherName: saved.teacher_name,
-      room:        saved.room,
-      timeRange:   saved.time_range || '',
-    };
+    return { ...this.toWeeklySlot(saved), teacherUserId: saved.teacher_user_id };
   }
 
   /**

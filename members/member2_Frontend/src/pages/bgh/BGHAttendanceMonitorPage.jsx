@@ -1,3 +1,4 @@
+/** Tầng giao diện React. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -31,6 +32,8 @@ import {
   Tooltip,
   Legend,
 } from 'recharts';
+import { AttendanceWarnings } from '../../components/LeaveHistory.jsx';
+import { useSemester } from '../../context/SemesterContext.jsx';
 import { fetchAttendanceSummary } from '../../api/stubs.js';
 import { exportToExcel } from '../../utils/exportEngine.js';
 
@@ -166,9 +169,14 @@ function normalizeSummaryCounts(row) {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Tổng hợp chuyên cần và cảnh báo học sinh theo bộ lọc của BGH.
+ * @returns {JSX.Element} Màn hình giám sát chuyên cần.
+ */
 export default function BGHAttendanceMonitorPage() {
   const defaults = useMemo(defaultDateRange, []);
 
+  const term = useSemester();
   const [dateFrom,      setDateFrom]      = useState(defaults.from);
   const [dateTo,        setDateTo]        = useState(defaults.to);
   const [selectedClass, setSelectedClass] = useState('all');
@@ -419,6 +427,7 @@ export default function BGHAttendanceMonitorPage() {
         </div>
       </div>
 
+      <AttendanceWarnings schoolYear={term?.id ? term.schoolYear : undefined} />
       {/* ── KPI Cards (KAN-171) ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {loading ? (

@@ -135,8 +135,8 @@ export class NotificationService {
    * @param {number|string} id - ID thông báo
    * @returns {Promise<Object|null>}
    */
-  async markRead(id) {
-    return this.notificationRepo.markRead(id);
+  async markRead(id, recipient = null) {
+    return this.notificationRepo.markRead(id, recipient);
   }
 
   /**

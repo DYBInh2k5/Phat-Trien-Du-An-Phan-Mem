@@ -1,3 +1,4 @@
+/** Tầng giao diện React. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 import { apiClient } from './client.js';
 
 // Generic stub factory: tries real API first, logs call, falls back gracefully to stub
@@ -54,12 +55,22 @@ export const fetchStudents = async (className) => {
   return null;
 };
 
-export const fetchGradeBook = async (studentCode, className, subjectName) => {
+/**
+ * Lấy sổ điểm theo phạm vi được cấp và kỳ đang xem.
+ * @param {string} studentCode - Mã học sinh.
+ * @param {string} [className] - Bộ lọc lớp.
+ * @param {string} [subjectName] - Bộ lọc môn.
+ * @param {Object} [term] - Học kỳ và năm học.
+ * @returns {Promise<Object[]|null>} Điểm trong phạm vi hoặc null khi không có dữ liệu.
+ */
+export const fetchGradeBook = async (studentCode, className, subjectName, term) => {
   try {
     let query = [];
     if (studentCode) query.push(`studentCode=${encodeURIComponent(studentCode)}`);
     if (className) query.push(`className=${encodeURIComponent(className)}`);
     if (subjectName) query.push(`subjectName=${encodeURIComponent(subjectName)}`);
+    if (term?.semester) query.push(`semester=${encodeURIComponent(term.semester)}`);
+    if (term?.schoolYear) query.push(`schoolYear=${encodeURIComponent(term.schoolYear)}`);
     const qStr = query.length > 0 ? `?${query.join('&')}` : '';
     const data = await apiClient(`/gradebook${qStr}`);
     if (Array.isArray(data) && data.length > 0) return data;
@@ -69,19 +80,19 @@ export const fetchGradeBook = async (studentCode, className, subjectName) => {
   return null;
 };
 
+/**
+ * Đọc điểm danh theo lớp, ngày và tiết. Mảng rỗng nghĩa là chưa ghi nhận điểm danh.
+ * @param {string} className - Tên lớp.
+ * @param {string} attDate - Ngày điểm danh dạng YYYY-MM-DD.
+ * @param {number} period - Tiết học hoặc 0 cho lượt đầu giờ.
+ * @returns {Promise<Object[]>} Dữ liệu đã lưu từ API.
+ * @throws {Error} Khi yêu cầu thất bại hoặc dữ liệu trả về sai định dạng.
+ */
 export const fetchAttendance = async (className, attDate, period) => {
-  try {
-    const qParts = [];
-    if (className) qParts.push(`className=${encodeURIComponent(className)}`);
-    if (attDate) qParts.push(`attDate=${encodeURIComponent(attDate)}`);
-    if (period != null && period !== '') qParts.push(`period=${encodeURIComponent(period)}`);
-    const qStr = qParts.length > 0 ? `?${qParts.join('&')}` : '';
-    const data = await apiClient(`/attendance${qStr}`);
-    if (Array.isArray(data) && data.length > 0) return data;
-  } catch {
-    console.info('[API Fallback] Không lấy được điểm danh từ PostgreSQL, dùng mockData.');
-  }
-  return null;
+  const params = new URLSearchParams({ className, attDate, period });
+  const data = await apiClient(`/attendance?${params}`);
+  if (!Array.isArray(data)) throw new Error('Dữ liệu điểm danh trả về không hợp lệ.');
+  return data;
 };
 
 /**
@@ -197,9 +208,16 @@ export const fetchTuitionsPaginated = async ({ page = 1, limit = 20, search = ''
   };
 };
 
-export const fetchClasses = async () => {
+/**
+ * Lấy danh mục lớp hoặc chỉ lớp đã phân công cho giáo viên đang đăng nhập.
+ * @param {Object} [options] - Tùy chọn nguồn danh sách lớp.
+ * @param {boolean} [options.teachingOnly=false] - Giới hạn phạm vi theo lớp đang dạy.
+ * @returns {Promise<Array<Object>>} Danh sách lớp từ API.
+ * @throws {Error} Khi API danh mục lớp trả lỗi.
+ */
+export const fetchClasses = async ({ teachingOnly = false } = {}) => {
   try {
-    const data = await apiClient('/classes');
+    const data = await apiClient(teachingOnly ? '/classes/teaching' : '/classes');
     if (Array.isArray(data) && data.length > 0) return data;
   } catch {
     console.info('[API Fallback] Không lấy được danh mục lớp từ PostgreSQL.');
@@ -364,8 +382,8 @@ export const fetchAttendanceSummary = async ({ dateFrom, dateTo, className } = {
  * { classes, subjects, students, gradeRows }
  * @param {{ className, semester, schoolYear }} params
  */
-export const fetchGradebookPageData = async ({ className, semester = 'HK1', schoolYear = '2024-2025' }) => {
-  const qs = new URLSearchParams({ className, semester, schoolYear }).toString();
+export const fetchGradebookPageData = async ({ className, semester, schoolYear }) => {
+  const qs = new URLSearchParams({ className, semester: semester ?? "", schoolYear: schoolYear ?? "" }).toString();
   const data = await apiClient(`/gradebook/page-data?${qs}`);
   if (!data?.success) throw new Error(data?.message || 'Lỗi khi tải dữ liệu sổ điểm');
   return data;
@@ -408,19 +426,19 @@ export const handleLoginSubmit = async ({ username, password, role }) => {
 
 export const handleSaveGrades       = null; // deprecated — dùng saveGradebookSpreadsheet() thay thế
 /**
- * Lưu điểm danh lên backend thật.
+ * Lưu điểm danh lên backend thật và xác nhận máy chủ đã lưu đủ số bản ghi.
  * Ném lỗi nếu API thất bại — KHÔNG fallback giả thành công để bảo toàn tính toàn vẹn dữ liệu.
  *
  * @param {{ className, attDate, period, subjectName?, entries: Array }} payload
  * @returns {Promise<{ success, count }>}
- * @throws {Error} khi server phản hồi lỗi hoặc mất kết nối
+ * @throws {Error} khi server phản hồi lỗi, chưa xác nhận đủ số lượng, hoặc mất kết nối
  */
 export const handleSaveAttendance = async (payload) => {
-  const data = await apiClient('/attendance/save', { method: 'POST', body: payload });
-  if (!data?.success) {
-    throw new Error(data?.message || 'Lưu điểm danh thất bại. Vui lòng thử lại.');
+  const result = await apiClient('/attendance/save', { method: 'POST', body: payload });
+  if (!result?.success || (Array.isArray(payload?.entries) && result.count != null && result.count !== payload.entries.length)) {
+    throw new Error(result?.message || 'Máy chủ chưa xác nhận lưu đầy đủ điểm danh.');
   }
-  return data;
+  return result;
 };
 export const handleSendNotification = createStub('handleSendNotification', '/notifications/send');
 export const handleExportReport = createStub('handleExportReport', '/reports/export');
@@ -428,14 +446,17 @@ export const handleExportReport = createStub('handleExportReport', '/reports/exp
 // ── Schedule API ─────────────────────────────────────────────────────────────
 
 /**
- * Lấy dữ liệu trang ScheduleAdmin: slots, allWeekSlots, classes, subjects, teacherNames.
- * @param {string} classId
+ * Lấy lịch tuần theo quyền của tài khoản đang đăng nhập.
+ * @param {string} classId - Lớp BGH chọn hoặc chuỗi rỗng cho phạm vi suy ra từ phiên.
  * @param {string} weekStart - YYYY-MM-DD
+ * @param {string} [studentCode] - Học sinh liên kết phụ huynh đang chọn.
+ * @returns {Promise<Object>} Các tiết trong tuần và danh mục nếu là BGH.
  */
-export const fetchSchedulePageData = async (classId, weekStart) => {
-  const data = await apiClient(
-    `/schedules?classId=${encodeURIComponent(classId)}&weekStart=${encodeURIComponent(weekStart)}`
-  );
+export const fetchSchedulePageData = async (classId, weekStart, studentCode) => {
+  const params = new URLSearchParams({ weekStart });
+  if (classId) params.set('classId', classId);
+  if (studentCode) params.set('studentCode', studentCode);
+  const data = await apiClient(`/schedules?${params}`);
   if (!data?.success) throw new Error(data?.message || 'Lỗi khi tải dữ liệu thời khóa biểu');
   return data;
 };
@@ -536,9 +557,9 @@ export const handleLockAllGradeBooks = createStub('handleLockAllGradeBooks', '/g
  * @param {{ semester: string, schoolYear: string }} filters
  * @returns {{ gradeBookList, hoclucByGrade, classNames, avgBySubject, submissionRate, scoreDistribution }}
  */
-export const fetchBGHReportData = async ({ semester = 'HK1', schoolYear = '2024-2025' } = {}) => {
+export const fetchBGHReportData = async ({ semester, schoolYear } = {}) => {
   const data = await apiClient(
-    `/reports/bgh?semester=${encodeURIComponent(semester)}&schoolYear=${encodeURIComponent(schoolYear)}`
+    `/reports/bgh?semester=${encodeURIComponent(semester ?? '')}&schoolYear=${encodeURIComponent(schoolYear ?? '')}`
   );
   if (!data?.success) throw new Error(data?.message || 'Lỗi khi tải dữ liệu báo cáo');
   return data;
@@ -766,14 +787,17 @@ export const fetchGVCNDashboard = async () => {
 };
 
 /**
- * Duyệt hoặc từ chối đơn xin nghỉ học.
- * @param {number} id - ID đơn xin nghỉ
- * @param {'approve'|'reject'} action
+ * Gửi quyết định duyệt hoặc từ chối đơn nghỉ cho lớp chủ nhiệm.
+ * @param {string|number} id - Mã đơn nghỉ.
+ * @param {string} action - Quyết định xử lý đơn.
+ * @param {string} [reviewNote] - Ghi chú cho người gửi đơn.
+ * @returns {Promise<Object>} Phản hồi xử lý đơn nghỉ.
+ * @throws {Error} Khi API từ chối hoặc không lưu được quyết định.
  */
-export const processLeaveRequest = async (id, action) => {
+export const processLeaveRequest = async (id, action, reviewNote) => {
   const data = await apiClient(`/dashboard/gvcn/leave-requests/${id}`, {
     method: 'PATCH',
-    body: { action },
+    body: { action, reviewNote },
   });
   if (!data?.success) throw new Error(data?.message || 'Xử lý đơn nghỉ thất bại');
   return data.data;
@@ -1194,8 +1218,8 @@ export const promoteStudents = async (payload) => {
  * @param {{ className: string, schoolYear?: string }} params
  * @returns {Promise<Array<Object>>}
  */
-export const fetchAnnualGradebookSummary = async ({ className, schoolYear = '2024-2025' }) => {
-  const qs = new URLSearchParams({ className, schoolYear }).toString();
+export const fetchAnnualGradebookSummary = async ({ className, schoolYear }) => {
+  const qs = new URLSearchParams({ className, schoolYear: schoolYear ?? '' }).toString();
   const data = await apiClient(`/gradebooks/annual-summary?${qs}`);
   if (!data?.success) throw new Error(data?.message || 'Không tải được tổng kết cả năm');
   return data.data ?? [];

@@ -122,7 +122,7 @@ test('PBI-95: GradeBookController chặn GVBM xem/nhập lớp hoặc môn ngoà
 
   // Lớp được phân công → chỉ trả môn Toán
   const resOk = createMockRes();
-  await controller.getPageData({ user: { id: 10, role: 'GV' }, query: { className: '10A1' } }, resOk);
+  await controller.getPageData({ user: { id: 10, role: 'GV' }, query: { className: '10A1', semester: 'HK1', schoolYear: '2024-2025' } }, resOk);
   assert.equal(resOk.statusCode, 200);
   assert.deepEqual(resOk.body.subjects.map((s) => s.name), ['Toán']);
   assert.deepEqual(resOk.body.grades.map((g) => g.subject_name), ['Toán']);

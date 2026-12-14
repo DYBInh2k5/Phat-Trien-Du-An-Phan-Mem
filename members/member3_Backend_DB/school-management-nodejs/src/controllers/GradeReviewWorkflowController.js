@@ -1,3 +1,4 @@
+/** Tầng HTTP và lắp ráp Express. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * Định tuyến và kiểm tra quyền phúc khảo, tầng HTTP của Clean Architecture.
  * Tác giả: Nhóm HTQLLH / Codex. Cập nhật 12/12/2026.
@@ -10,7 +11,7 @@ import { rejectReview } from '../repositories/GradeReviewWorkflowRepository.js';
  * @param {Object} deps - Middleware JWT và các dịch vụ sổ điểm.
  * @returns {import('express').Router} Router đã đăng ký quyền theo vai trò.
  */
-export function createGradeReviewRouter({ authenticateToken, gradeBookService, repository }) {
+export function createGradeReviewRouter({ authenticateToken, gradeBookService, repository, requestsOnly = false }) {
   const router = Router();
   router.use(authenticateToken);
 
@@ -42,20 +43,24 @@ export function createGradeReviewRouter({ authenticateToken, gradeBookService, r
     }
   };
 
-  router.get('/campaigns', handle(['BGH', 'HS'], (req) => repository.campaigns(req.user.role === 'BGH')));
-  router.post('/campaigns', handle(['BGH'], (req) => repository.createCampaign(req.body ?? {}), 201));
-  router.patch('/campaigns/:id/close', handle(['BGH'], (_req, id) => repository.closeCampaign(id)));
-  router.get('/graders', handle(['BGH'], () => repository.graders()));
-  router.get('/subjects', handle(['BGH'], () => repository.subjects()));
-  router.get('/requests', handle(['BGH', 'HS', 'GV', 'GVCN'], (req, _id, code) => repository.list(req.user, code)));
-  router.post('/requests', handle(['HS'], (req, _id, code) => {
+  if (!requestsOnly) {
+    router.get('/campaigns', handle(['BGH', 'HS'], (req) => repository.campaigns(req.user.role === 'BGH')));
+    router.post('/campaigns', handle(['BGH'], (req) => repository.createCampaign(req.body ?? {}), 201));
+    router.patch('/campaigns/:id/close', handle(['BGH'], (_req, id) => repository.closeCampaign(id)));
+    router.get('/graders', handle(['BGH'], () => repository.graders()));
+    router.get('/subjects', handle(['BGH'], () => repository.subjects()));
+  }
+  // Các đường dẫn tương thích đi qua cùng một vòng đời và cùng kiểm tra quyền.
+  const requestsPath = requestsOnly ? '/' : '/requests';
+  router.get(requestsPath, handle(['BGH', 'HS', 'GV', 'GVCN'], (req, _id, code) => repository.list(req.user, code)));
+  router.post(requestsPath, handle(['HS'], (req, _id, code) => {
     const data = req.body ?? {};
     for (const id of [data.campaignId, data.gradeId]) {
       if (!Number.isInteger(id) || id <= 0 || id > 2147483647) rejectReview(400, 'Hãy chọn đợt và đầu điểm hợp lệ.');
     }
     return repository.submit(req.user, code, data);
   }, 201));
-  router.patch('/requests/:id', handle(['BGH', 'GV', 'GVCN'],
+  router.patch(requestsOnly ? '/:id' : '/requests/:id', handle(['BGH', 'GV', 'GVCN'],
     (req, id) => repository.advance(id, req.user, req.body ?? {})));
   return router;
 }

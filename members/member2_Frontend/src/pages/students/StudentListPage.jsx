@@ -1,3 +1,6 @@
+/** Tầng giao diện React. Quản lý hồ sơ, kết chuyển và trình bày liên kết phụ huynh trong form thêm/sửa.
+ * Tác giả cập nhật: Nhóm HTQLLH / Codex, 13/12/2026.
+ */
 /**
  * StudentListPage — Danh sách học sinh toàn trường
  *
@@ -16,6 +19,8 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
+// Cập nhật 12/12/2026: tích hợp chọn phụ huynh trong hồ sơ và tạo học sinh.
+import { apiClient as parentApi } from '../../api/client.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { ROLES } from '../../constants/roles.js';
 import { ROUTES } from '../../constants/routes.js';
@@ -261,9 +266,107 @@ function Pagination({ page, totalPages, total, limit, onPageChange }) {
 }
 
 /**
- * Modal biểu mẫu Thêm/Sửa học sinh.
+ * Hiển thị danh sách liên kết phụ huynh và quyền xem hồ sơ trong form sửa.
+ * @param {Object} props - Dữ liệu và trạng thái tải liên kết.
+ * @param {Object[]|null} props.rows - Danh sách từ API hoặc null khi đang tải.
+ * @param {string} props.error - Thông báo lỗi tải danh sách, nếu có.
+ * @param {string} [props.manageHref] - Đường dẫn quản lý liên kết dành cho BGH.
+ * @returns {JSX.Element} Khối thông tin phụ huynh và người giám hộ.
+ */
+function StudentParentLinks({ rows, error, manageHref }) {
+  return (
+    <section aria-labelledby="student-parent-links-title" className="min-w-0 rounded-lg border border-[#e2e8f0] sm:col-span-2">
+      <header className="flex flex-wrap items-center justify-between gap-2 rounded-t-lg border-b border-[#e2e8f0] bg-[#f8fafc] px-3 py-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="material-symbols-outlined shrink-0 rounded-lg bg-[#eff4ff] p-2 text-[18px] text-[#2563eb]" aria-hidden="true">group</span>
+          <h3 id="student-parent-links-title" className="text-body-sm font-semibold text-[#0f172a]">Phụ huynh &amp; Người giám hộ</h3>
+        </div>
+        {manageHref && (
+          <a href={manageHref} className="inline-flex items-center gap-1.5 rounded-lg border border-[#bfdbfe] bg-white px-3 py-2 text-label-sm font-medium text-[#004ac6] transition-colors hover:bg-[#eff4ff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]">
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">link</span>
+            Quản lý liên kết
+          </a>
+        )}
+      </header>
+
+      {error && <p role="alert" className="px-3 py-3 text-body-sm text-red-700 [overflow-wrap:anywhere]">{error}</p>}
+      {rows?.length > 0 ? (
+        <ul className="divide-y divide-[#e2e8f0]">
+          {rows.map((parent) => (
+            <li key={parent.id} className="flex items-start gap-3 px-3 py-3">
+              <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eff4ff] text-label-sm font-semibold text-[#2563eb]">
+                {getInitials(parent.full_name ?? '')}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-body-sm font-semibold text-[#0f172a] [overflow-wrap:anywhere]">{parent.full_name}</p>
+                {parent.email && <p className="mt-0.5 text-label-sm text-[#64748b] [overflow-wrap:anywhere]">{parent.email}</p>}
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {parent.relationship && <StatusBadge status="read" label={parent.relationship} />}
+                  {parent.is_primary_contact && <StatusBadge status="sent" label="Liên hệ chính" />}
+                  {/* Liên kết đã hủy ưu tiên hiển thị trạng thái hủy thay cho quyền xem cũ. */}
+                  {parent.deleted_at ? (
+                    <StatusBadge status="inactive" label="Đã hủy" />
+                  ) : (
+                    <StatusBadge status={parent.can_view_records ? 'active' : 'read'}
+                      label={parent.can_view_records ? 'Được xem hồ sơ' : 'Tắt quyền xem'} />
+                  )}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : !error && (
+        <p role="status" className="px-3 py-3 text-body-sm text-[#64748b]">
+          {rows === null ? 'Đang tải liên kết…' : 'Chưa có liên kết.'}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Cho phép nhập hồ sơ và chọn cách liên kết với phụ huynh.
+ * @param {Object} props - Trạng thái mở, chế độ, dữ liệu học sinh, danh mục lớp và hàm xử lý biểu mẫu.
+ * @returns {JSX.Element|null} Hộp thoại thêm hoặc sửa hồ sơ.
  */
 function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit }) {
+  const { role } = useAuth();
+  const [parentMode, setParentMode] = useState('');
+  const [parentQuery, setParentQuery] = useState('');
+  const [parentChoices, setParentChoices] = useState(null);
+  const [parentIds, setParentIds] = useState([]);
+  const [parentInfo, setParentInfo] = useState({ fullName: '', username: '', email: '', password: '' });
+  // null biểu thị đang tải, còn mảng rỗng biểu thị đã tải nhưng chưa có liên kết.
+  const [parentRows, setParentRows] = useState(null);
+  const [parentError, setParentError] = useState('');
+  const [relationship, setRelationship] = useState('Phụ huynh');
+  const [canView, setCanView] = useState(true);
+  const [primary, setPrimary] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setParentMode(''); setParentQuery(''); setParentChoices(null); setParentRows(null); setParentError('');
+    setParentIds([]); setParentInfo({ fullName: '', username: '', email: '', password: '' });
+    setRelationship('Phụ huynh'); setCanView(true); setPrimary(false);
+  }, [isOpen, student?.id]);
+
+  useEffect(() => {
+    if (!isOpen || (role !== 'BGH' && role !== 'GVCN')) return;
+    const url = mode === 'edit' && student?.id ? '/students/' + encodeURIComponent(student.id) + '/parents'
+      : role === 'BGH' && parentMode === 'existing' ? '/parents?' + new URLSearchParams({ search: parentQuery, status: 'active' }) : null;
+    if (!url) return;
+    let live = true;
+    // Chờ kết quả mới trước khi cho chọn, tránh chọn nhầm danh sách của từ khóa trước.
+    if (mode !== 'edit') {
+      setParentChoices(null);
+      setParentError('');
+    }
+    parentApi(url).then(({ data }) => {
+      if (live) { setParentError(''); if (mode === 'edit') setParentRows(data); else setParentChoices(data.rows); }
+    }).catch((error) => { if (live) setParentError(error.message); });
+    return () => { live = false; };
+  }, [isOpen, mode, student?.id, role, parentMode, parentQuery]);
+
   const [form, setForm] = useState({
     studentCode: '', fullName: '', gender: 'Nam', dob: '',
     className: '', parentName: '', parentPhone: '', status: 'active',
@@ -317,8 +420,16 @@ function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit })
     return null;
   }
 
+  /**
+   * Kiểm tra hồ sơ, kiểm tra lựa chọn phụ huynh rồi gửi dữ liệu cho màn hình quản lý.
+   * @param {import("react").FormEvent<HTMLFormElement>} e - Sự kiện gửi biểu mẫu.
+   * @returns {Promise<void>} Hoàn tất lưu hồ sơ hoặc hiển thị lỗi.
+   */
   async function handleSubmit(e) {
     e.preventDefault();
+    if (mode !== 'edit' && parentMode === 'existing' && !parentIds.length) {
+      setFormError('Chọn ít nhất một phụ huynh hoặc chọn Liên kết sau.'); return;
+    }
     const err = validate(); if (err) { setFormError(err); return; }
     setSubmitting(true); setFormError(null);
     try {
@@ -331,6 +442,10 @@ function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit })
         address: form.address.trim() || null,
         citizenId: form.citizenId.trim() || null,
         admissionDate: form.admissionDate || null,
+        ...(mode !== 'edit' && role === 'BGH' && parentMode ? { parentAssociation: {
+          relationship, canViewRecords: canView, isPrimaryContact: primary,
+          ...(parentMode === 'existing' ? { parentIds } : { newParent: parentInfo }),
+        } } : {}),
         ...(mode === 'edit' && student?.version != null ? { version: student.version } : {}),
       });
       onClose();
@@ -339,6 +454,8 @@ function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit })
   }
 
   const inputCls = 'w-full px-3 py-2 text-body-sm text-[#0f172a] border border-[#e2e8f0] rounded-lg bg-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 focus:border-[#2563eb] transition';
+  const labelCls = 'block text-label-sm font-medium text-[#334155]';
+  const isCreating = mode !== 'edit';
 
   return (
     <Modal isOpen={isOpen} onClose={onClose}
@@ -350,6 +467,12 @@ function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit })
           </div>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {isCreating && (
+            <h3 className="flex items-center gap-2.5 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-body-sm font-semibold text-[#0f172a] sm:col-span-2">
+              <span className="material-symbols-outlined rounded-lg bg-[#eff4ff] p-2 text-[18px] text-[#2563eb]" aria-hidden="true">badge</span>
+              Thông tin học sinh
+            </h3>
+          )}
           <div>
             <label htmlFor="studentCode" className="block text-label-sm font-medium text-[#334155] mb-1">
               Mã học sinh <span className="text-[#dc2626]">*</span>
@@ -390,6 +513,103 @@ function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit })
               <option value="active">Đang học</option><option value="inactive">Nghỉ học</option>
             </select>
           </div>
+          {mode === 'edit' && (role === 'BGH' || role === 'GVCN') && (
+            <StudentParentLinks rows={parentRows} error={parentError}
+              manageHref={role === 'BGH' ? '/parents?student=' + encodeURIComponent(student?.id ?? '') : undefined} />
+          )}
+          {isCreating && role === 'BGH' && (
+            <section aria-labelledby="student-parent-create-heading" className="min-w-0 rounded-lg border border-[#e2e8f0] sm:col-span-2">
+              <h3 id="student-parent-create-heading" className="flex items-center gap-2.5 rounded-t-lg border-b border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-body-sm font-semibold text-[#0f172a]">
+                <span className="material-symbols-outlined rounded-lg bg-[#eff4ff] p-2 text-[18px] text-[#2563eb]" aria-hidden="true">group</span>
+                Phụ huynh &amp; Người giám hộ
+              </h3>
+              <div className="space-y-3 p-3">
+                <label className={labelCls}>Phương án liên kết
+                  <select className={inputCls + ' mt-1'} value={parentMode} onChange={(e) => setParentMode(e.target.value)}>
+                    <option value="">Liên kết sau</option>
+                    <option value="existing">Phụ huynh đã có</option>
+                    <option value="new">Tạo phụ huynh mới</option>
+                  </select>
+                </label>
+                {parentMode === 'existing' && <>
+                  <label className={labelCls}>Tìm phụ huynh
+                    <input className={inputCls + ' mt-1'} placeholder="Họ tên, tài khoản hoặc email"
+                      value={parentQuery} onChange={(e) => setParentQuery(e.target.value)} />
+                  </label>
+                  {parentError ? <p role="alert" className="text-body-sm text-red-700">{parentError}</p> : (
+                    <div className="overflow-hidden rounded-lg border border-[#e2e8f0]">
+                      <div className="flex items-center justify-between gap-2 border-b border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-label-sm font-medium text-[#334155]">
+                        <span>Tài khoản phụ huynh</span>
+                        <span aria-live="polite" className="rounded-full bg-[#eff4ff] px-2 py-0.5 text-[#1d4ed8]">Đã chọn {parentIds.length}</span>
+                      </div>
+                      <div className="max-h-40 divide-y divide-[#e2e8f0] overflow-y-auto">
+                        {parentChoices?.length ? parentChoices.map((parent) => (
+                          <label key={parent.id} className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-[#f8fafc]">
+                            <input type="checkbox" className="h-4 w-4 shrink-0 accent-[#2563eb]" checked={parentIds.includes(parent.id)} onChange={(e) => {
+                              const selected = e.target.checked;
+                              setPrimary(false);
+                              setParentIds((ids) => selected ? [...ids, parent.id] : ids.filter((id) => id !== parent.id));
+                            }} />
+                            <span className="min-w-0 [overflow-wrap:anywhere]">
+                              <span className="block text-body-sm font-medium text-[#0f172a]">{parent.full_name}</span>
+                              <span className="block text-label-sm text-[#64748b]">{parent.username}</span>
+                            </span>
+                          </label>
+                        )) : (
+                          <p role="status" className="px-3 py-3 text-body-sm text-[#64748b]">
+                            {parentChoices === null ? 'Đang tải phụ huynh…' : 'Không tìm thấy phụ huynh phù hợp.'}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </>}
+                {parentMode === 'new' && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {[
+                      ['fullName', 'Tên phụ huynh', 'text', 'name'],
+                      ['username', 'Tên tài khoản', 'text', 'username'],
+                      ['email', 'Email', 'email', 'email'],
+                      ['password', 'Mật khẩu cấp riêng', 'password', 'new-password'],
+                    ].map(([key, label, type, autoComplete]) => (
+                      <div className="min-w-0" key={key}>
+                        <label htmlFor={`student-parent-${key}`} className={labelCls}>{label}</label>
+                        <input id={`student-parent-${key}`} required className={inputCls + ' mt-1'} type={type} autoComplete={autoComplete}
+                          minLength={type === 'password' ? 12 : undefined} value={parentInfo[key]}
+                          aria-describedby={type === 'password' ? 'student-parent-password-hint' : undefined}
+                          onChange={(e) => setParentInfo({ ...parentInfo, [key]: e.target.value })} />
+                        {type === 'password' && (
+                          <span id="student-parent-password-hint" className="mt-1 block text-xs font-normal text-[#64748b]">Tối thiểu 12 ký tự.</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {parentMode && (
+                  <div className="space-y-3 border-t border-[#e2e8f0] pt-3">
+                    <label className={labelCls}>Quan hệ với học sinh
+                      <select className={inputCls + ' mt-1'} value={relationship} onChange={(e) => setRelationship(e.target.value)}>
+                        {['Phụ huynh', 'Cha', 'Mẹ', 'Người giám hộ', 'Ông', 'Bà', 'Anh/Chị', 'Khác'].map((item) => <option key={item}>{item}</option>)}
+                      </select>
+                    </label>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="flex items-center gap-2 rounded-lg border border-[#e2e8f0] px-3 py-2 text-body-sm text-[#334155]">
+                        <input type="checkbox" className="h-4 w-4 shrink-0 accent-[#2563eb]" checked={canView} onChange={(e) => setCanView(e.target.checked)} />
+                        Quyền xem hồ sơ
+                      </label>
+                      <label className="flex items-center gap-2 rounded-lg border border-[#e2e8f0] px-3 py-2 text-body-sm text-[#334155] has-[:disabled]:opacity-60">
+                        <input type="checkbox" className="h-4 w-4 shrink-0 accent-[#2563eb]" checked={primary} disabled={parentMode === 'existing' && parentIds.length !== 1}
+                          onChange={(e) => setPrimary(e.target.checked)} />
+                        Liên hệ chính
+                      </label>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {isCreating && <h3 className="text-body-sm font-semibold text-[#334155] sm:col-span-2">Thông tin liên hệ</h3>}
           <div>
             <label htmlFor="parentName" className="block text-label-sm font-medium text-[#334155] mb-1">Họ tên phụ huynh</label>
             <input id="parentName" name="parentName" type="text" value={form.parentName}

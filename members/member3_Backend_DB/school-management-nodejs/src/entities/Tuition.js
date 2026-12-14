@@ -1,3 +1,6 @@
+/** Thực thể học phí giữ nguyên kỳ của khoản thu, kể cả bản ghi thiếu kỳ.
+ * Nhóm HTQLLH / Codex, cập nhật 13/12/2026.
+ */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -68,8 +71,8 @@ export class Tuition {
     this.class_name = this.className;
     this.itemName = data.itemName ?? data.item_name ?? null;
     this.item_name = this.itemName;
-    this.semester = data.semester || 'HK1';
-    this.schoolYear = data.schoolYear || data.school_year || '2025-2026';
+    this.semester = data.semester || null;
+    this.schoolYear = data.schoolYear || data.school_year || null;
     this.school_year = this.schoolYear;
 
     // Chuẩn hóa số tiền phải đóng và số tiền đã đóng (sử dụng ?? để bảo toàn giá trị 0)

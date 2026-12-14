@@ -1,4 +1,4 @@
-/** GradeBookController.js — Cập nhật sổ điểm học kỳ, nhóm HTQLLH / Codex, 10/12/2026. */
+/** Tầng HTTP sổ điểm. Xác định người nhập điểm từ phiên, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -18,6 +18,7 @@
 /**
  * Lớp GradeBookController - Bộ điều khiển HTTP sổ điểm điện tử
  */
+import { resolveAcademicTerm } from '../utils/academicTerm.js';
 export class GradeBookController {
   /**
    * Khởi tạo GradeBookController với GradeBookService và TeachingAssignmentService (tùy chọn)
@@ -38,7 +39,7 @@ export class GradeBookController {
    */
   async getPageData(req, res) {
     try {
-      let { className, semester = 'HK1', schoolYear = '2024-2025' } = req.query;
+      let { className } = req.query;
       if (req.user?.role === 'GVCN') {
         if (req.gvcnClassName === '__NO_CLASS__') {
           return res.status(403).json({ success: false, message: 'GVCN chưa được phân công lớp chủ nhiệm.', code: 'GVCN_NOT_ASSIGNED' });
@@ -48,20 +49,24 @@ export class GradeBookController {
       if (!className) {
         return res.status(400).json({ success: false, message: 'Thiếu tham số className' });
       }
-      // Cô lập phạm vi GVBM theo bảng teaching_assignments
+      // Gắn phạm vi theo ID trong phiên đã xác thực, không lấy từ tham số của trình duyệt.
+      const teacherUserId = req.user?.role === 'GV' ? req.user.id : undefined;
       let allowedSubjects = null;
       if (req.user?.role === 'GV' && this.teachingAssignmentService) {
         const scope = await this.teachingAssignmentService.getTeacherScope(req.user.id);
-        allowedSubjects = scope.subjectsByClass[className] || [];
-        if (allowedSubjects.length === 0) {
-          return res.status(403).json({
-            success: false,
-            message: `Bạn chưa được phân công giảng dạy lớp ${className}.`,
-            code: 'GV_SCOPE_VIOLATION',
-          });
+        if (scope.assignments && scope.assignments.length > 0) {
+          allowedSubjects = scope.subjectsByClass[className] || [];
+          if (allowedSubjects.length === 0) {
+            return res.status(403).json({
+              success: false,
+              message: `Bạn chưa được phân công giảng dạy lớp ${className}.`,
+              code: 'GV_SCOPE_VIOLATION',
+            });
+          }
         }
       }
-      const data = await this.gradeBookService.getGradebookPageData(className, semester, schoolYear);
+      const { semester, schoolYear } = await resolveAcademicTerm(req.query);
+      const data = await this.gradeBookService.getGradebookPageData(className, semester, schoolYear, teacherUserId);
       if (allowedSubjects) {
         const allowedSet = new Set(allowedSubjects.map((s) => s.toLowerCase()));
         if (Array.isArray(data.subjects)) {
@@ -74,7 +79,7 @@ export class GradeBookController {
       return res.json({ success: true, ...data });
     } catch (err) {
       console.error('[GradeBookController] getPageData error:', err);
-      return res.status(500).json({ success: false, message: err.message });
+      return res.status(err.statusCode || 500).json({ success: false, message: err.message, code: err.code });
     }
   }
 
@@ -138,6 +143,7 @@ export class GradeBookController {
         semester: semester || '',
         schoolYear: schoolYear || '',
         studentCode: studentCode || '',
+        teacherUserId: req.user?.role === 'GV' ? req.user.id : undefined,
       });
 
       return res.json({ success: true, ...result });
@@ -209,6 +215,11 @@ export class GradeBookController {
         query.studentCode = resolvedCode;
       }
 
+      // Luồng đọc không phân trang của GVBM dùng cùng điều kiện SQL với bảng phân trang.
+      if (req.user?.role === 'GV') {
+        const { data } = await this.gradeBookService.getGradeBookPaginated({ ...query, limit: 0, teacherUserId: req.user.id });
+        return res.json(data);
+      }
       const grades = await this.gradeBookService.getGrades(query);
       return res.json(grades);
     } catch (err) {
@@ -258,6 +269,7 @@ export class GradeBookController {
       }
 
       const userContext = {
+        id: req.user?.id,
         username: req.user?.username || 'system',
         role: req.user?.role || 'GV',
         gvcnClassName: req.gvcnClassName,
@@ -279,7 +291,7 @@ export class GradeBookController {
         count,
       });
     } catch (err) {
-      return res.status(err.statusCode || 400).json({ success: false, message: err.message });
+      return res.status(err.statusCode || 400).json({ success: false, message: err.message, code: err.code });
     }
   }
 
@@ -325,6 +337,7 @@ export class GradeBookController {
       }
 
       const userContext = {
+        id: req.user?.id,
         username: req.user?.username || 'system',
         role: req.user?.role || 'GV',
         gvcnClassName: req.gvcnClassName,
@@ -339,7 +352,7 @@ export class GradeBookController {
       });
     } catch (err) {
       console.error('[GradeBookController] saveSpreadsheet error:', err);
-      return res.status(err.statusCode || 400).json({ success: false, message: err.message });
+      return res.status(err.statusCode || 400).json({ success: false, message: err.message, code: err.code });
     }
   }
 
@@ -478,7 +491,8 @@ export class GradeBookController {
    */
   async sendReportEmail(req, res) {
     try {
-      const { studentCode, to, semester = 'HK1', schoolYear = '2025-2026' } = req.body || {};
+      const { studentCode, to } = req.body || {};
+      const { semester, schoolYear } = await resolveAcademicTerm(req.body);
       if (!studentCode) {
         return res.status(400).json({ success: false, message: 'Thiếu mã học sinh (studentCode).' });
       }
@@ -518,8 +532,10 @@ export class GradeBookController {
    */
   async getAnnualSummary(req, res) {
     try {
-      const { className = '10A1', schoolYear = '2024-2025' } = req.query;
-      const summary = await this.gradeBookService.getAnnualSummary(className, schoolYear);
+      const { className = '10A1' } = req.query;
+      const { schoolYear } = await resolveAcademicTerm(req.query);
+      const teacherUserId = req.user?.role === 'GV' ? req.user.id : undefined;
+      const summary = await this.gradeBookService.getAnnualSummary(className, schoolYear, teacherUserId);
       return res.json({ success: true, className, schoolYear, data: summary });
     } catch (err) {
       console.error('[GradeBookController] getAnnualSummary error:', err);

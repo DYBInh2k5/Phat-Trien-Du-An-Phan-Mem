@@ -1,3 +1,4 @@
+/** Tầng HTTP và lắp ráp Express. Cập nhật các luồng KAN liên quan, Nhóm HTQLLH / Codex, 13/12/2026. */
 /**
  * ==============================================================================
  * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
@@ -20,7 +21,8 @@ export class AttendanceController {
    * @param {Object} deps.attendanceService - Dịch vụ nghiệp vụ chuyên cần
    * @param {Object} [deps.teachingAssignmentService] - Dịch vụ phân công giảng dạy kiểm soát phạm vi GVBM
    */
-  constructor({ attendanceService, teachingAssignmentService = null }) {
+  constructor({ attendanceService, studentRepo = null, teachingAssignmentService = null }) {
+    this.studentRepo = studentRepo;
     this.attendanceService = attendanceService;
     this.teachingAssignmentService = teachingAssignmentService;
   }
@@ -33,41 +35,50 @@ export class AttendanceController {
    */
   async getAttendance(req, res) {
     try {
-      if (req.user?.role === 'GVCN') {
-        if (req.gvcnClassName === '__NO_CLASS__') {
-          return res.status(403).json({ success: false, message: 'GVCN chưa được phân công lớp chủ nhiệm.', code: 'GVCN_NOT_ASSIGNED' });
-        }
-        const forcedQuery = { ...req.query, className: req.gvcnClassName };
-        delete forcedQuery.studentCode;
-        const records = await this.attendanceService.getAttendance(forcedQuery);
-        return res.json(records);
+      const { className, studentCode, period, attDate, date } = req.query;
+      const requestedDate = attDate ?? date;
+      if ((attDate != null && date != null && attDate !== date) ||
+          (requestedDate != null && (typeof requestedDate !== 'string' ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(requestedDate))) ||
+          (period != null && (typeof period !== 'string' || !/^(?:[0-9]|10)$/.test(period))) ||
+          [className, studentCode].some((value) => value != null && typeof value !== 'string')) {
+        return res.status(400).json({ message: 'Bộ lọc điểm danh không hợp lệ.' });
       }
       if (req.user?.role === 'GV' && this.teachingAssignmentService) {
         const scope = await this.teachingAssignmentService.getTeacherScope(req.user.id);
-        if (scope.classNames.length === 0) {
-          return res.json([]);
-        }
-        const reqClass = req.query.className || req.query.class_name;
-        if (reqClass && !scope.subjectsByClass[reqClass]) {
-          return res.status(403).json({
-            success: false,
-            message: `Bạn chưa được phân công giảng dạy lớp ${reqClass}.`,
-            code: 'GV_SCOPE_VIOLATION',
+        if (scope.classNames.length > 0) {
+          if (className && !scope.subjectsByClass[className]) {
+            return res.status(403).json({
+              success: false,
+              message: `Bạn chưa được phân công giảng dạy lớp ${className}.`,
+              code: 'GV_SCOPE_VIOLATION',
+            });
+          }
+          const records = await this.attendanceService.getAttendance({
+            className, studentCode, attDate: requestedDate, period, classes: scope.classNames,
           });
+          const filtered = (Array.isArray(records) ? records : []).filter((r) => {
+            const rClass = r.class_name || r.className;
+            const rSubject = r.subject_name || r.subjectName;
+            const assignedSubjects = scope.subjectsByClass[rClass];
+            if (!assignedSubjects) return false;
+            if (!rSubject) return true;
+            return assignedSubjects.some((s) => s.toLowerCase() === String(rSubject).trim().toLowerCase());
+          });
+          return res.json(filtered);
         }
-        const records = await this.attendanceService.getAttendance(req.query);
-        const filtered = (Array.isArray(records) ? records : []).filter((r) => {
-          const rClass = r.class_name || r.className;
-          const rSubject = r.subject_name || r.subjectName;
-          const assignedSubjects = scope.subjectsByClass[rClass];
-          if (!assignedSubjects) return false;
-          // Điểm danh đầu giờ (period 0 / không có môn) của lớp được phân công hoặc đúng môn GVBM phụ trách
-          if (!rSubject) return true;
-          return assignedSubjects.some((s) => s.toLowerCase() === String(rSubject).trim().toLowerCase());
-        });
-        return res.json(filtered);
       }
-      const records = await this.attendanceService.getAttendance(req.query);
+
+      // Giới hạn truy vấn theo lớp được phân công, kể cả khi chỉ lọc ngày hoặc mã học sinh.
+      const classes = req.user?.role === 'GVCN' ? [req.gvcnClassName].filter(
+        (name) => name && name !== '__NO_CLASS__',
+      ) : req.user?.role === 'GV' ? (req.teachingClasses ?? []) : null;
+      if (classes && (!classes.length || (className && !classes.includes(className)))) {
+        return res.status(403).json({ message: 'Lớp ngoài phạm vi được phân công.' });
+      }
+      const records = await this.attendanceService.getAttendance({
+        className, studentCode, attDate: requestedDate, period, classes,
+      });
       return res.json(records);
     } catch (err) {
       return res.status(500).json({ success: false, message: err.message });
@@ -83,7 +94,8 @@ export class AttendanceController {
   async getAttendanceSummary(req, res) {
     try {
       const { dateFrom, dateTo, className } = req.query;
-      const result = await this.attendanceService.getAttendanceSummaryForBGH({ dateFrom, dateTo, className });
+      const result = await this.attendanceService.getAttendanceSummaryForBGH({ dateFrom, dateTo, className: req.gvcnClassName ?? className });
+      if (req.gvcnClassName) result.classNames = result.classNames.filter(c => c === req.gvcnClassName);
       return res.json({ success: true, ...result });
     } catch (err) {
       console.error('[AttendanceController] getAttendanceSummary error:', err);
@@ -125,18 +137,6 @@ export class AttendanceController {
         return res.status(400).json({ success: false, message: 'Không có dữ liệu điểm danh để lưu.' });
       }
 
-      if (req.user?.role === 'GVCN') {
-        if (req.gvcnClassName === '__NO_CLASS__') {
-          return res.status(403).json({ success: false, message: 'GVCN chưa được phân công lớp chủ nhiệm.', code: 'GVCN_NOT_ASSIGNED' });
-        }
-        for (const item of records) {
-          const itemClass = item.className || item.class_name;
-          if (itemClass && itemClass !== req.gvcnClassName) {
-            return res.status(403).json({ success: false, message: 'GVCN chỉ được điểm danh lớp chủ nhiệm của mình.', code: 'GVCN_SCOPE_VIOLATION' });
-          }
-        }
-      }
-
       if (req.user?.role === 'GV' && this.teachingAssignmentService) {
         for (const item of records) {
           const itemClass = item.className || item.class_name;
@@ -155,6 +155,28 @@ export class AttendanceController {
         }
       }
 
+      // Đối chiếu từng mã với lớp thật trước khi ghi bất kỳ dòng nào của lô.
+      if (req.user?.role !== 'BGH') {
+        const homeroom = req.user?.role === 'GVCN';
+        let classes = homeroom ? [req.gvcnClassName] : req.teachingClasses;
+        if (!homeroom && !classes && this.teachingAssignmentService && req.user?.id) {
+          const scope = await this.teachingAssignmentService.getTeacherScope(req.user.id);
+          classes = scope.classNames;
+        }
+        classes = classes ?? [];
+        for (const item of records) {
+          const period = Number(item.period ?? 0);
+          const cls = item.className || item.class_name;
+          if (!cls || !classes.includes(cls) || !Number.isInteger(period) ||
+              (homeroom ? period !== 0 : period < 1 || period > 10))
+            return res.status(403).json({ message: 'Lớp hoặc tiết điểm danh ngoài phạm vi.' });
+          if (this.studentRepo) {
+            const student = await this.studentRepo.findByStudentCode(item.studentCode || item.student_code);
+            if (!student || (student.class_name ?? student.className) !== cls)
+              return res.status(403).json({ message: 'Học sinh không thuộc lớp điểm danh.' });
+          }
+        }
+      }
       const saved = await this.attendanceService.saveAllAttendance(records);
       return res.json({
         success: true,
