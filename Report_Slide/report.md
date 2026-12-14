@@ -153,17 +153,19 @@ Các số liệu kiểm thử, đường dẫn triển khai trực tuyến (Verc
 18. **Hình 4.6**: Xếp Thời khóa biểu chống xung đột tiết (`409 Conflict`).
 19. **Hình 4.7**: Trung tâm Báo cáo & Xét danh hiệu Thông tư 22.
 20. **Hình 4.8**: Cài đặt Hệ thống, Quản trị Lớp/Môn & Phân quyền RBAC.
-21. **Hình 4.9**: Dashboard Giáo viên Chủ nhiệm (`GVCN` — Rèn luyện & Tổng quan lớp).
-22. **Hình 4.10**: Điểm danh đầu giờ vai trò Giáo viên Chủ nhiệm (`period = 0`).
-23. **Hình 4.11**: Giao diện nhập điểm lưới Spreadsheet vai trò Giáo viên (`GVCN` / `GVBM`).
-24. **Hình 4.12**: Bảng điểm chi tiết & GPA học kỳ vai trò Học sinh (`HS`).
-25. **Hình 4.13**: Thời khóa biểu học tập cá nhân vai trò Học sinh (`HS`).
-26. **Hình 4.14**: Cổng Phụ huynh (`PH` — Theo dõi học vụ & Thanh toán học phí SePay QR).
-27. **Hình 4.15**: Giao diện gửi Đơn xin nghỉ phép online của Phụ huynh (`PH`).
-28. **Hình 4.16**: Màn hình chặn truy cập trái phép (`403 Forbidden` — Bảo vệ RBAC).
-29. **Hình 4.17**: Kiểm thử tự động Playwright E2E: Sổ điểm & Import Excel.
-30. **Hình 4.18**: Kiểm thử tự động Playwright E2E: Giám sát Chuyên cần BGH.
-31. **Hình 4.19**: Kiểm thử thực tế Nhật ký Rèn luyện & Tổng quan lớp vai trò Giáo viên Chủ nhiệm (`GVCN`).
+21. **Hình 4.9**: Sổ liên lạc & Quản lý Thông báo Phụ huynh (`BGH`).
+22. **Hình 4.10**: Dashboard Giáo viên Chủ nhiệm (`GVCN` — Rèn luyện & Tổng quan lớp).
+23. **Hình 4.11**: Điểm danh đầu giờ vai trò Giáo viên Chủ nhiệm (`period = 0`).
+24. **Hình 4.12**: Giao diện nhập điểm lưới Spreadsheet vai trò Giáo viên (`GVCN` / `GVBM`).
+25. **Hình 4.13**: Bảng điểm chi tiết & GPA học kỳ vai trò Học sinh (`HS`).
+26. **Hình 4.14**: Thời khóa biểu học tập cá nhân vai trò Học sinh (`HS`).
+27. **Hình 4.15**: Lịch kiểm tra & Thi định kỳ vai trò Học sinh (`HS`).
+28. **Hình 4.16**: Cổng Phụ huynh (`PH` — Theo dõi học vụ & Thanh toán học phí SePay QR).
+29. **Hình 4.17**: Giao diện gửi Đơn xin nghỉ phép online của Phụ huynh (`PH`).
+30. **Hình 4.18**: Màn hình chặn truy cập trái phép (`403 Forbidden` — Bảo vệ RBAC).
+31. **Hình 4.19**: Kiểm thử tự động Playwright E2E: Sổ điểm & Import Excel.
+32. **Hình 4.20**: Kiểm thử tự động Playwright E2E: Giám sát Chuyên cần BGH.
+33. **Hình 4.21**: Kiểm thử thực tế Nhật ký Rèn luyện & Tổng quan lớp vai trò Giáo viên Chủ nhiệm (`GVCN`).
 
 ---
 
@@ -173,7 +175,8 @@ Các số liệu kiểm thử, đường dẫn triển khai trực tuyến (Verc
 2. **Bảng 0.2**: Phân công nhiệm vụ chi tiết theo từng giai đoạn triển khai.
 3. **Bảng 0.3**: Danh mục từ viết tắt và thuật ngữ sử dụng trong đồ án.
 4. **Bảng 1.1**: Tổng hợp lộ trình lựa chọn công nghệ theo tuần (Sprint 1 & Sprint 2).
-5. **Bảng 2.1**: Tổng hợp lựa chọn Công nghệ, Kiến trúc, Mẫu thiết kế & Bảo mật theo từng Tuần / Sprint.
+5. **Bảng 2.1**: Danh mục chi tiết công nghệ, thư viện, phần mềm và công cụ phát triển.
+6. **Bảng 2.2**: Tổng hợp lựa chọn Công nghệ, Kiến trúc, Mẫu thiết kế & Bảo mật theo từng Tuần / Sprint.
 6. **Bảng 3.1**: Phân bổ 11 Phân hệ chức năng & 43 Use Cases theo tác nhân.
 7. **Bảng 3.2**: Đặc tả Use Case UC-01: Đăng nhập & Xác thực JWT + RBAC.
 8. **Bảng 3.3**: Đặc tả Use Case UC-08: Xếp Thời Khóa Biểu Chống Xung Đột (`409 Conflict`).
@@ -281,12 +284,25 @@ Hệ thống tuân thủ nghiêm ngặt nguyên lý phụ thuộc một chiều 
 *Hình 2.1 – Kiến trúc Clean Architecture 4 tầng đồng tâm & Dependency Rule*
 
 ### 2.2 Công Nghệ Lập Trình, Thư Viện, Phần Mềm & Hạ Tầng Sử Dụng
-Để xây dựng, kiểm thử, đóng gói và vận hành hệ thống hoàn chỉnh, nhóm sử dụng đồng bộ các công nghệ và công cụ phần mềm sau:
-1. **Tầng Giao diện (Frontend SPA)**: **React 18** (`^18.3.1`), **React Router DOM v6** (`^6.30.6`), trình đóng gói **Vite 6** (`^6.4.6`), **Tailwind CSS v3** (`^3.4.19`) kết hợp **PostCSS** và **Autoprefixer**, biểu đồ **Recharts** (`^3.11.2`), thư viện xuất nhập Excel **SheetJS** (`xlsx ^0.18.5`, `xlsx-js-style ^1.2.0`), tạo PDF **jsPDF**, cùng **@vercel/analytics** và **@vercel/speed-insights**.
-2. **Tầng Máy chủ & API (Backend)**: **Node.js 22.x** (ES Modules) và **Express.js** (`^4.21.2`), kết nối PostgreSQL qua **node-postgres (`pg ^8.13.1`)**, xác thực **JSON Web Token (`jsonwebtoken ^9.0.2`)**, mã hóa mật khẩu **bcryptjs** (`^3.0.3`), kiểm soát nguồn gốc **cors** (`^2.8.5`), giới hạn tần suất **express-rate-limit** (`^8.7.5`), quản lý biến môi trường **dotenv** (`^18.0.10`), gửi email OTP qua **Nodemailer** (`^10.6.2` — Gmail SMTP) và xác thực chữ ký **HMAC-SHA256** (`crypto`).
-3. **Tầng Dữ liệu, Bộ nhớ đệm & Tích hợp**: **PostgreSQL 18 Serverless** trên **Neon Cloud** (kèm **PostgreSQL 16** trong môi trường Docker), **Vercel Blob Storage**, **Upstash Redis** (REST cache kèm cơ chế fallback), cổng thanh toán **SePay QR** (`qr.sepay.vn` + Webhook) và dịch vụ trợ lý AI (**Groq Cloud / Gemini API** qua `AiAssistantService.js`).
-4. **Kiểm thử, Chất lượng mã & Triển khai (QA / DevOps)**: **Node.js Test Runner** (`node --test`), **Vitest** (`^3.2.7`), **React Testing Library** (`@testing-library/react ^16.3.3`, `@testing-library/jest-dom`, `jsdom`), **Playwright** (`^1.65.2`), **Cypress** (`^16.4.0`), **ESLint 9** (`^9.39.5`), **Docker & Docker Compose** (kèm **Nginx** reverse proxy), **Git / GitHub** (Actions CI/CD, Branch Protection, CodeQL SAST, Dependabot), **Bitbucket**, và **Vercel Cloud** (Frontend, Serverless Functions, Cron Jobs).
-5. **Công cụ Phân tích, Thiết kế & Quản lý dự án**: **Visual Studio Code**, **Draw.io** (vẽ sơ đồ kiến trúc, Use Case, Sequence, ERD), **Canva** (thiết kế slide thuyết trình), **Jira Cloud**, **ClickUp** và **Trello**.
+Để bảo đảm tính ổn định, khả năng mở rộng, bảo mật dữ liệu học vụ và quy trình phát triển chuyên nghiệp theo chuẩn công nghiệp, hệ thống kết hợp đồng bộ nhiều nhóm công nghệ từ giao diện, máy chủ, cơ sở dữ liệu, kiểm thử tự động đến hạ tầng đám mây và công cụ cộng tác:
+
+1. **Tầng Giao diện Web SPA (Frontend):** Xây dựng trên **React 18** (`^18.3.1`) kết hợp **React Router DOM v6** (`^6.30.6`) cho điều hướng đa cổng thông tin. Quá trình đóng gói sử dụng **Vite 6** (`^6.4.6`) cùng cấu hình tách gói **Rollup** (`manualChunks`) nhằm giảm dung lượng tải ban đầu. Giao diện áp dụng **Tailwind CSS v3** (`^3.4.19`), **PostCSS** và **Autoprefixer** để thiết kế đáp ứng đa màn hình; trực quan hóa số liệu học tập qua **Recharts** (`^3.11.2`); xử lý bảng tính Excel bằng **SheetJS** (`xlsx ^0.18.5`, `xlsx-js-style ^1.2.0`); tạo phiếu điểm và biên lai khổ A4 bằng **jsPDF**; đồng thời theo dõi hiệu năng thực tế bằng **@vercel/analytics** và **@vercel/speed-insights**.
+2. **Tầng Máy chủ & API (Backend):** Phát triển trên **Node.js 22.x** (chuẩn ES Modules) với **Express.js** (`^4.21.2` ở dịch vụ chính và **Express 5.3.0** ở mô-đun API chuẩn hóa), giao tiếp PostgreSQL thông qua **node-postgres (`pg`)**. Bảo mật giao tiếp và phiên làm việc sử dụng **JSON Web Token (`jsonwebtoken`)**, mã hóa mật khẩu một chiều **bcryptjs**, kiểm soát nguồn gốc truy cập **cors**, chống tấn công vét cạn **express-rate-limit**, thiết lập HTTP header an toàn **Helmet**, kiểm tra ràng buộc dữ liệu đầu vào bằng **Zod**, ghi log có cấu trúc bằng **Pino / Pino-HTTP**, tài liệu hóa API tự động qua **Swagger UI Express**, gửi email xác thực OTP qua **Nodemailer** (Gmail SMTP) và kiểm tra chữ ký **HMAC-SHA256** (`crypto`).
+3. **Tầng Cơ sở dữ liệu, Bộ nhớ đệm & Tích hợp ngoài:** Dữ liệu học vụ lưu trữ trên **PostgreSQL 18 Serverless (Neon Cloud)** ở môi trường trực tuyến và **PostgreSQL 15 Alpine** khi đóng gói Docker cục bộ. Ngoài ra, hệ thống tích hợp **Vercel Blob Storage** cho tệp tin, **Upstash Redis** cho bộ nhớ đệm phân tán (kèm cơ chế fallback trong bộ nhớ), cổng thanh toán **SePay QR** (`qr.sepay.vn` kết hợp Webhook tự động), và **Groq Cloud / Gemini API** cho tính năng Trợ lý AI học vụ.
+4. **Kiểm thử tự động, Kiểm soát chất lượng & DevOps:** Hệ thống được kiểm chứng ở nhiều tầng bằng **Node.js Test Runner** (`node --test`), **Vitest** (`^3.2.7`), **React Testing Library** và **jsdom** cho kiểm thử đơn vị giao diện; **Playwright** (`^1.65.2`) và **Cypress** (`^16.4.0`) cho kiểm thử đầu cuối trên trình duyệt thật; **Postman / Newman** (`newman@6`) cho kiểm thử tập hợp API; **ESLint 9**, **Biome** và **Commitlint** cho chuẩn hóa mã nguồn và thông điệp commit. Toàn bộ mã nguồn được đóng gói bằng **Docker & Docker Compose** (phục vụ Frontend qua **Nginx** reverse proxy), quản lý phiên bản song song trên **GitHub** (Actions CI/CD, Branch Protection, **CodeQL SAST**, **Dependabot**) và **Bitbucket**, triển khai thực tế trên **Vercel Cloud**.
+5. **Công cụ Phân tích, Thiết kế & Quản trị dự án:** Nhóm sử dụng **Visual Studio Code** làm môi trường lập trình chính, **Draw.io** để thiết kế toàn bộ sơ đồ kiến trúc, Use Case, Sequence và ERD; **Canva** cho thiết kế slide báo cáo; cùng bộ ba công cụ quản trị Agile gồm **Jira Cloud**, **ClickUp** và **Trello**.
+
+**Bảng 2.1 – Danh mục chi tiết công nghệ, thư viện, phần mềm và công cụ phát triển**
+
+| Nhóm Công Nghệ | Công Nghệ / Phần Mềm / Thư Viện | Phiên Bản / Nền Tảng | Vai Trò & Phạm Vi Áp Dụng Trong Hệ Thống |
+| :--- | :--- | :--- | :--- |
+| **Frontend Core** | React, React Router DOM, Vite, Rollup | React `18.3.1`, Vite `6.4.6` | Xây dựng SPA 5 cổng thông tin, tách gói `React.lazy()` giảm dung lượng tải ban đầu |
+| **UI, Biểu đồ & Xuất tệp** | Tailwind CSS, PostCSS, Recharts, SheetJS, jsPDF | Tailwind `3.4.19`, Recharts `3.11.2`, `xlsx-js-style 1.2.0` | Thiết kế giao diện HSU Digital Campus, biểu đồ điểm/chuyên cần, xuất/nhập Excel & PDF A4 |
+| **Backend & API** | Node.js, Express, `pg`, Zod, Swagger UI, Pino | Node `22.x`, Express `4.21` / `5.3`, Zod `4.6.7` | RESTful API Clean Architecture 4 tầng, xác thực schema, tài liệu OpenAPI/Swagger và structured logging |
+| **Bảo mật & Tích hợp** | JWT, bcryptjs, Helmet, CORS, Rate Limit, Nodemailer, SePay QR, Groq/Gemini | `jsonwebtoken 9.x`, `bcryptjs 3.0.3`, `nodemailer 10.6` | Xác thực không trạng thái, RBAC 5 vai trò, chống Brute-Force, OTP SMTP, thanh toán QR HMAC-SHA256 & AI |
+| **Cơ sở dữ liệu & Cache** | PostgreSQL (Neon Cloud & Docker), Upstash Redis, Vercel Blob | PostgreSQL `18` / `15-alpine` | Lưu trữ quan hệ chuẩn 3NF, xóa mềm, khóa lạc quan, cache phân tán và lưu trữ tệp |
+| **Kiểm thử & Chất lượng mã** | `node --test`, Vitest, React Testing Library, Playwright, Cypress, Newman, ESLint, Biome | Vitest `3.2.7`, Playwright `1.65.2`, Biome `2.6.9` | Tự động hóa kiểm thử Unit, Security, Integration, E2E trình duyệt thật và kiểm tra chuẩn mã nguồn |
+| **DevOps, Cloud & Quản lý** | Docker Compose, Nginx, GitHub Actions, CodeQL, Dependabot, Vercel, Bitbucket, Draw.io, Jira, ClickUp, Trello, VS Code | Cloud & Containerized | Đóng gói 3 container, CI/CD tự động, quét lỗ hổng SAST, thiết kế sơ đồ và quản lý tiến độ 15 tuần |
 
 ![Hạ tầng đám mây Hybrid Serverless](diagrams/03_Cloud_Architecture.png)
 *Hình 2.2 – Sơ đồ hạ tầng đám mây Hybrid Serverless (Vercel + Neon PostgreSQL + SePay QR)*
@@ -299,7 +315,7 @@ Hệ thống tuân thủ nghiêm ngặt nguyên lý phụ thuộc một chiều 
 
 ### 2.4 Bảng Tổng Hợp Đối Chiếu Công Nghệ, Kiến Trúc, Mẫu Thiết Kế & Bảo Mật
 
-**Bảng 2.1 – Tổng hợp lựa chọn Công nghệ, Kiến trúc, Mẫu thiết kế & Bảo mật theo từng Tuần / Sprint**
+**Bảng 2.2 – Tổng hợp lựa chọn Công nghệ, Kiến trúc, Mẫu thiết kế & Bảo mật theo từng Tuần / Sprint**
 
 | STT | Sprint | Tuần | Nhóm Hạng Mục | Công Nghệ / Mô Hình | Lựa Chọn Của Hệ Thống | Giải Thích Chi Tiết & Vị Trí Cài Đặt Thực Tế |
 | :---: | :---: | :---: | :--- | :--- | :---: | :--- |
@@ -591,31 +607,37 @@ Ví dụ Payload mẫu cho **Optimistic Locking (`PUT /api/students/:id`)** và 
 ![Cài đặt hệ thống](../Images/08_BGH_Cai_Dat_He_Thong.png)
 *Hình 4.8 – Cài đặt Hệ thống, Quản trị Lớp/Môn & Phân quyền RBAC*
 
+![Sổ liên lạc BGH](../Images/09_BGH_Lien_Lac_Phu_Huynh.png)
+*Hình 4.9 – Sổ liên lạc & Quản lý Thông báo Phụ huynh (`BGH`)*
+
 #### 4.4.3 Cổng Giáo viên Chủ nhiệm (`GVCN`) & Giáo viên Bộ môn (`GVBM`)
 ![Dashboard GVCN](../Images/10_GVCN_Dashboard.png)
-*Hình 4.9 – Dashboard Giáo viên Chủ nhiệm (`GVCN` — Rèn luyện & Tổng quan lớp)*
+*Hình 4.10 – Dashboard Giáo viên Chủ nhiệm (`GVCN` — Rèn luyện & Tổng quan lớp)*
 
 ![Điểm danh GVCN](../Images/11_GVCN_Diem_Danh.png)
-*Hình 4.10 – Điểm danh đầu giờ vai trò Giáo viên Chủ nhiệm (`period = 0`)*
+*Hình 4.11 – Điểm danh đầu giờ vai trò Giáo viên Chủ nhiệm (`period = 0`)*
 
 ![Sổ điểm GV](../Images/12_GVCN_So_Diem.png)
-*Hình 4.11 – Giao diện nhập điểm lưới Spreadsheet vai trò Giáo viên (`GVCN` / `GVBM`)*
+*Hình 4.12 – Giao diện nhập điểm lưới Spreadsheet vai trò Giáo viên (`GVCN` / `GVBM`)*
 
 #### 4.4.4 Cổng Học sinh (`HS`), Cổng Phụ huynh (`PH`) & Bảo vệ phân quyền RBAC
 ![Bảng điểm HS](../Images/20_HS_Bang_Diem.png)
-*Hình 4.12 – Bảng điểm chi tiết & GPA học kỳ vai trò Học sinh (`HS`)*
+*Hình 4.13 – Bảng điểm chi tiết & GPA học kỳ vai trò Học sinh (`HS`)*
 
 ![TKB HS](../Images/21_HS_Thoi_Khoa_Bieu.png)
-*Hình 4.13 – Thời khóa biểu học tập cá nhân vai trò Học sinh (`HS`)*
+*Hình 4.14 – Thời khóa biểu học tập cá nhân vai trò Học sinh (`HS`)*
+
+![Lịch thi HS](../Images/23_HS_Lich_Thi.png)
+*Hình 4.15 – Lịch kiểm tra & Thi định kỳ vai trò Học sinh (`HS`)*
 
 ![Cổng Phụ huynh](../Images/24_PH_Cong_Phu_Huynh.png)
-*Hình 4.14 – Cổng Phụ huynh (`PH` — Theo dõi học vụ & Thanh toán học phí SePay QR)*
+*Hình 4.16 – Cổng Phụ huynh (`PH` — Theo dõi học vụ & Thanh toán học phí SePay QR)*
 
 ![Đơn xin nghỉ phép](../Images/25_PH_Don_Xin_Nghi_Hoc.png)
-*Hình 4.15 – Giao diện gửi Đơn xin nghỉ phép online của Phụ huynh (`PH`)*
+*Hình 4.17 – Giao diện gửi Đơn xin nghỉ phép online của Phụ huynh (`PH`)*
 
 ![Chặn quyền RBAC](../Images/27_Khong_Co_Quyen.png)
-*Hình 4.16 – Màn hình chặn truy cập trái phép (`403 Forbidden` — Bảo vệ RBAC)*
+*Hình 4.18 – Màn hình chặn truy cập trái phép (`403 Forbidden` — Bảo vệ RBAC)*
 
 ### 4.5 An Toàn, Bảo Mật Thông Tin & Quy Trình CI/CD
 - **Stateless JWT + `token_version`**: Token HS256 kèm cơ chế vô hiệu hóa phiên tức thì khi người dùng đổi mật khẩu.
@@ -652,13 +674,13 @@ Ví dụ Payload mẫu cho **Optimistic Locking (`PUT /api/students/:id`)** và 
 #### Ảnh Chụp Minh Chứng Kiểm Thử Tự Động & Giao Diện Lớp Chủ Nhiệm
 
 ![E2E Gradebook](../members/member5_Modules_QA/testing-screenshots/03-sổ-điểm-và-import-excel/03-gradebook-import--luoi-diem-nhan-du-lieu-tu-api-page-data.png)
-*Hình 4.17 – Kiểm thử tự động Playwright E2E: Sổ điểm & Import Excel*
+*Hình 4.19 – Kiểm thử tự động Playwright E2E: Sổ điểm & Import Excel*
 
 ![E2E Attendance](../members/member5_Modules_QA/testing-screenshots/05-giám-sát-chuyên-cần/05-bgh-attendance--hien-thi-4-khoi-kpi-chuyen-can-kan-171.png)
-*Hình 4.18 – Kiểm thử tự động Playwright E2E: Giám sát Chuyên cần BGH*
+*Hình 4.20 – Kiểm thử tự động Playwright E2E: Giám sát Chuyên cần BGH*
 
 ![GVCN Rèn luyện](../Images/29_GVCN_Ren_Luyen.png)
-*Hình 4.19 – Giao diện Nhật ký Rèn luyện & Tổng quan lớp vai trò Giáo viên Chủ nhiệm (`GVCN`)*
+*Hình 4.21 – Kiểm thử thực tế Nhật ký Rèn luyện & Tổng quan lớp vai trò Giáo viên Chủ nhiệm (`GVCN`)*
 
 ### 4.7 Kết Quả Triển Khai Thực Tế
 - **Frontend Production (Vercel)**: [https://htqllh-frontend.vercel.app](https://htqllh-frontend.vercel.app)
