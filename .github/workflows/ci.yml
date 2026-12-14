@@ -7,13 +7,15 @@
 # Tác giả: Nguyễn Minh Quốc Bảo (Member 5 - QA/QC Testing Lead)
 # Ngày tạo: 29/11/2026
 # Jira: KAN-156 (PBI-39) — Thiết lập CI/CD GitHub Actions & Release Tag v1.0.0
+#       KAN-225 (PBI-108) — Bổ sung job kiểm thử Security Vitest (member4, 132 ca)
 # Mô tả:
 #   - Kích hoạt khi push hoặc mở Pull Request vào nhánh main.
-#   - Chạy song song 3 nhóm kiểm thử độc lập để phản hồi nhanh:
-#       (1) Unit Test Backend Node.js   — node --test
-#       (2) QA Automation Suite member5 — unitTestingSuite.test.js
+#   - Chạy song song các nhóm kiểm thử độc lập để phản hồi nhanh:
+#       (1) Unit Test Backend Node.js    — node --test
+#       (2) QA Automation Suite member5  — unitTestingSuite.test.js
 #       (3) Frontend Vitest + Vite build
-#   - Chạy bộ kiểm thử E2E Cypress trên trình duyệt headless sau khi build xong.
+#       (4) Security Vitest member4      — JWT / RBAC / rate-limit / guards
+#   - Chạy bộ kiểm thử Playwright E2E trên trình duyệt headless sau khi build xong.
 #   - Kiểm tra Docker Compose build để bảo đảm image luôn đóng gói được.
 # ==============================================================================
 
@@ -185,12 +187,46 @@ jobs:
         run: docker compose build
 
   # ---------------------------------------------------------------------------
-  # JOB 6: Cổng tổng hợp — đánh dấu CI xanh/đỏ cho nhánh bảo vệ main
+  # JOB 6: Kiểm thử bảo mật của module Logic & Security (member4) bằng Vitest
+  # Jira: KAN-225 (PBI-108) — "Bổ sung Job kiểm thử Security Vitest"
+  #
+  # Vì sao chỉ chạy `test:unit` mà không chạy toàn bộ `test`:
+  #   vitest.config.js khai báo globalSetup = tests/helpers/global-setup.js,
+  #   hàm này chỉ dựng database template khi có biến TEST_DATABASE_URL.
+  #   Trên runner CI không có PostgreSQL nên globalSetup tự bỏ qua và
+  #   tầng integration cũng tự skip — nhờ vậy 132 ca unit (JWT, RBAC,
+  #   rate-limit, login-guard, input-guard, dispatcher...) vẫn chạy thật.
+  # ---------------------------------------------------------------------------
+  security-vitest:
+    name: Security Vitest (Member 4)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: members/member4_Logic_Security
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js Environment
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: members/member4_Logic_Security/package-lock.json
+
+      - name: Install Security Module Dependencies
+        run: npm ci
+
+      - name: Run Security Unit Tests (Vitest)
+        run: npm run test:unit
+
+  # ---------------------------------------------------------------------------
+  # JOB 7: Cổng tổng hợp — đánh dấu CI xanh/đỏ cho nhánh bảo vệ main
   # ---------------------------------------------------------------------------
   ci-summary:
     name: CI Summary Gate
     runs-on: ubuntu-latest
-    needs: [backend-tests, qa-automation-suite, frontend-build, e2e-playwright, docker-build]
+    needs: [backend-tests, qa-automation-suite, frontend-build, e2e-playwright, docker-build, security-vitest]
     if: always()
     steps:
       - name: Evaluate Pipeline Result
@@ -200,9 +236,11 @@ jobs:
           echo "Frontend build : ${{ needs.frontend-build.result }}"
           echo "Playwright E2E : ${{ needs.e2e-playwright.result }}"
           echo "Docker build   : ${{ needs.docker-build.result }}"
+          echo "Security tests : ${{ needs.security-vitest.result }}"
           # Chỉ bật cổng nghiệm thu khi mọi job bắt buộc đều hoàn thành thành công.
           for result in "${{ needs.backend-tests.result }}" "${{ needs.qa-automation-suite.result }}" \
-            "${{ needs.frontend-build.result }}" "${{ needs.e2e-playwright.result }}" "${{ needs.docker-build.result }}"; do
+            "${{ needs.frontend-build.result }}" "${{ needs.e2e-playwright.result }}" "${{ needs.docker-build.result }}" \
+            "${{ needs.security-vitest.result }}"; do
             if [ "$result" != "success" ]; then
               echo "❌ Có bước chưa đạt — chặn hợp nhất vào nhánh main."
               exit 1
