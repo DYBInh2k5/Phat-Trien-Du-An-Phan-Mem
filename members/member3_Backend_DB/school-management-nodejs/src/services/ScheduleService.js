@@ -18,16 +18,55 @@
  */
 export class ScheduleService {
   /**
-   * Khởi tạo ScheduleService với các Repository tiêm qua Constructor DI
+   * Khởi tạo ScheduleService với các Repository và dịch vụ tùy chọn qua Constructor DI
    * @param {Object} deps - Các phụ thuộc nghiệp vụ
    * @param {Object} deps.scheduleRepo - Kho dữ liệu thời khóa biểu
    * @param {Object} deps.classRepo - Kho dữ liệu lớp học
    * @param {Object} deps.subjectRepo - Kho dữ liệu môn học
+   * @param {Object} [deps.teachingAssignmentService] - Dịch vụ phân công giảng dạy kiểm soát phạm vi GVBM
+   * @param {Object} [deps.studentRepo] - Kho dữ liệu học sinh (phân giải lớp cho HS/PH)
+   * @param {Object} [deps.parentStudentRepo] - Kho liên kết phụ huynh - học sinh
    */
-  constructor({ scheduleRepo, classRepo, subjectRepo }) {
+  constructor({ scheduleRepo, classRepo, subjectRepo, teachingAssignmentService = null, studentRepo = null, parentStudentRepo = null }) {
     this.scheduleRepo = scheduleRepo;
     this.classRepo = classRepo;
     this.subjectRepo = subjectRepo;
+    this.teachingAssignmentService = teachingAssignmentService;
+    this.studentRepo = studentRepo;
+    this.parentStudentRepo = parentStudentRepo;
+  }
+
+  /**
+   * Phân giải tên lớp học thực tế của tài khoản HS/PH từ JWT hoặc CSDL liên kết.
+   * @async
+   * @param {Object} user - Đối tượng req.user sau xác thực JWT
+   * @returns {Promise<string|null>} Tên lớp học (ví dụ '10A1') hoặc null nếu chưa liên kết
+   */
+  async resolveStudentClassForUser(user) {
+    if (!user) return null;
+    if (user.className || user.class_name) {
+      return user.className || user.class_name;
+    }
+
+    // Thử phân giải mã học sinh từ bảng parent_students (cho PH) hoặc username (cho HS)
+    let studentCode = user.studentCode || user.student_code || null;
+    if (!studentCode && user.role === 'PH' && this.parentStudentRepo?.findStudentsByParentId) {
+      const links = await this.parentStudentRepo.findStudentsByParentId(user.id);
+      if (Array.isArray(links) && links.length > 0) {
+        studentCode = links[0].student_code || links[0].studentCode || null;
+      }
+    }
+    if (!studentCode && user.role === 'HS' && user.username) {
+      studentCode = String(user.username).toUpperCase().replace(/^HS\.?/, 'HS');
+    }
+
+    if (studentCode && this.studentRepo?.findByCode) {
+      const student = await this.studentRepo.findByCode(studentCode);
+      if (student?.class_name || student?.className) {
+        return student.class_name || student.className;
+      }
+    }
+    return null;
   }
 
   /**
@@ -40,29 +79,53 @@ export class ScheduleService {
   }
 
   /**
-   * Lấy lịch cố định hàng tuần theo giáo viên giảng dạy (chỉ các lớp GVBM phụ trách).
+   * Lấy lịch cố định hàng tuần theo giáo viên giảng dạy (liên thông teaching_assignments nếu có).
    * @async
    * @param {string} fullName - Họ tên giáo viên từ JWT
+   * @param {number|string|null} [teacherId=null] - ID tài khoản giáo viên
    * @returns {Promise<Array>}
    */
-  async getTemplatesByTeacher(fullName) {
+  async getTemplatesByTeacher(fullName, teacherId = null) {
     const normalized = this.normalizeTeacherName(fullName);
     if (!normalized) return [];
-    return this.scheduleRepo.findTemplatesByTeacher(normalized);
+    const rows = await this.scheduleRepo.findTemplatesByTeacher(normalized);
+    if (!this.teachingAssignmentService || !teacherId) return rows;
+
+    const scope = await this.teachingAssignmentService.getTeacherScope(teacherId);
+    if (!scope.assignments || scope.assignments.length === 0) return rows;
+
+    return rows.filter((row) => {
+      const cls = row.class_id || row.classId;
+      const subj = String(row.subject_name || row.subjectName || '').trim().toLowerCase();
+      const allowed = scope.subjectsByClass[cls];
+      return Array.isArray(allowed) && allowed.some((s) => s.toLowerCase() === subj);
+    });
   }
 
   /**
-   * Lấy dữ liệu lịch dạy tuần dành riêng cho GVBM (không lộ TKB của giáo viên khác).
+   * Lấy dữ liệu lịch dạy tuần dành riêng cho GVBM (liên thông teaching_assignments nếu có).
    * @async
    * @param {string} fullName - Họ tên giáo viên từ JWT
    * @param {string} weekStart - Ngày bắt đầu tuần YYYY-MM-DD
+   * @param {number|string|null} [teacherId=null] - ID tài khoản giáo viên
    * @returns {Promise<Object>}
    */
-  async getTeacherSchedulePageData(fullName, weekStart) {
+  async getTeacherSchedulePageData(fullName, weekStart, teacherId = null) {
     const normalized = this.normalizeTeacherName(fullName);
-    const rawSlots = normalized
+    let rawSlots = normalized
       ? await this.scheduleRepo.findByTeacherAndWeek(normalized, weekStart)
       : [];
+    if (this.teachingAssignmentService && teacherId) {
+      const scope = await this.teachingAssignmentService.getTeacherScope(teacherId);
+      if (scope.assignments && scope.assignments.length > 0) {
+        rawSlots = rawSlots.filter((row) => {
+          const cls = row.class_id || row.classId;
+          const subj = String(row.subject_name || row.subjectName || '').trim().toLowerCase();
+          const allowed = scope.subjectsByClass[cls];
+          return Array.isArray(allowed) && allowed.some((s) => s.toLowerCase() === subj);
+        });
+      }
+    }
     const toDto = (row) => ({
       id:          row.id,
       classId:     row.class_id,

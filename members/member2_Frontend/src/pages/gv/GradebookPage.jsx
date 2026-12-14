@@ -49,8 +49,13 @@ import {
   fetchGradebookPageData,
   saveGradebookSpreadsheet,
   fetchClosureStatus,
+  fetchMyTeachingAssignments,
   submitClosure,
   requestUnlock,
+  sendGradebookReportEmail,
+  recalculateStudentGPA,
+  fetchAnnualGradebookSummary,
+  fetchGradeReviewRequests,
 } from '../../api/stubs.js';
 import { exportToExcel, exportToPDF } from '../../utils/exportEngine.js';
 import { ROLES } from '../../constants/roles.js';
@@ -874,6 +879,8 @@ export default function GradebookPage() {
   // ── Data from API ─────────────────────────────────────────────────────────
   const [classes,   setClasses]   = useState([]);
   const [subjects,  setSubjects]  = useState([]);
+  // Phạm vi lớp & môn được phân công cho GVBM (PBI-95)
+  const [gvAssignedClasses, setGvAssignedClasses] = useState(null);
   const [students,  setStudents]  = useState([]);
   const [loading,   setLoading]   = useState(false);
   const [error,     setError]     = useState(null);
@@ -915,6 +922,23 @@ export default function GradebookPage() {
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [isClosureModalOpen,  setIsClosureModalOpen]  = useState(false);
 
+  // ── G16: Gửi phiếu điểm qua email (PBI-52 / KAN-169) ─────────────────────
+  const [isSendingEmail,  setIsSendingEmail]  = useState(false);
+  const [emailResult,     setEmailResult]     = useState(null); // { type:'success'|'error', text }
+
+  // ── G17: Tính lại GPA học sinh (PBI-48 / KAN-165) ─────────────────────────
+  // Map { studentId → 'loading'|'done'|'error' } để hiển thị spinner per-row
+  const [gpaCalcState, setGpaCalcState] = useState({});
+
+  // ── Tab chế độ xem: Bảng điểm HK | Tổng kết cả năm TT22 | Đơn phúc khảo ──
+  const [activeTab, setActiveTab] = useState('semester');
+  const [annualSummary, setAnnualSummary] = useState([]);
+  const [annualLoading, setAnnualLoading] = useState(false);
+  const [annualError, setAnnualError] = useState(null);
+  const [reviewRequests, setReviewRequests] = useState([]);
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewError, setReviewError] = useState(null);
+
   // ── Modal unlock ─────────────────────────────────────────────────────────
   const [isUnlockModalOpen,  setIsUnlockModalOpen]  = useState(false);
   const [unlockReason,       setUnlockReason]       = useState('');
@@ -930,16 +954,29 @@ export default function GradebookPage() {
   useEffect(() => {
     async function loadMeta() {
       try {
+        // GVBM (GV): tải đúng danh sách lớp/môn được phân công từ teaching_assignments (PBI-95)
+        if (role === ROLES.GV) {
+          const scope = await fetchMyTeachingAssignments({ semester: selectedSemester, schoolYear });
+          const assignedList = (scope.classNames ?? []).map((cn) => ({ id: cn, name: cn }));
+          setGvAssignedClasses(scope.classNames ?? []);
+          setClasses(assignedList);
+          if (assignedList.length > 0) {
+            setSelectedClass(assignedList[0].id);
+          } else {
+            setError('Bạn chưa được Ban Giám Hiệu phân công giảng dạy lớp nào.');
+          }
+          return;
+        }
         // Load with empty className to get classes + subjects; grades will be empty
         const data = await fetchGradebookPageData({ className: '__meta__', semester: selectedSemester, schoolYear });
         if (data.classes?.length > 0) {
-          // GVCN chỉ thấy lớp của mình; BGH/GV thấy tất cả
+          // GVCN chỉ thấy lớp của mình; BGH thấy tất cả
           const filteredClasses = isGVCN && user?.className
             ? data.classes.filter((c) => c.id === user.className || c.name === user.className)
             : data.classes;
           setClasses(filteredClasses);
           setSubjects(data.subjects ?? []);
-          // GVCN: set cố định lớp chủ nhiệm; BGH/GV: set lớp đầu tiên
+          // GVCN: set cố định lớp chủ nhiệm; BGH: set lớp đầu tiên
           if (isGVCN && user?.className) {
             setSelectedClass(user.className);
           } else {
@@ -981,7 +1018,12 @@ export default function GradebookPage() {
           schoolYear,
         });
         if (!cancelled) {
-          setClasses(data.classes ?? []);
+          // Giữ chặt danh sách lớp đã lọc cho GVBM để không bị ghi đè bằng toàn trường
+          if (role === ROLES.GV && Array.isArray(gvAssignedClasses)) {
+            setClasses(gvAssignedClasses.map((cn) => ({ id: cn, name: cn })));
+          } else {
+            setClasses(data.classes ?? []);
+          }
           setSubjects(data.subjects ?? []);
           setStudents(data.students ?? []);
           savedGradeMap.current = buildGradeMapFromRows(data.gradeRows ?? []);
@@ -1149,13 +1191,126 @@ export default function GradebookPage() {
       await saveGradebookSpreadsheet({ className: selectedClass, semester: selectedSemester, schoolYear, items });
       if (savedGradeMap.current === baseline) savedGradeMap.current = gradeMap;
       setSaveMessage({ type: 'success', text: 'Điểm đã được lưu thành công!' });
-      // Lưu xong → bỏ dấu "ô vừa import" và banner nhắc lưu
       setImportedCellKeys([]);
       setImportBanner(null);
     } catch (err) {
       setSaveMessage({ type: 'error', text: err.message || 'Lỗi khi lưu điểm. Vui lòng thử lại.' });
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  // ── G16: Gửi phiếu điểm qua Gmail SMTP (PBI-52 / KAN-169) ────────────────
+  /**
+   * Gọi POST /api/gradebook/send-report-email để gửi phiếu điểm cả lớp
+   * tới email phụ huynh đăng ký trong hệ thống.
+   * Chỉ BGH và GVCN được phép (server kiểm tra authorizeRoles).
+   */
+  async function handleSendReportEmail() {
+    if (!selectedClass) return;
+    setIsSendingEmail(true);
+    setEmailResult(null);
+    try {
+      const res = await sendGradebookReportEmail({
+        className:  selectedClass,
+        semester:   selectedSemester,
+        schoolYear: '2024-2025',
+      });
+      const count = res?.sentCount ?? res?.data?.sentCount ?? '—';
+      setEmailResult({
+        type: 'success',
+        text: `Đã gửi phiếu điểm thành công tới ${count} phụ huynh!`,
+      });
+    } catch (err) {
+      setEmailResult({
+        type: 'error',
+        text: err.message || 'Gửi phiếu điểm thất bại. Vui lòng thử lại.',
+      });
+    } finally {
+      setIsSendingEmail(false);
+      // Tự ẩn thông báo sau 5 giây
+      setTimeout(() => setEmailResult(null), 5000);
+    }
+  }
+
+  /**
+   * Tải bảng tổng kết cả năm Thông tư 22 ((HK1 + 2×HK2)/3) cho lớp đang chọn.
+   * Gọi GET /api/gradebooks/annual-summary?className=...&schoolYear=2024-2025.
+   */
+  async function loadAnnualSummary() {
+    if (!selectedClass) return;
+    setAnnualLoading(true);
+    setAnnualError(null);
+    try {
+      const data = await fetchAnnualGradebookSummary({
+        className: selectedClass,
+        schoolYear: '2024-2025',
+      });
+      setAnnualSummary(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setAnnualError(err.message || 'Không thể tải bảng tổng kết cả năm.');
+    } finally {
+      setAnnualLoading(false);
+    }
+  }
+
+  /**
+   * Tải danh sách đơn phúc khảo điểm đang chờ xử lý (PENDING).
+   * Gọi GET /api/gradebook/review-requests.
+   */
+  async function loadReviewRequests() {
+    setReviewLoading(true);
+    setReviewError(null);
+    try {
+      const subjectFilter = selectedSubject && selectedSubject !== 'ALL'
+        ? (subjects.find(s => s.id === selectedSubject)?.name ?? selectedSubject)
+        : '';
+      const data = await fetchGradeReviewRequests(subjectFilter);
+      setReviewRequests(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setReviewError(err.message || 'Không thể tải danh sách đơn phúc khảo.');
+    } finally {
+      setReviewLoading(false);
+    }
+  }
+
+  // Tự động tải dữ liệu tương ứng khi người dùng chuyển tab hoặc đổi lớp/môn
+  useEffect(() => {
+    if (activeTab === 'annual') {
+      loadAnnualSummary();
+    } else if (activeTab === 'reviews') {
+      loadReviewRequests();
+    }
+  }, [activeTab, selectedClass, selectedSubject]);
+
+  // ── G17: Tính lại GPA học sinh (PBI-48 / KAN-165) ────────────────────────
+  /**
+   * Gọi POST /api/students/:id/calculate-gpa cho một học sinh.
+   * Cập nhật GPA mới vào gradeMap ngay sau khi nhận phản hồi (optimistic display).
+   *
+   * @param {string} studentId - student_code của học sinh
+   */
+  async function handleRecalcGPA(studentId) {
+    setGpaCalcState(prev => ({ ...prev, [studentId]: 'loading' }));
+    try {
+      const res = await recalculateStudentGPA(studentId);
+      const newGpa = res?.gpa ?? res?.data?.gpa;
+      if (newGpa != null) {
+        // Cập nhật hiển thị GPA trực tiếp trong classStudents
+        setStudents(prev => prev.map(s =>
+          s.id === studentId ? { ...s, gpa: newGpa } : s
+        ));
+      }
+      setGpaCalcState(prev => ({ ...prev, [studentId]: 'done' }));
+      // Reset icon done sau 2 giây
+      setTimeout(() => setGpaCalcState(prev => {
+        const n = { ...prev }; delete n[studentId]; return n;
+      }), 2000);
+    } catch (err) {
+      setGpaCalcState(prev => ({ ...prev, [studentId]: 'error' }));
+      setTimeout(() => setGpaCalcState(prev => {
+        const n = { ...prev }; delete n[studentId]; return n;
+      }), 3000);
     }
   }
 
@@ -1458,6 +1613,170 @@ export default function GradebookPage() {
         </div>
       </div>
 
+      {/* ── Thanh Tab: Bảng điểm HK | Tổng kết cả năm TT22 | Đơn phúc khảo ── */}
+      <div className="flex border-b border-[#e2e8f0] bg-white rounded-t-xl px-4 pt-1 gap-1 overflow-x-auto">
+        {[
+          { key: 'semester', icon: 'grid_on', label: 'Bảng điểm học kỳ' },
+          { key: 'annual', icon: 'analytics', label: 'Tổng kết cả năm (TT22)' },
+          { key: 'reviews', icon: 'rate_review', label: `Đơn phúc khảo${reviewRequests.length > 0 ? ` (${reviewRequests.length})` : ''}` },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setActiveTab(tab.key)}
+            className={`px-4 py-3 text-[13px] font-semibold border-b-2 transition-all flex items-center gap-1.5 whitespace-nowrap ${
+              activeTab === tab.key
+                ? 'border-[#004ac6] text-[#004ac6]'
+                : 'border-transparent text-[#64748b] hover:text-[#0f172a]'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[17px]">{tab.icon}</span>
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* ── Tab Tổng kết cả năm Thông tư 22 ── */}
+      {activeTab === 'annual' && (
+        <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-xs overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#f1f5f9] flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h2 className="text-body-md font-semibold text-[#0f172a]">
+                Tổng kết cả năm lớp {selectedClass || '—'} (2024-2025)
+              </h2>
+              <p className="text-label-sm text-[#64748b]">
+                Công thức Thông tư 22: ĐTB cả năm = (HK1 + 2 × HK2) / 3
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={loadAnnualSummary}
+              disabled={annualLoading}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[12px] font-medium text-[#475569] bg-[#f1f5f9] border border-[#e2e8f0] hover:bg-[#e2e8f0] transition-colors disabled:opacity-50"
+            >
+              <span className="material-symbols-outlined text-[16px]">refresh</span>
+              Làm mới
+            </button>
+          </div>
+          {annualError && (
+            <div className="m-4 p-3 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-body-sm" role="alert">
+              {annualError}
+            </div>
+          )}
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-body-sm" style={{ fontVariantNumeric: 'tabular-nums' }}>
+              <thead>
+                <tr className="bg-[#f8fafc] border-b border-[#e2e8f0]">
+                  <th className="px-4 py-2.5 text-left text-label-sm font-semibold text-[#475569]">Mã HS</th>
+                  <th className="px-4 py-2.5 text-left text-label-sm font-semibold text-[#475569]">Họ tên</th>
+                  <th className="px-4 py-2.5 text-center text-label-sm font-semibold text-[#475569]">ĐTB cả năm</th>
+                  <th className="px-4 py-2.5 text-center text-label-sm font-semibold text-[#475569]">Xếp loại TT22</th>
+                  <th className="px-4 py-2.5 text-left text-label-sm font-semibold text-[#475569]">Chi tiết môn</th>
+                </tr>
+              </thead>
+              <tbody>
+                {annualLoading ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-10 text-center text-[#64748b]">Đang tải bảng tổng kết cả năm...</td>
+                  </tr>
+                ) : annualSummary.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-10 text-center text-[#94a3b8]">Chưa có dữ liệu tổng kết cả năm cho lớp này.</td>
+                  </tr>
+                ) : annualSummary.map((st) => (
+                  <tr key={st.studentCode} className="border-b border-[#f1f5f9] hover:bg-[#f8fafc]">
+                    <td className="px-4 py-2.5 font-mono text-[#004ac6] font-semibold whitespace-nowrap">{st.studentCode}</td>
+                    <td className="px-4 py-2.5 text-[#0f172a] font-medium whitespace-nowrap">{st.studentName}</td>
+                    <td className="px-4 py-2.5 text-center font-bold text-[#0f172a]">
+                      {st.annualGpa != null ? Number(st.annualGpa).toFixed(1) : '—'}
+                    </td>
+                    <td className="px-4 py-2.5 text-center whitespace-nowrap">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-label-sm font-medium bg-[#eff4ff] text-[#1d4ed8] border border-[#bfdbfe]">
+                        {st.tt22Rank || 'Chưa xếp loại'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 text-[12px] text-[#475569]">
+                      {(st.subjects || []).map((s) => (
+                        <span key={s.subjectName} className="inline-block mr-3 whitespace-nowrap">
+                          <strong>{s.subjectName}:</strong>{' '}
+                          {s.evaluationMode === 'COMMENT'
+                            ? (s.annualResult || '—')
+                            : (s.annualScore != null ? Number(s.annualScore).toFixed(1) : '—')}
+                        </span>
+                      ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ── Tab Danh sách đơn phúc khảo điểm (PENDING) ── */}
+      {activeTab === 'reviews' && (
+        <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-xs overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#f1f5f9] flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h2 className="text-body-md font-semibold text-[#0f172a]">Danh sách đơn phúc khảo điểm</h2>
+              <p className="text-label-sm text-[#64748b]">Các đơn đang chờ giáo viên / BGH xem xét (PENDING)</p>
+            </div>
+            <button
+              type="button"
+              onClick={loadReviewRequests}
+              disabled={reviewLoading}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[12px] font-medium text-[#475569] bg-[#f1f5f9] border border-[#e2e8f0] hover:bg-[#e2e8f0] transition-colors disabled:opacity-50"
+            >
+              <span className="material-symbols-outlined text-[16px]">refresh</span>
+              Làm mới
+            </button>
+          </div>
+          {reviewError && (
+            <div className="m-4 p-3 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-body-sm" role="alert">
+              {reviewError}
+            </div>
+          )}
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-body-sm">
+              <thead>
+                <tr className="bg-[#f8fafc] border-b border-[#e2e8f0]">
+                  <th className="px-4 py-2.5 text-left text-label-sm font-semibold text-[#475569]">Mã HS</th>
+                  <th className="px-4 py-2.5 text-left text-label-sm font-semibold text-[#475569]">Môn học</th>
+                  <th className="px-4 py-2.5 text-center text-label-sm font-semibold text-[#475569]">Học kỳ</th>
+                  <th className="px-4 py-2.5 text-center text-label-sm font-semibold text-[#475569]">Điểm hiện tại</th>
+                  <th className="px-4 py-2.5 text-left text-label-sm font-semibold text-[#475569]">Lý do phúc khảo</th>
+                  <th className="px-4 py-2.5 text-center text-label-sm font-semibold text-[#475569]">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                {reviewLoading ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-10 text-center text-[#64748b]">Đang tải danh sách đơn phúc khảo...</td>
+                  </tr>
+                ) : reviewRequests.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-10 text-center text-[#94a3b8]">Không có đơn phúc khảo nào đang chờ duyệt.</td>
+                  </tr>
+                ) : reviewRequests.map((req, idx) => (
+                  <tr key={req.id ?? `${req.studentCode}-${idx}`} className="border-b border-[#f1f5f9] hover:bg-[#f8fafc]">
+                    <td className="px-4 py-2.5 font-mono text-[#004ac6] font-semibold whitespace-nowrap">{req.studentCode || req.student_code || '—'}</td>
+                    <td className="px-4 py-2.5 text-[#0f172a] font-medium whitespace-nowrap">{req.subjectName || req.subject_name || '—'}</td>
+                    <td className="px-4 py-2.5 text-center whitespace-nowrap">{req.semester || '—'}</td>
+                    <td className="px-4 py-2.5 text-center font-semibold">{req.currentScore ?? req.current_score ?? '—'}</td>
+                    <td className="px-4 py-2.5 text-[#475569]">{req.reason || '—'}</td>
+                    <td className="px-4 py-2.5 text-center whitespace-nowrap">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-label-sm font-medium bg-[#fff7ed] text-[#c2410c] border border-[#fdba74]">
+                        {req.status || 'PENDING'}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* ── Error Banner ── */}
       {error && (
         <div className="flex items-center gap-3 p-4 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c]" role="alert">
@@ -1660,6 +1979,15 @@ export default function GradebookPage() {
                       </th>
                     </React.Fragment>
                   ))}
+                  {/* G17 header — cột nút Tính GPA */}
+                  {(role === ROLES.BGH || role === ROLES.GVCN) && (
+                    <th rowSpan={2} scope="col"
+                      className="sticky right-0 z-20 bg-[#f8fafc] border-l border-[#e2e8f0] px-2 py-2 text-center text-[11px] font-semibold text-[#2563eb] uppercase tracking-wide align-middle"
+                      title="Tính lại GPA theo Thông tư 22 (PBI-48)"
+                      style={{ minWidth: '3rem' }}>
+                      GPA
+                    </th>
+                  )}
                 </tr>
                 {/* Row 2: Sub-column headers */}
                 <tr className="bg-[#f8fafc] border-b border-[#e2e8f0]">
@@ -1814,6 +2142,28 @@ export default function GradebookPage() {
                           </React.Fragment>
                         );
                       })}
+                      {/* G17 — Nút Tính lại GPA (PBI-48 / KAN-165) — hiện ở cuối mỗi dòng */}
+                      {(role === ROLES.BGH || role === ROLES.GVCN) && (
+                        <td className="px-2 py-1.5 text-center border-l border-[#f1f5f9] sticky right-0 bg-white z-10" style={{ minWidth: '3rem' }}>
+                          {gpaCalcState[student.id] === 'loading' ? (
+                            <span className="material-symbols-outlined text-[18px] text-[#2563eb] animate-spin" aria-label="Đang tính GPA">progress_activity</span>
+                          ) : gpaCalcState[student.id] === 'done' ? (
+                            <span className="material-symbols-outlined text-[18px] text-[#15803d]" aria-label="Tính GPA thành công">check_circle</span>
+                          ) : gpaCalcState[student.id] === 'error' ? (
+                            <span className="material-symbols-outlined text-[18px] text-[#dc2626]" aria-label="Lỗi tính GPA">error</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleRecalcGPA(student.id)}
+                              title={`Tính lại GPA cho ${student.name} (PBI-48)`}
+                              className="p-1 rounded hover:bg-[#eff4ff] text-[#64748b] hover:text-[#2563eb] transition-colors"
+                              aria-label={`Tính lại GPA cho ${student.name}`}
+                            >
+                              <span className="material-symbols-outlined text-[18px]">calculate</span>
+                            </button>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))
                 )}
@@ -1823,29 +2173,68 @@ export default function GradebookPage() {
         </div>
       </div>
 
-      {/* ── Footer: save button ── */}
+      {/* ── Footer: save button + G16 Gửi phiếu điểm + G17 banner ── */}
       {!isReadOnly && (
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4">
-          <div className="min-h-[28px]">
-            {saveMessage && (
-              <p role="status"
-                className={`flex items-center gap-1.5 text-body-sm font-medium ${saveMessage.type === 'success' ? 'text-[#15803d]' : 'text-[#b91c1c]'}`}>
-                <span className="material-symbols-outlined text-[18px]">
-                  {saveMessage.type === 'success' ? 'check_circle' : 'error'}
-                </span>
-                {saveMessage.text}
-              </p>
-            )}
+        <div className="flex flex-col gap-3 pb-4">
+          {/* Toast kết quả gửi email (G16) */}
+          {emailResult && (
+            <div className={`flex items-center gap-2 px-4 py-2.5 rounded-lg border text-[13px] font-medium ${
+              emailResult.type === 'success'
+                ? 'bg-[#f0fdf4] border-[#bbf7d0] text-[#15803d]'
+                : 'bg-[#fef2f2] border-[#fecaca] text-[#b91c1c]'
+            }`} role="status">
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                {emailResult.type === 'success' ? 'mark_email_read' : 'error'}
+              </span>
+              {emailResult.text}
+            </div>
+          )}
+
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            {/* Toast lưu điểm */}
+            <div className="min-h-[28px]">
+              {saveMessage && (
+                <p role="status"
+                  className={`flex items-center gap-1.5 text-body-sm font-medium ${saveMessage.type === 'success' ? 'text-[#15803d]' : 'text-[#b91c1c]'}`}>
+                  <span className="material-symbols-outlined text-[18px]">
+                    {saveMessage.type === 'success' ? 'check_circle' : 'error'}
+                  </span>
+                  {saveMessage.text}
+                </p>
+              )}
+            </div>
+
+            {/* Nhóm nút hành động */}
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* G16 — Gửi phiếu điểm qua email (chỉ BGH và GVCN) */}
+              {(role === ROLES.BGH || role === ROLES.GVCN) && selectedClass && (
+                <button
+                  type="button"
+                  onClick={handleSendReportEmail}
+                  disabled={isSendingEmail || loading || classStudents.length === 0}
+                  title="Gửi phiếu điểm cho toàn bộ phụ huynh trong lớp qua Gmail (PBI-52)"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#f0fdf4] border border-[#bbf7d0] hover:bg-[#dcfce7] disabled:opacity-60 disabled:cursor-not-allowed text-[#15803d] font-semibold text-body-md transition-all"
+                >
+                  {isSendingEmail ? (
+                    <><span className="material-symbols-outlined text-[20px] animate-spin">progress_activity</span>Đang gửi...</>
+                  ) : (
+                    <><span className="material-symbols-outlined text-[20px]">forward_to_inbox</span>Gửi phiếu điểm</>
+                  )}
+                </button>
+              )}
+
+              {/* Nút Lưu điểm */}
+              <button type="button" onClick={handleSave}
+                disabled={isSaving || loading || classStudents.length === 0}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#004ac6] hover:bg-[#003ea8] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-body-md shadow-elevation-2 transition-all">
+                {isSaving ? (
+                  <><span className="material-symbols-outlined text-[20px] animate-spin">progress_activity</span>Đang lưu...</>
+                ) : (
+                  <><span className="material-symbols-outlined text-[20px]">save</span>Lưu điểm</>
+                )}
+              </button>
+            </div>
           </div>
-          <button type="button" onClick={handleSave}
-            disabled={isSaving || loading || classStudents.length === 0}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#004ac6] hover:bg-[#003ea8] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-body-md shadow-elevation-2 transition-all">
-            {isSaving ? (
-              <><span className="material-symbols-outlined text-[20px] animate-spin">progress_activity</span>Đang lưu...</>
-            ) : (
-              <><span className="material-symbols-outlined text-[20px]">save</span>Lưu điểm</>
-            )}
-          </button>
         </div>
       )}
 

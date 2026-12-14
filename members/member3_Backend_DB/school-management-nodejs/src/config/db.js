@@ -545,6 +545,22 @@ export async function initDatabaseSchema() {
       CREATE INDEX IF NOT EXISTS idx_payments_order_code ON payments(order_code);
       CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status);
 
+      -- Bổ sung các cột hồ sơ cá nhân mở rộng cho bảng users (PBI-100)
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(30);
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS address TEXT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+      -- Bổ sung các cột hồ sơ mở rộng cho students và school_classes (PBI-105)
+      ALTER TABLE students ADD COLUMN IF NOT EXISTS email VARCHAR(255);
+      ALTER TABLE students ADD COLUMN IF NOT EXISTS phone VARCHAR(30);
+      ALTER TABLE students ADD COLUMN IF NOT EXISTS address TEXT;
+      ALTER TABLE students ADD COLUMN IF NOT EXISTS citizen_id VARCHAR(30);
+      ALTER TABLE students ADD COLUMN IF NOT EXISTS admission_date VARCHAR(20);
+      ALTER TABLE school_classes ADD COLUMN IF NOT EXISTS room VARCHAR(50);
+      ALTER TABLE school_classes ADD COLUMN IF NOT EXISTS max_students INT DEFAULT 45;
+
       -- Bảng Nhật ký kiểm toán tập trung (Centralized Audit Trail - Non-Repudiation)
       CREATE TABLE IF NOT EXISTS audit_logs (
         id SERIAL PRIMARY KEY,
@@ -561,6 +577,22 @@ export async function initDatabaseSchema() {
       CREATE INDEX IF NOT EXISTS idx_audit_logs_user_action ON audit_logs(username, action, timestamp);
       CREATE INDEX IF NOT EXISTS idx_grade_books_class_subject_sem ON grade_books(class_name, subject_name, semester);
       CREATE INDEX IF NOT EXISTS idx_attendances_class_date_status ON attendances(class_name, att_date, status);
+
+      -- Bảng Phân công giảng dạy liên thông (PBI-95: Sổ điểm, Điểm danh theo tiết & TKB GVBM)
+      CREATE TABLE IF NOT EXISTS teaching_assignments (
+        id SERIAL PRIMARY KEY,
+        teacher_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        teacher_name VARCHAR(100) NOT NULL,
+        class_name VARCHAR(30) NOT NULL,
+        subject_name VARCHAR(50) NOT NULL,
+        semester VARCHAR(10) NOT NULL DEFAULT 'HK1',
+        school_year VARCHAR(20) NOT NULL DEFAULT '2024-2025',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (class_name, subject_name, semester, school_year)
+      );
+      CREATE INDEX IF NOT EXISTS idx_teaching_assignments_teacher_id ON teaching_assignments(teacher_id);
+      CREATE INDEX IF NOT EXISTS idx_teaching_assignments_class_subject ON teaching_assignments(class_name, subject_name);
 
       ALTER TABLE parent_messages ADD COLUMN IF NOT EXISTS conversation_type VARCHAR(20) NOT NULL DEFAULT 'GVCN';
       ALTER TABLE parent_messages ADD COLUMN IF NOT EXISTS sender_id INT REFERENCES users(id);

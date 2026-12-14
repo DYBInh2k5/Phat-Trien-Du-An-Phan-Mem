@@ -97,6 +97,12 @@ export class AuthService {
         name: user.full_name,
         role: user.role,
         className,
+        email: user.email || '',
+        phone: user.phone || '',
+        avatarUrl: user.avatar_url || null,
+        avatar: user.avatar_url || null,
+        address: user.address || '',
+        bio: user.bio || '',
       },
     };
   }
@@ -128,6 +134,12 @@ export class AuthService {
       name: user.full_name,
       role: user.role,
       className,
+      email: user.email || '',
+      phone: user.phone || '',
+      avatarUrl: user.avatar_url || null,
+      avatar: user.avatar_url || null,
+      address: user.address || '',
+      bio: user.bio || '',
     };
   }
 

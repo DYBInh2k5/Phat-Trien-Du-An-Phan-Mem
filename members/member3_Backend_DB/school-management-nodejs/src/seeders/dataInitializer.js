@@ -497,6 +497,35 @@ export async function seedDemoData() {
       ON CONFLICT DO NOTHING;
     `);
 
+    // --------------------------------------------------------------------------
+    // 14. PHÂN CÔNG GIẢNG DẠY (TEACHING_ASSIGNMENTS - PBI-95)
+    // Liên thông GVBM với Sổ điểm, Điểm danh theo tiết và TKB giảng dạy
+    // --------------------------------------------------------------------------
+    const teachingAssignments = [
+      { username: 'gv.an',  className: '10A1', subjectName: 'Toán',      semester: 'HK1', schoolYear: '2024-2025' },
+      { username: 'gv.an',  className: '10A2', subjectName: 'Toán',      semester: 'HK1', schoolYear: '2024-2025' },
+      { username: 'gv.an',  className: '11B1', subjectName: 'Toán',      semester: 'HK1', schoolYear: '2024-2025' },
+      { username: 'gv.an',  className: '12A1', subjectName: 'Toán',      semester: 'HK1', schoolYear: '2024-2025' },
+      { username: 'gv.mai', className: '10A1', subjectName: 'Ngữ văn',   semester: 'HK1', schoolYear: '2024-2025' },
+      { username: 'gv.mai', className: '10A2', subjectName: 'Ngữ văn',   semester: 'HK1', schoolYear: '2024-2025' },
+      { username: 'gv.anh', className: '10A1', subjectName: 'Tiếng Anh', semester: 'HK1', schoolYear: '2024-2025' },
+      { username: 'gv.anh', className: '10A2', subjectName: 'Tiếng Anh', semester: 'HK1', schoolYear: '2024-2025' },
+      { username: 'gv.ly',  className: '10A1', subjectName: 'Vật lý',    semester: 'HK1', schoolYear: '2024-2025' },
+      { username: 'gv.ly',  className: '12A1', subjectName: 'Vật lý',    semester: 'HK1', schoolYear: '2024-2025' },
+      { username: 'gv.hoa', className: '10A1', subjectName: 'Hóa học',   semester: 'HK1', schoolYear: '2024-2025' },
+    ];
+
+    for (const ta of teachingAssignments) {
+      await query(`
+        INSERT INTO teaching_assignments (teacher_id, teacher_name, class_name, subject_name, semester, school_year)
+        SELECT u.id, u.full_name, $2, $3, $4, $5
+        FROM users u
+        WHERE u.username = $1
+        LIMIT 1
+        ON CONFLICT (class_name, subject_name, semester, school_year) DO NOTHING
+      `, [ta.username, ta.className, ta.subjectName, ta.semester, ta.schoolYear]);
+    }
+
     console.log('[SEEDER] ✅ Khởi tạo dữ liệu mẫu toàn diện thành công! Hệ thống đã nạp đủ 100% dữ liệu cho tất cả các phân hệ.');
   } catch (err) {
     console.warn('[SEEDER WARNING] Lỗi trong quá trình nạp dữ liệu mẫu:', err.message);

@@ -33,6 +33,32 @@ const PASSWORD_MIN_LENGTH = 8;
 /** Độ dài tối đa của mật khẩu mới (chặn bcrypt 72 byte của backend). */
 const PASSWORD_MAX_LENGTH = 72;
 
+/**
+ * Lọc và xác thực URL ảnh đại diện an toàn để ngăn chặn XSS qua DOM (CodeQL js/xss-through-dom).
+ * Chỉ chấp nhận: http(s) URL hợp lệ, đường dẫn tương đối bắt đầu bằng '/', hoặc ảnh base64 raster (PNG/JPG/WebP/GIF).
+ * @param {string} raw - Chuỗi URL hoặc Data URL cần kiểm tra
+ * @returns {string} URL an toàn hoặc chuỗi rỗng nếu không hợp lệ
+ */
+function sanitizeAvatarUrl(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return '';
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val)) {
+    return val;
+  }
+  if (val.startsWith('/') && !val.startsWith('//')) {
+    return val;
+  }
+  try {
+    const parsed = new URL(val);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
 /** Màu nền avatar theo vai trò */
 const ROLE_AVATAR_BG = {
   BGH:  'from-[#f97316] to-[#ea580c]',
@@ -332,23 +358,54 @@ export default function ProfilePage() {
   const [showPasswordModal, setShowPasswordModal] = useState(false);
 
   const [form, setForm] = useState({
-    fullName: '',
-    email:    '',
-    phone:    '',
+    fullName:  '',
+    email:     '',
+    phone:     '',
+    avatarUrl: '',
+    address:   '',
+    bio:       '',
   });
 
-  // Khởi tạo form từ user hiện tại khi mở chỉnh sửa
+  // Khởi tạo form từ user hiện tại khi mở chỉnh sửa (PBI-100: gồm avatarUrl, address, bio)
   useEffect(() => {
     if (editing && user) {
       setForm({
-        fullName: user.name || user.fullName || '',
-        email:    user.email || '',
-        phone:    user.phone || '',
+        fullName:  user.name || user.fullName || '',
+        email:     user.email || '',
+        phone:     user.phone || '',
+        avatarUrl: user.avatarUrl || user.avatar || '',
+        address:   user.address || '',
+        bio:       user.bio || '',
       });
       setSaveError(null);
       setSaveOk(false);
     }
   }, [editing, user]);
+
+  /**
+   * Đọc file ảnh từ máy và chuyển thành Data URL base64 (giới hạn ~300KB để khớp backend).
+   * @param {import('react').ChangeEvent<HTMLInputElement>} e
+   */
+  function handleAvatarFileChange(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setSaveError('Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WebP...).');
+      return;
+    }
+    if (file.size > 300 * 1024) {
+      setSaveError('Ảnh đại diện vượt quá 300KB. Vui lòng chọn ảnh nhỏ hơn hoặc dán URL ảnh.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setForm((f) => ({ ...f, avatarUrl: reader.result }));
+        setSaveError(null);
+      }
+    };
+    reader.readAsDataURL(file);
+  }
 
   /**
    * Validate client-side trước khi gửi lên API.
@@ -359,8 +416,12 @@ export default function ProfilePage() {
     if (form.fullName.trim().length > 100) return 'Họ tên không quá 100 ký tự.';
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))
       return 'Địa chỉ email không hợp lệ.';
-    if (form.phone && !/^[0-9+\s\-]{7,20}$/.test(form.phone.trim()))
+    if (form.phone && !/^[0-9+\s-]{7,20}$/.test(form.phone.trim()))
       return 'Số điện thoại không hợp lệ (7–20 chữ số).';
+    if (form.avatarUrl && String(form.avatarUrl).length > 500000)
+      return 'Dữ liệu ảnh đại diện vượt quá giới hạn cho phép.';
+    if (form.avatarUrl.trim() && !sanitizeAvatarUrl(form.avatarUrl))
+      return 'URL ảnh đại diện không hợp lệ (chỉ hỗ trợ http/https, đường dẫn /... hoặc ảnh base64 PNG/JPG/WebP/GIF).';
     return null;
   }
 
@@ -380,16 +441,29 @@ export default function ProfilePage() {
       const res = await apiClient('/auth/profile', {
         method: 'PUT',
         body: {
-          fullName: form.fullName.trim(),
-          email:    form.email.trim()    || undefined,
-          phone:    form.phone.trim()    || undefined,
+          fullName:  form.fullName.trim(),
+          email:     form.email.trim(),
+          phone:     form.phone.trim(),
+          avatarUrl: form.avatarUrl.trim(),
+          address:   form.address.trim(),
+          bio:       form.bio.trim(),
         },
       });
 
       if (!res?.success) throw new Error(res?.message || 'Cập nhật thất bại.');
 
-      // Cập nhật AuthContext + localStorage ngay lập tức
-      updateUser({ name: res.user.name, email: res.user.email, phone: res.user.phone });
+      const u = res.user ?? {};
+      const nextAvatar = u.avatarUrl ?? u.avatar_url ?? form.avatarUrl.trim();
+      // Cập nhật AuthContext + localStorage ngay lập tức để Header & Sidebar đồng bộ ảnh mới
+      updateUser({
+        name:      u.name ?? form.fullName.trim(),
+        email:     u.email ?? form.email.trim(),
+        phone:     u.phone ?? form.phone.trim(),
+        avatarUrl: nextAvatar || null,
+        avatar:    nextAvatar || null,
+        address:   u.address ?? form.address.trim(),
+        bio:       u.bio ?? form.bio.trim(),
+      });
       setSaveOk(true);
       setEditing(false);
     } catch (apiErr) {
@@ -399,8 +473,9 @@ export default function ProfilePage() {
     }
   }
 
-  // ── Avatar ─────────────────────────────────────────────────────────────────
+  // ── Avatar (chỉ hiển thị URL đã lưu & xác thực an toàn — chặn DOM XSS CodeQL js/xss-through-dom) ─
   const displayName  = user?.name || user?.fullName || user?.username || 'Người dùng';
+  const avatarSrc    = sanitizeAvatarUrl(user?.avatarUrl || user?.avatar);
   const avatarLetter = displayName[0]?.toUpperCase() ?? 'U';
   const avatarBg     = ROLE_AVATAR_BG[role] || 'from-[#64748b] to-[#475569]';
   const badgeCls     = ROLE_BADGE[role]     || 'bg-[#f1f5f9] text-[#334155] border-[#e2e8f0]';
@@ -424,9 +499,9 @@ export default function ProfilePage() {
       {/* ── Avatar card ── */}
       <div className="bg-white rounded-xl border border-[#e2e8f0] shadow-sm p-6 flex items-center gap-5">
         {/* Avatar */}
-        <div className={`flex-none w-20 h-20 rounded-2xl bg-gradient-to-br ${avatarBg} flex items-center justify-center text-white font-bold text-[32px] shadow-lg`}>
-          {user?.avatar
-            ? <img src={user.avatar} alt={displayName} className="w-full h-full rounded-2xl object-cover" />
+        <div className={`flex-none w-20 h-20 rounded-2xl bg-gradient-to-br ${avatarBg} flex items-center justify-center text-white font-bold text-[32px] shadow-lg overflow-hidden`}>
+          {avatarSrc
+            ? <img src={avatarSrc} alt={displayName} className="w-full h-full rounded-2xl object-cover" />
             : avatarLetter
           }
         </div>
@@ -483,6 +558,8 @@ export default function ProfilePage() {
             <InfoRow label="Vai trò"         icon="shield"       value={ROLE_LABELS[role] || role} />
             <InfoRow label="Email"           icon="mail"         value={user?.email} />
             <InfoRow label="Số điện thoại"   icon="phone"        value={user?.phone} />
+            <InfoRow label="Địa chỉ"         icon="location_on"  value={user?.address} />
+            <InfoRow label="Tiểu sử"         icon="notes"        value={user?.bio} />
             {user?.className && (
               <InfoRow label="Lớp"           icon="class"        value={user.className} />
             )}
@@ -562,6 +639,73 @@ export default function ProfilePage() {
                   value={form.phone}
                   onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
                   placeholder="VD: 0912345678"
+                  className={inputCls}
+                />
+              </div>
+
+              {/* Ảnh đại diện (URL hoặc tải ảnh lên ≤ 300KB) */}
+              <div>
+                <label htmlFor="avatarUrl" className="block text-[12px] font-semibold text-[#334155] mb-1.5">
+                  Ảnh đại diện (URL hoặc tải ảnh từ máy)
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    id="avatarUrl"
+                    type="text"
+                    value={form.avatarUrl}
+                    onChange={e => setForm(f => ({ ...f, avatarUrl: e.target.value }))}
+                    placeholder="https://example.com/avatar.jpg"
+                    className={`${inputCls} flex-1`}
+                  />
+                  <label className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-[#bfdbfe] bg-[#eff4ff] text-[#2563eb] text-[12px] font-semibold cursor-pointer hover:bg-[#dbeafe] transition-colors whitespace-nowrap">
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">upload</span>
+                    Tải ảnh
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleAvatarFileChange}
+                      className="hidden"
+                    />
+                  </label>
+                  {form.avatarUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setForm(f => ({ ...f, avatarUrl: '' }))}
+                      className="px-3 py-2 rounded-lg border border-[#e2e8f0] text-[#64748b] hover:bg-[#fef2f2] hover:text-[#dc2626] text-[12px] font-medium transition-colors"
+                    >
+                      Xóa ảnh
+                    </button>
+                  )}
+                </div>
+                <p className="text-[11px] text-[#94a3b8] mt-1">Hỗ trợ dán đường dẫn ảnh hoặc tải tệp PNG/JPG/WebP tối đa 300KB.</p>
+              </div>
+
+              {/* Địa chỉ */}
+              <div>
+                <label htmlFor="address" className="block text-[12px] font-semibold text-[#334155] mb-1.5">
+                  Địa chỉ
+                </label>
+                <input
+                  id="address"
+                  type="text"
+                  value={form.address}
+                  onChange={e => setForm(f => ({ ...f, address: e.target.value }))}
+                  placeholder="VD: 08 Nguyễn Văn Tráng, Q.1, TP.HCM"
+                  className={inputCls}
+                />
+              </div>
+
+              {/* Tiểu sử */}
+              <div>
+                <label htmlFor="bio" className="block text-[12px] font-semibold text-[#334155] mb-1.5">
+                  Tiểu sử / Giới thiệu ngắn
+                </label>
+                <textarea
+                  id="bio"
+                  rows={3}
+                  value={form.bio}
+                  onChange={e => setForm(f => ({ ...f, bio: e.target.value }))}
+                  placeholder="Giới thiệu ngắn gọn về bản thân..."
                   className={inputCls}
                 />
               </div>

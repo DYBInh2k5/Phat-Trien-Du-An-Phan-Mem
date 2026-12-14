@@ -30,7 +30,7 @@ export default function ClassesSubjectsTab() {
   // Modal Lớp học
   const [classModalOpen, setClassModalOpen] = useState(false);
   const [editingClass, setEditingClass] = useState(null);
-  const [classForm, setClassForm] = useState({ className: '', gradeLevel: 10, gvcnName: '' });
+  const [classForm, setClassForm] = useState({ className: '', gradeLevel: 10, gvcnName: '', room: '', maxStudents: 45 });
 
   // Modal Môn học
   const [subjectModalOpen, setSubjectModalOpen] = useState(false);
@@ -55,7 +55,7 @@ export default function ClassesSubjectsTab() {
   // ── CRUD Lớp học ──
   const openAddClass = () => {
     setEditingClass(null);
-    setClassForm({ className: '', gradeLevel: 10, gvcnName: '' });
+    setClassForm({ className: '', gradeLevel: 10, gvcnName: '', room: '', maxStudents: 45 });
     setClassModalOpen(true);
   };
 
@@ -65,6 +65,8 @@ export default function ClassesSubjectsTab() {
       className: c.class_name || c.className || '',
       gradeLevel: c.grade_level || c.gradeLevel || 10,
       gvcnName: c.gvcn_name || c.gvcnName || '',
+      room: c.room || '',
+      maxStudents: c.max_students ?? c.maxStudents ?? 45,
     });
     setClassModalOpen(true);
   };
@@ -76,6 +78,8 @@ export default function ClassesSubjectsTab() {
         className: classForm.className.trim(),
         gradeLevel: Number(classForm.gradeLevel) || 10,
         gvcnName: classForm.gvcnName.trim() || null,
+        room: classForm.room.trim() || null,
+        maxStudents: Number(classForm.maxStudents) || 45,
       };
       if (editingClass) {
         await updateClass(editingClass.id ?? editingClass.class_name, payload);
@@ -194,20 +198,24 @@ export default function ClassesSubjectsTab() {
                 <tr className="border-b border-[#e2e8f0] text-[#434655] bg-[#f8fafc]">
                   <th className="py-2.5 px-3 font-semibold">Tên lớp</th>
                   <th className="py-2.5 px-3 font-semibold">Khối</th>
+                  <th className="py-2.5 px-3 font-semibold">Phòng</th>
+                  <th className="py-2.5 px-3 font-semibold">Sĩ số TĐ</th>
                   <th className="py-2.5 px-3 font-semibold">GVCN</th>
                   <th className="py-2.5 px-3 font-semibold text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={4} className="py-6 text-center text-[#64748b]">Đang tải...</td></tr>
+                  <tr><td colSpan={6} className="py-6 text-center text-[#64748b]">Đang tải...</td></tr>
                 ) : classes.length === 0 ? (
-                  <tr><td colSpan={4} className="py-6 text-center text-[#64748b]">Chưa có lớp học nào.</td></tr>
+                  <tr><td colSpan={6} className="py-6 text-center text-[#64748b]">Chưa có lớp học nào.</td></tr>
                 ) : (
                   classes.map((c) => (
                     <tr key={c.id || c.class_name} className="border-b border-[#f1f5f9] hover:bg-[#f8fafc]">
                       <td className="py-2.5 px-3 font-semibold text-[#0f172a]">{c.class_name || c.className}</td>
                       <td className="py-2.5 px-3 text-[#475569]">Khối {c.grade_level || c.gradeLevel || 10}</td>
+                      <td className="py-2.5 px-3 text-[#475569]">{c.room || '—'}</td>
+                      <td className="py-2.5 px-3 text-[#475569]">{c.max_students ?? c.maxStudents ?? 45}</td>
                       <td className="py-2.5 px-3 text-[#475569]">{c.gvcn_name || c.gvcnName || '—'}</td>
                       <td className="py-2.5 px-3 text-right space-x-2">
                         <button type="button" onClick={() => openEditClass(c)} className="text-[#004ac6] hover:underline font-medium">Sửa</button>
@@ -312,6 +320,29 @@ export default function ClassesSubjectsTab() {
               placeholder="Họ tên giáo viên chủ nhiệm"
               className="w-full border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md"
             />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-label-sm font-medium text-[#434655] mb-1">Phòng học</label>
+              <input
+                type="text"
+                value={classForm.room}
+                onChange={(e) => setClassForm({ ...classForm, room: e.target.value })}
+                placeholder="VD: P.101"
+                className="w-full border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md"
+              />
+            </div>
+            <div>
+              <label className="block text-label-sm font-medium text-[#434655] mb-1">Sĩ số tối đa</label>
+              <input
+                type="number"
+                min={1}
+                max={80}
+                value={classForm.maxStudents}
+                onChange={(e) => setClassForm({ ...classForm, maxStudents: Number(e.target.value) })}
+                className="w-full border border-[#e2e8f0] rounded-lg px-3 py-2 text-body-md"
+              />
+            </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setClassModalOpen(false)} className="px-4 py-2 rounded-lg border border-[#e2e8f0] text-body-sm">Hủy</button>

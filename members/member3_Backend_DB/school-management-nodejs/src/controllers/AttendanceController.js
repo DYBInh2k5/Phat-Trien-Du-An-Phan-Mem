@@ -15,12 +15,14 @@
  */
 export class AttendanceController {
   /**
-   * Khởi tạo AttendanceController với AttendanceService tiêm qua Constructor DI
+   * Khởi tạo AttendanceController với AttendanceService và TeachingAssignmentService (tùy chọn)
    * @param {Object} deps - Phụ thuộc được tiêm vào
    * @param {Object} deps.attendanceService - Dịch vụ nghiệp vụ chuyên cần
+   * @param {Object} [deps.teachingAssignmentService] - Dịch vụ phân công giảng dạy kiểm soát phạm vi GVBM
    */
-  constructor({ attendanceService }) {
+  constructor({ attendanceService, teachingAssignmentService = null }) {
     this.attendanceService = attendanceService;
+    this.teachingAssignmentService = teachingAssignmentService;
   }
 
   /**
@@ -39,6 +41,31 @@ export class AttendanceController {
         delete forcedQuery.studentCode;
         const records = await this.attendanceService.getAttendance(forcedQuery);
         return res.json(records);
+      }
+      if (req.user?.role === 'GV' && this.teachingAssignmentService) {
+        const scope = await this.teachingAssignmentService.getTeacherScope(req.user.id);
+        if (scope.classNames.length === 0) {
+          return res.json([]);
+        }
+        const reqClass = req.query.className || req.query.class_name;
+        if (reqClass && !scope.subjectsByClass[reqClass]) {
+          return res.status(403).json({
+            success: false,
+            message: `Bạn chưa được phân công giảng dạy lớp ${reqClass}.`,
+            code: 'GV_SCOPE_VIOLATION',
+          });
+        }
+        const records = await this.attendanceService.getAttendance(req.query);
+        const filtered = (Array.isArray(records) ? records : []).filter((r) => {
+          const rClass = r.class_name || r.className;
+          const rSubject = r.subject_name || r.subjectName;
+          const assignedSubjects = scope.subjectsByClass[rClass];
+          if (!assignedSubjects) return false;
+          // Điểm danh đầu giờ (period 0 / không có môn) của lớp được phân công hoặc đúng môn GVBM phụ trách
+          if (!rSubject) return true;
+          return assignedSubjects.some((s) => s.toLowerCase() === String(rSubject).trim().toLowerCase());
+        });
+        return res.json(filtered);
       }
       const records = await this.attendanceService.getAttendance(req.query);
       return res.json(records);
@@ -106,6 +133,24 @@ export class AttendanceController {
           const itemClass = item.className || item.class_name;
           if (itemClass && itemClass !== req.gvcnClassName) {
             return res.status(403).json({ success: false, message: 'GVCN chỉ được điểm danh lớp chủ nhiệm của mình.', code: 'GVCN_SCOPE_VIOLATION' });
+          }
+        }
+      }
+
+      if (req.user?.role === 'GV' && this.teachingAssignmentService) {
+        for (const item of records) {
+          const itemClass = item.className || item.class_name;
+          const itemPeriod = item.period != null ? Number(item.period) : 0;
+          const itemSubject = itemPeriod > 0 ? (item.subjectName || item.subject_name || null) : null;
+          if (itemClass) {
+            const allowed = await this.teachingAssignmentService.isTeacherAssigned(req.user.id, itemClass, itemSubject);
+            if (!allowed) {
+              return res.status(403).json({
+                success: false,
+                message: `Bạn chỉ được điểm danh các lớp/môn được phân công (bị chặn: ${itemSubject || 'lớp'} ${itemClass}).`,
+                code: 'GV_SCOPE_VIOLATION',
+              });
+            }
           }
         }
       }

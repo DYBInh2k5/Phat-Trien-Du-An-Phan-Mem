@@ -17,6 +17,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { ROLES } from '../../constants/roles.js';
 import {
   fetchAttendance, fetchClasses, handleSaveAttendance,
+  fetchMyTeachingAssignments,
   fetchScheduleTemplates, fetchStudents,
 } from '../../api/stubs.js';
 import StatusBadge from '../../components/shared/StatusBadge.jsx';
@@ -130,6 +131,7 @@ function SummaryBar({ summary, total }) {
 export default function AttendancePage() {
   const { role, user, isRestoringSession } = useAuth();
   const isGVCN = role === ROLES.GVCN;
+  const isGV = role === ROLES.GV;
 
   const [selectedClass,  setSelectedClass]  = useState(() => isGVCN ? (user?.className ?? '') : '');
   const [selectedDate,   setSelectedDate]   = useState(todayISODate);
@@ -164,16 +166,26 @@ export default function AttendancePage() {
     }
   }, [isGVCN, isRestoringSession, user?.className]); // eslint-disable-line
 
-  // Load danh sách lớp cho BGH/GV
+  // Load danh sách lớp cho BGH/GV (GVBM chỉ thấy các lớp được phân công — PBI-95)
   useEffect(() => {
     if (isGVCN) return;
+    if (isGV) {
+      fetchMyTeachingAssignments()
+        .then((scope) => {
+          const list = (scope.classNames ?? []).map((cn) => ({ id: cn, class_name: cn, name: cn }));
+          setClasses(list);
+          setSelectedClass((prev) => prev || list[0]?.class_name || '');
+        })
+        .catch(() => setClasses([]));
+      return;
+    }
     fetchClasses().then(data => {
       if (data?.length > 0) {
         setClasses(data);
         setSelectedClass(prev => prev || data[0].class_name || data[0].id || '');
       }
     });
-  }, [isGVCN]);
+  }, [isGVCN, isGV]);
 
   // Khi class / date thay đổi → load template + danh sách HS + attendance hiện tại
   useEffect(() => {

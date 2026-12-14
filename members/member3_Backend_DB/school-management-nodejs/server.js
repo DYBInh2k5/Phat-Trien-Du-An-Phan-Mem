@@ -50,6 +50,7 @@ import { ScheduleRepository } from './src/repositories/ScheduleRepository.js';
 import { SettingsRepository } from './src/repositories/SettingsRepository.js';
 import { StudentRepository } from './src/repositories/StudentRepository.js';
 import { SubjectRepository } from './src/repositories/SubjectRepository.js';
+import { TeachingAssignmentRepository } from './src/repositories/TeachingAssignmentRepository.js';
 import { TuitionRepository } from './src/repositories/TuitionRepository.js';
 import { UserRepository } from './src/repositories/UserRepository.js';
 
@@ -71,6 +72,7 @@ import { ScheduleService } from './src/services/ScheduleService.js';
 import { SettingsService } from './src/services/SettingsService.js';
 import { StudentService } from './src/services/StudentService.js';
 import { SubjectService } from './src/services/SubjectService.js';
+import { TeachingAssignmentService } from './src/services/TeachingAssignmentService.js';
 // Cập nhật 12/12/2026 (Codex): nối nhắc hạn học phí với cron hằng ngày.
 import { TuitionReminderService } from './src/services/TuitionReminderService.js';
 import { TuitionService } from './src/services/TuitionService.js';
@@ -95,6 +97,7 @@ import { ScheduleController } from './src/controllers/ScheduleController.js';
 import { SettingsController } from './src/controllers/SettingsController.js';
 import { StudentController } from './src/controllers/StudentController.js';
 import { SubjectController } from './src/controllers/SubjectController.js';
+import { TeachingAssignmentController } from './src/controllers/TeachingAssignmentController.js';
 import { TuitionController } from './src/controllers/TuitionController.js';
 import { UserController } from './src/controllers/UserController.js';
 
@@ -134,6 +137,7 @@ const studentRepo = new StudentRepository();
 // Cập nhật 12/12/2026 (Codex): dùng chung kho hồ sơ lớp cho dashboard GVCN và sổ điểm.
 const dashboardRepo = new DashboardRepository({ studentRepo });
 const subjectRepo = new SubjectRepository();
+const teachingAssignmentRepo = new TeachingAssignmentRepository();
 const tuitionRepo = new TuitionRepository();
 const userRepo = new UserRepository();
 
@@ -151,6 +155,7 @@ const passwordResetService = new PasswordResetService({
 const authService = new AuthService({ userRepo, classRepo });
 const classService = new ClassService({ classRepo, userRepo });
 const subjectService = new SubjectService({ subjectRepo });
+const teachingAssignmentService = new TeachingAssignmentService({ teachingAssignmentRepo, userRepo });
 const studentService = new StudentService({
   studentRepo,
   parentStudentRepo,
@@ -190,7 +195,7 @@ const tuitionService = new TuitionService({
 });
 const tuitionReminderService = new TuitionReminderService({ tuitionRepo, emailGateway });
 const dashboardService = new DashboardService({ dashboardRepo });
-const scheduleService = new ScheduleService({ scheduleRepo, classRepo, subjectRepo });
+const scheduleService = new ScheduleService({ scheduleRepo, classRepo, subjectRepo, teachingAssignmentService, studentRepo, parentStudentRepo });
 const reportService = new ReportService({ reportRepo, closureRepo, notificationService });
 const userService = new UserService({ userRepo, classRepo });
 const settingsService = new SettingsService({ settingsRepo });
@@ -216,12 +221,13 @@ const conductRecordController = new ConductRecordController({ studentService, co
 const authController = new AuthController({ authService, passwordResetService });
 const studentController = new StudentController({ studentService });
 const closureController = new ClosureController({ closureService });
-const gradeBookController = new GradeBookController({ gradeBookService });
-const attendanceController = new AttendanceController({ attendanceService });
+const gradeBookController = new GradeBookController({ gradeBookService, teachingAssignmentService });
+const attendanceController = new AttendanceController({ attendanceService, teachingAssignmentService });
 const leaveRequestController = new LeaveRequestController({ leaveRequestService });
 const tuitionController = new TuitionController({ tuitionService });
 const classController = new ClassController({ classService });
 const subjectController = new SubjectController({ subjectService });
+const teachingAssignmentController = new TeachingAssignmentController({ teachingAssignmentService });
 const dashboardController = new DashboardController({ dashboardService, leaveRequestService });
 const scheduleController = new ScheduleController({ scheduleService });
 const reportController = new ReportController({ reportService });
@@ -472,6 +478,12 @@ app.get('/api/subjects', (req, res) => subjectController.getSubjects(req, res));
 app.post('/api/subjects', authenticateToken, requireBGH, (req, res) => subjectController.createSubject(req, res));
 app.put('/api/subjects/:id', authenticateToken, requireBGH, (req, res) => subjectController.updateSubject(req, res));
 app.delete('/api/subjects/:id', authenticateToken, requireBGH, (req, res) => subjectController.deleteSubject(req, res));
+
+// 8b. Teaching Assignments Routes (PBI-95: liên thông Sổ điểm, Điểm danh & TKB GVBM)
+app.get('/api/teaching-assignments/me', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => teachingAssignmentController.getMyScope(req, res));
+app.get('/api/teaching-assignments', authenticateToken, authorizeRoles('BGH', 'GVCN', 'GV'), (req, res) => teachingAssignmentController.listAssignments(req, res));
+app.post('/api/teaching-assignments', sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => teachingAssignmentController.createAssignment(req, res));
+app.delete('/api/teaching-assignments/:id', sensitiveWriteLimiter, authenticateToken, requireBGH, (req, res) => teachingAssignmentController.deleteAssignment(req, res));
 
 // 9. Dashboard Routes
 app.get('/api/dashboard/bgh', authenticateToken, requireBGH, (req, res) => dashboardController.getBGHDashboard(req, res));

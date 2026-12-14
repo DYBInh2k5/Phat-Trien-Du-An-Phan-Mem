@@ -406,8 +406,22 @@ export const handleLoginSubmit = async ({ username, password, role }) => {
   return data;
 };
 
-export const handleSaveGrades = createStub('handleSaveGrades', '/gradebook/save');
-export const handleSaveAttendance = createStub('handleSaveAttendance', '/attendance/save');
+export const handleSaveGrades       = null; // deprecated — dùng saveGradebookSpreadsheet() thay thế
+/**
+ * Lưu điểm danh lên backend thật.
+ * Ném lỗi nếu API thất bại — KHÔNG fallback giả thành công để bảo toàn tính toàn vẹn dữ liệu.
+ *
+ * @param {{ className, attDate, period, subjectName?, entries: Array }} payload
+ * @returns {Promise<{ success, count }>}
+ * @throws {Error} khi server phản hồi lỗi hoặc mất kết nối
+ */
+export const handleSaveAttendance = async (payload) => {
+  const data = await apiClient('/attendance/save', { method: 'POST', body: payload });
+  if (!data?.success) {
+    throw new Error(data?.message || 'Lưu điểm danh thất bại. Vui lòng thử lại.');
+  }
+  return data;
+};
 export const handleSendNotification = createStub('handleSendNotification', '/notifications/send');
 export const handleExportReport = createStub('handleExportReport', '/reports/export');
 
@@ -820,10 +834,15 @@ export const submitGradeReviewRequest = async ({ studentCode, subjectName, semes
 
 /**
  * GV/GVCN/BGH xem danh sách đơn phúc khảo điểm (GET /api/gradebook/review-requests).
- * @param {{ status?: string, subjectName?: string }} [params={}]
+ * Hỗ trợ truyền object `{ status, subjectName }` hoặc chuỗi `subjectName`.
+ * @param {{ status?: string, subjectName?: string } | string} [params={}]
  * @returns {Promise<Array<Object>>}
  */
-export const fetchGradeReviewRequests = async ({ status = 'PENDING', subjectName } = {}) => {
+export const fetchGradeReviewRequests = async (params = {}) => {
+  const normalized = typeof params === 'string'
+    ? { status: 'PENDING', subjectName: params }
+    : (params ?? {});
+  const { status = 'PENDING', subjectName } = normalized;
   const qs = new URLSearchParams();
   if (status) qs.set('status', status);
   if (subjectName) qs.set('subjectName', subjectName);
@@ -1182,6 +1201,48 @@ export const fetchAnnualGradebookSummary = async ({ className, schoolYear = '202
   return data.data ?? [];
 };
 
+// ── G16: Gửi phiếu điểm qua Gmail SMTP (PBI-52 / KAN-169) ──────────────────
+
+/**
+ * Gửi phiếu điểm học sinh qua email Gmail SMTP.
+ */
+export const sendGradebookReportEmail = async ({ className, semester, schoolYear, emails }) => {
+  const data = await apiClient('/gradebook/send-report-email', {
+    method: 'POST',
+    body: { className, semester, schoolYear, emails: emails ?? [] },
+  });
+  if (!data?.success) throw new Error(data?.message || 'Gửi phiếu điểm thất bại');
+  return data;
+};
+
+// ── G17: Tính lại GPA học sinh (PBI-48 / KAN-165) ───────────────────────────
+
+export const recalculateStudentGPA = async (studentId) => {
+  const data = await apiClient(`/students/${encodeURIComponent(studentId)}/calculate-gpa`, {
+    method: 'POST',
+    body: {},
+  });
+  if (!data?.success && data?.gpa === undefined) {
+    throw new Error(data?.message || 'Tính lại GPA thất bại');
+  }
+  return data;
+};
+
+// ── G13: Đối soát thanh toán VietQR dành cho BGH (PBI-68 / KAN-185) ─────────
+
+/**
+ * Lấy danh sách các giao dịch chuyển khoản học phí đang chờ BGH đối soát (PENDING).
+ * GET /api/tuition/payments/pending
+ * @async
+ * @returns {Promise<Array<Object>>} Mảng các giao dịch chờ duyệt
+ * @throws {Error} Khi API trả về lỗi hoặc không thể kết nối máy chủ
+ */
+export const fetchPendingPayments = async () => {
+  const data = await apiClient('/tuition/payments/pending');
+  if (!data?.success) throw new Error(data?.message || 'Không thể tải danh sách chờ duyệt');
+  return data.data ?? [];
+};
+
 /**
  * Hỏi Trợ lý Học đường AI (POST /api/ai/assistant — PBI-73).
  * @param {{ prompt: string, studentContext?: Object }} payload
@@ -1191,4 +1252,135 @@ export const askTT22Assistant = async (payload) => {
   const data = await apiClient('/ai/assistant', { method: 'POST', body: payload });
   if (!data?.success) throw new Error(data?.message || 'Trợ lý AI không phản hồi');
   return data;
+};
+
+/**
+ * BGH duyệt một giao dịch thanh toán học phí thủ công đang chờ đối soát.
+ * Sau khi duyệt, backend chuyển trạng thái payment và hóa đơn học phí sang PAID.
+ * POST /api/tuition/payments/:id/approve
+ * @async
+ * @param {number|string} paymentId - ID giao dịch thanh toán cần duyệt
+ * @returns {Promise<Object>} Dữ liệu giao dịch/hóa đơn sau khi duyệt
+ * @throws {Error} Khi không có quyền BGH, giao dịch không hợp lệ hoặc API lỗi
+ */
+export const approveTuitionPayment = async (paymentId) => {
+  const data = await apiClient(`/tuition/payments/${encodeURIComponent(paymentId)}/approve`, {
+    method: 'POST',
+    body: {},
+  });
+  if (!data?.success) throw new Error(data?.message || 'Duyệt giao dịch thất bại');
+  return data.data ?? data;
+};
+
+/**
+ * BGH từ chối một giao dịch thanh toán học phí thủ công đang chờ đối soát.
+ * POST /api/tuition/payments/:id/reject
+ * @async
+ * @param {number|string} paymentId - ID giao dịch thanh toán cần từ chối
+ * @param {string} [reason=''] - Lý do từ chối do BGH nhập (tùy chọn)
+ * @returns {Promise<Object>} Dữ liệu giao dịch sau khi từ chối
+ * @throws {Error} Khi không có quyền BGH, giao dịch không hợp lệ hoặc API lỗi
+ */
+export const rejectTuitionPayment = async (paymentId, reason = '') => {
+  const data = await apiClient(`/tuition/payments/${encodeURIComponent(paymentId)}/reject`, {
+    method: 'POST',
+    body: { reason },
+  });
+  if (!data?.success) throw new Error(data?.message || 'Từ chối giao dịch thất bại');
+  return data.data ?? data;
+};
+
+// ── PBI-69: SystemSettingsPage mở rộng ─────────────────────────────────────
+
+/** Lấy danh sách liên kết phụ huynh-HS. GET /api/parent-students */
+export const fetchParentStudents = async () => {
+  try {
+    const data = await apiClient('/parent-students');
+    return data?.data ?? (Array.isArray(data) ? data : []);
+  } catch {
+    return [];
+  }
+};
+
+/** Tạo liên kết PH-HS. POST /api/parent-students */
+export const createParentStudentLink = async ({ parentUserId, studentCode }) => {
+  const data = await apiClient('/parent-students', {
+    method: 'POST',
+    body: { parentUserId, studentCode },
+  });
+  if (!data?.success) throw new Error(data?.message || 'Tạo liên kết thất bại');
+  return data.data ?? data;
+};
+
+/** Xóa liên kết PH-HS. DELETE /api/parent-students/:id */
+export const deleteParentStudentLink = async (id) => {
+  const data = await apiClient(`/parent-students/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  if (!data?.success) throw new Error(data?.message || 'Xóa liên kết thất bại');
+  return data;
+};
+
+// ── PBI-95: Phân công giảng dạy (Teaching Assignments) ───────────────────────
+
+/**
+ * Lấy danh sách phân công giảng dạy từ Backend (GET /api/teaching-assignments).
+ * @param {{ teacherId?: number|string, className?: string, subjectName?: string, semester?: string, schoolYear?: string }} [params={}]
+ * @returns {Promise<Array<Object>>} Mảng các bản ghi phân công giảng dạy
+ */
+export const fetchTeachingAssignments = async (params = {}) => {
+  const qs = new URLSearchParams();
+  if (params.teacherId) qs.set('teacherId', String(params.teacherId));
+  if (params.className) qs.set('className', params.className);
+  if (params.subjectName) qs.set('subjectName', params.subjectName);
+  if (params.semester) qs.set('semester', params.semester);
+  if (params.schoolYear) qs.set('schoolYear', params.schoolYear);
+  const suffix = qs.toString();
+  const data = await apiClient(`/teaching-assignments${suffix ? `?${suffix}` : ''}`);
+  if (!data?.success) throw new Error(data?.message || 'Không tải được danh sách phân công giảng dạy');
+  return Array.isArray(data.data) ? data.data : [];
+};
+
+/**
+ * Lấy phạm vi lớp & môn được phân công của tài khoản GV/GVCN đang đăng nhập (GET /api/teaching-assignments/me).
+ * @param {{ semester?: string, schoolYear?: string }} [params={}]
+ * @returns {Promise<{ assignments: Array<Object>, classNames: Array<string>, subjectsByClass: Record<string, Array<string>> }>}
+ */
+export const fetchMyTeachingAssignments = async (params = {}) => {
+  const qs = new URLSearchParams();
+  if (params.semester) qs.set('semester', params.semester);
+  if (params.schoolYear) qs.set('schoolYear', params.schoolYear);
+  const suffix = qs.toString();
+  const data = await apiClient(`/teaching-assignments/me${suffix ? `?${suffix}` : ''}`);
+  if (!data?.success) throw new Error(data?.message || 'Không tải được phạm vi giảng dạy của giáo viên');
+  return {
+    assignments: Array.isArray(data.assignments) ? data.assignments : [],
+    classNames: Array.isArray(data.classNames) ? data.classNames : [],
+    subjectsByClass: data.subjectsByClass && typeof data.subjectsByClass === 'object' ? data.subjectsByClass : {},
+  };
+};
+
+/**
+ * BGH thêm mới hoặc cập nhật phân công giảng dạy (POST /api/teaching-assignments).
+ * @param {{ teacherId: number|string, teacherName?: string, className: string, subjectName: string, semester?: string, schoolYear?: string }} payload
+ * @returns {Promise<Object>} Bản ghi phân công đã lưu
+ */
+export const createTeachingAssignment = async (payload) => {
+  const data = await apiClient('/teaching-assignments', {
+    method: 'POST',
+    body: payload,
+  });
+  if (!data?.success) throw new Error(data?.message || 'Lưu phân công giảng dạy thất bại');
+  return data.data ?? data;
+};
+
+/**
+ * BGH hủy một phân công giảng dạy (DELETE /api/teaching-assignments/:id).
+ * @param {number|string} id - ID bản ghi phân công cần hủy
+ * @returns {Promise<boolean>} true nếu hủy thành công
+ */
+export const deleteTeachingAssignment = async (id) => {
+  const data = await apiClient(`/teaching-assignments/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  if (!data?.success) throw new Error(data?.message || 'Hủy phân công giảng dạy thất bại');
+  return true;
 };

@@ -15,7 +15,10 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { ROLES } from '../../constants/roles.js';
+import { ROUTES } from '../../constants/routes.js';
 import StatusBadge from '../../components/shared/StatusBadge.jsx';
 import Modal from '../../components/shared/Modal.jsx';
 import {
@@ -26,6 +29,8 @@ import {
   updateStudent,
   deleteStudent,
   importStudents,
+  recalculateStudentGPA,
+  promoteStudents,
 } from '../../api/stubs.js';
 import {
   exportStudentsToExcel,
@@ -75,9 +80,16 @@ function avatarColor(idx) {
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 /**
- * Card học sinh ở chế độ danh sách, hiện nút Sửa/Xóa khi hover.
+ * Card học sinh ở chế độ danh sách, hiện nút Tính lại GPA / Sửa / Xóa khi hover.
+ * @param {Object} props
+ * @param {Object} props.student - Thông tin học sinh
+ * @param {number} props.idx - Thứ tự card để chọn màu avatar
+ * @param {Function} props.onEdit - Mở modal chỉnh sửa
+ * @param {Function} props.onDelete - Mở modal xác nhận xóa
+ * @param {Function} props.onRecalcGPA - Gọi API tính lại GPA cho học sinh
+ * @param {boolean} props.isRecalcing - Trạng thái đang tính lại GPA
  */
-function StudentCard({ student, idx, onEdit, onDelete }) {
+function StudentCard({ student, idx, onEdit, onDelete, onRecalcGPA, isRecalcing }) {
   const { bg, text } = avatarColor(idx);
   return (
     <div className="bg-white rounded-lg border border-[#e2e8f0] shadow-elevation-1 p-4 flex items-start gap-3 hover:shadow-md transition-shadow group">
@@ -109,6 +121,13 @@ function StudentCard({ student, idx, onEdit, onDelete }) {
         )}
       </div>
       <div className="flex-none flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        <button type="button" onClick={() => onRecalcGPA(student)} disabled={isRecalcing}
+          className="p-1.5 rounded-md text-[#64748b] hover:text-[#15803d] hover:bg-[#f0fdf4] transition-colors disabled:opacity-50"
+          aria-label={`Tính lại GPA ${student.name}`} title="Tính lại GPA">
+          <span className={`material-symbols-outlined text-[18px] ${isRecalcing ? 'animate-spin' : ''}`}>
+            {isRecalcing ? 'progress_activity' : 'calculate'}
+          </span>
+        </button>
         <button type="button" onClick={() => onEdit(student)}
           className="p-1.5 rounded-md text-[#64748b] hover:text-[#2563eb] hover:bg-[#eff4ff] transition-colors"
           aria-label={`Sửa ${student.name}`} title="Sửa">
@@ -248,6 +267,7 @@ function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit })
   const [form, setForm] = useState({
     studentCode: '', fullName: '', gender: 'Nam', dob: '',
     className: '', parentName: '', parentPhone: '', status: 'active',
+    email: '', phone: '', address: '', citizenId: '', admissionDate: '',
   });
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState(null);
@@ -265,10 +285,18 @@ function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit })
         parentName:  student.parentName  || '',
         parentPhone: student.parentPhone || '',
         status:      student.status || 'active',
+        email:       student.email || '',
+        phone:       student.phone || '',
+        address:     student.address || '',
+        citizenId:   student.citizenId || student.citizen_id || '',
+        admissionDate: student.admissionDate || student.admission_date || '',
       });
     } else {
-      setForm({ studentCode: '', fullName: '', gender: 'Nam', dob: '',
-        className: classes[0]?.name || '', parentName: '', parentPhone: '', status: 'active' });
+      setForm({
+        studentCode: '', fullName: '', gender: 'Nam', dob: '',
+        className: classes[0]?.name || '', parentName: '', parentPhone: '', status: 'active',
+        email: '', phone: '', address: '', citizenId: '', admissionDate: '',
+      });
     }
   }, [isOpen, mode, student, classes]);
 
@@ -282,6 +310,10 @@ function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit })
       return 'Số điện thoại phụ huynh không hợp lệ.';
     if (form.dob && !/^\d{4}-\d{2}-\d{2}$/.test(form.dob))
       return 'Ngày sinh phải đúng định dạng YYYY-MM-DD.';
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))
+      return 'Email học sinh không hợp lệ.';
+    if (form.phone && !/^[0-9+\s-]{8,15}$/.test(form.phone.trim()))
+      return 'SĐT học sinh không hợp lệ (8–15 chữ số).';
     return null;
   }
 
@@ -294,6 +326,11 @@ function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit })
         studentCode: form.studentCode.trim(), fullName: form.fullName.trim(),
         gender: form.gender, dob: form.dob, className: form.className,
         parentName: form.parentName.trim(), parentPhone: form.parentPhone.trim(), status: form.status,
+        email: form.email.trim() || null,
+        phone: form.phone.trim() || null,
+        address: form.address.trim() || null,
+        citizenId: form.citizenId.trim() || null,
+        admissionDate: form.admissionDate || null,
         ...(mode === 'edit' && student?.version != null ? { version: student.version } : {}),
       });
       onClose();
@@ -362,6 +399,32 @@ function StudentFormModal({ isOpen, mode, student, classes, onClose, onSubmit })
             <label htmlFor="parentPhone" className="block text-label-sm font-medium text-[#334155] mb-1">SĐT phụ huynh</label>
             <input id="parentPhone" name="parentPhone" type="tel" value={form.parentPhone}
               onChange={handleChange} placeholder="VD: 0912345678" className={inputCls} />
+          </div>
+          {/* Thông tin hồ sơ mở rộng (PBI-105) */}
+          <div>
+            <label htmlFor="studentEmail" className="block text-label-sm font-medium text-[#334155] mb-1">Email học sinh</label>
+            <input id="studentEmail" name="email" type="email" value={form.email}
+              onChange={handleChange} placeholder="hs@student.hsu.edu.vn" className={inputCls} />
+          </div>
+          <div>
+            <label htmlFor="studentPhone" className="block text-label-sm font-medium text-[#334155] mb-1">SĐT học sinh</label>
+            <input id="studentPhone" name="phone" type="tel" value={form.phone}
+              onChange={handleChange} placeholder="VD: 0901234567" className={inputCls} />
+          </div>
+          <div>
+            <label htmlFor="citizenId" className="block text-label-sm font-medium text-[#334155] mb-1">Số CCCD / Định danh</label>
+            <input id="citizenId" name="citizenId" type="text" value={form.citizenId}
+              onChange={handleChange} placeholder="12 chữ số CCCD" className={inputCls} />
+          </div>
+          <div>
+            <label htmlFor="admissionDate" className="block text-label-sm font-medium text-[#334155] mb-1">Ngày nhập học</label>
+            <input id="admissionDate" name="admissionDate" type="date" value={form.admissionDate}
+              onChange={handleChange} className={inputCls} />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="studentAddress" className="block text-label-sm font-medium text-[#334155] mb-1">Địa chỉ thường trú</label>
+            <input id="studentAddress" name="address" type="text" value={form.address}
+              onChange={handleChange} placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" className={inputCls} />
           </div>
         </div>
         <div className="flex justify-end gap-2 pt-2 border-t border-[#e2e8f0]">
@@ -570,11 +633,144 @@ function ImportModal({ isOpen, classes, onClose, onImported }) {
   );
 }
 
+/**
+ * Modal Kết chuyển / Lên lớp hàng loạt dành cho Ban Giám Hiệu (POST /api/students/promote).
+ * @param {Object} props
+ * @param {boolean} props.isOpen - Trạng thái mở modal
+ * @param {Array<Object>} props.students - Danh sách học sinh đang hiển thị trên trang
+ * @param {Array<Object>} props.classes - Danh sách lớp học đích khả dụng
+ * @param {Function} props.onClose - Hàm đóng modal
+ * @param {Function} props.onPromoted - Callback sau khi kết chuyển thành công
+ */
+function PromoteModal({ isOpen, students, classes, onClose, onPromoted }) {
+  const [selectedCodes, setSelectedCodes] = useState([]);
+  const [targetClassName, setTargetClassName] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setSelectedCodes(students.map(s => s.id));
+    setTargetClassName('');
+    setErr('');
+  }, [isOpen, students]);
+
+  /** Bật/tắt chọn một học sinh */
+  function toggleStudent(code) {
+    setSelectedCodes(prev =>
+      prev.includes(code) ? prev.filter(c => c !== code) : [...prev, code]
+    );
+  }
+
+  /** Chọn hoặc bỏ chọn toàn bộ học sinh trên trang hiện tại */
+  function toggleAll() {
+    if (selectedCodes.length === students.length) setSelectedCodes([]);
+    else setSelectedCodes(students.map(s => s.id));
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setErr('');
+    if (selectedCodes.length === 0) {
+      setErr('Vui lòng chọn ít nhất 1 học sinh để kết chuyển.');
+      return;
+    }
+    if (!targetClassName.trim()) {
+      setErr('Vui lòng chọn hoặc nhập lớp đích.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await promoteStudents({
+        studentCodes: selectedCodes,
+        targetClassName: targetClassName.trim(),
+      });
+      onPromoted(res);
+      onClose();
+    } catch (apiErr) {
+      setErr(apiErr.message || 'Kết chuyển lên lớp thất bại.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Modal isOpen={isOpen} onClose={submitting ? () => {} : onClose} title="Kết chuyển lên lớp hàng loạt" size="lg">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {err && (
+          <div className="p-3 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-body-sm" role="alert">
+            {err}
+          </div>
+        )}
+        <div>
+          <label htmlFor="promote-target-class" className="block text-label-sm font-semibold text-[#334155] mb-1.5">
+            Lớp đích <span className="text-[#dc2626]">*</span>
+          </label>
+          <select
+            id="promote-target-class"
+            value={targetClassName}
+            onChange={(e) => setTargetClassName(e.target.value)}
+            className="w-full px-3 py-2 text-body-sm border border-[#e2e8f0] rounded-lg bg-white focus:outline-none focus:border-[#2563eb]"
+          >
+            <option value="">-- Chọn lớp đích --</option>
+            {classes.map((c) => {
+              const name = typeof c === 'string' ? c : (c.className || c.class_name || c.name || c.id);
+              return <option key={name} value={name}>{name}</option>;
+            })}
+          </select>
+        </div>
+
+        <div className="border border-[#e2e8f0] rounded-lg overflow-hidden">
+          <div className="px-3 py-2 bg-[#f8fafc] border-b border-[#e2e8f0] flex items-center justify-between">
+            <label className="inline-flex items-center gap-2 text-label-sm font-medium text-[#334155] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={students.length > 0 && selectedCodes.length === students.length}
+                onChange={toggleAll}
+              />
+              Chọn tất cả ({selectedCodes.length}/{students.length} học sinh)
+            </label>
+          </div>
+          <div className="max-h-60 overflow-y-auto divide-y divide-[#f1f5f9]">
+            {students.map((st) => (
+              <label key={st.id} className="flex items-center justify-between px-3 py-2 hover:bg-[#f8fafc] cursor-pointer text-body-sm">
+                <span className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={selectedCodes.includes(st.id)}
+                    onChange={() => toggleStudent(st.id)}
+                  />
+                  <span className="font-mono text-[#2563eb] font-semibold">{st.id}</span>
+                  <span className="text-[#0f172a]">{st.name}</span>
+                </span>
+                <span className="text-label-sm text-[#64748b]">{st.className || '—'}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 pt-2 border-t border-[#f1f5f9]">
+          <button type="button" onClick={onClose} disabled={submitting}
+            className="px-4 py-2 rounded-lg text-label-sm font-medium text-[#475569] bg-white border border-[#e2e8f0] hover:bg-[#f1f5f9] disabled:opacity-50">
+            Hủy
+          </button>
+          <button type="submit" disabled={submitting || selectedCodes.length === 0 || !targetClassName}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-label-sm font-semibold text-white bg-[#15803d] hover:bg-[#166534] disabled:opacity-50">
+            <span className="material-symbols-outlined text-[17px]">upgrade</span>
+            {submitting ? 'Đang kết chuyển...' : `Kết chuyển (${selectedCodes.length})`}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function StudentListPage() {
   const auth = useAuth();
-  const isGVCN = auth?.role === 'GVCN';
+  const role = auth?.role;
+  const isGVCN = role === 'GVCN';
 
   // ── View & Filter state ───────────────────────────────────────────────────
   const [viewMode,        setViewMode]        = useState('card');
@@ -608,6 +804,8 @@ export default function StudentListPage() {
   const [formModal,    setFormModal]    = useState({ open: false, mode: 'create', student: null });
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [importOpen,   setImportOpen]   = useState(false);
+  const [promoteOpen,  setPromoteOpen]  = useState(false);
+  const [gpaLoadingMap, setGpaLoadingMap] = useState({});
   const [toast,        setToast]        = useState(null);
 
   // ── Debounce search ───────────────────────────────────────────────────────
@@ -658,6 +856,11 @@ export default function StudentListPage() {
     dob:          s.dob           || '',
     parentName:   s.parent_name   || s.parentName   || '',
     parentPhone:  s.parent_phone  || s.parentPhone  || '',
+    email:        s.email         || '',
+    phone:        s.phone         || '',
+    address:      s.address       || '',
+    citizenId:    s.citizen_id    || s.citizenId    || '',
+    admissionDate: s.admission_date || s.admissionDate || '',
     gpa:          s.gpa           != null ? parseFloat(s.gpa) : null,
     academicRank: s.academic_rank || s.academicRank || '',
     conductRank:  s.conduct_rank  || s.conductRank  || '',
@@ -788,6 +991,38 @@ export default function StudentListPage() {
     }
   }
 
+  /**
+   * Tính lại GPA và xếp loại học lực cho một học sinh qua POST /api/students/:id/calculate-gpa.
+   * Cập nhật ngay trên state students để UI phản ánh tức thì.
+   * @param {Object} student - Học sinh cần tính lại GPA
+   */
+  async function handleRecalcGPA(student) {
+    setGpaLoadingMap(prev => ({ ...prev, [student.id]: true }));
+    try {
+      const res = await recalculateStudentGPA(student.id);
+      const nextGpa = res?.gpa ?? res?.data?.gpa;
+      const nextRank = res?.academicRank ?? res?.academic_rank ?? res?.data?.academicRank;
+      setStudents(prev => prev.map(s =>
+        s.id === student.id
+          ? {
+              ...s,
+              gpa: nextGpa ?? s.gpa,
+              academicRank: nextRank ?? s.academicRank,
+            }
+          : s
+      ));
+      showToast(`Đã tính lại GPA cho ${student.name}${nextGpa != null ? `: ${Number(nextGpa).toFixed(1)}` : ''}`);
+    } catch (err) {
+      showToast(err.message || 'Tính lại GPA thất bại', 'error');
+    } finally {
+      setGpaLoadingMap(prev => {
+        const next = { ...prev };
+        delete next[student.id];
+        return next;
+      });
+    }
+  }
+
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <div className="space-y-5">
@@ -799,6 +1034,24 @@ export default function StudentListPage() {
           <p className="text-body-sm text-[#64748b] mt-0.5">Quản lý hồ sơ và thông tin học sinh toàn trường</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          {role === ROLES.BGH && (
+            <>
+              {/* Liên kết nhanh sang trang Cài đặt Hệ thống nơi chứa CRUD Lớp học & Môn học */}
+              <Link
+                to={ROUTES.BGH_SETTINGS}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-label-sm font-semibold text-[#334155] bg-white border border-[#cbd5e1] hover:bg-[#f8fafc] transition-colors shadow-sm"
+              >
+                <span className="material-symbols-outlined text-[18px] text-[#004ac6]" aria-hidden="true">class</span>
+                Quản lý Lớp &amp; Môn
+              </Link>
+              <button type="button"
+                onClick={() => setPromoteOpen(true)}
+                disabled={initialLoading || students.length === 0}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-label-sm font-semibold text-white bg-[#15803d] hover:bg-[#166534] transition-colors shadow-sm disabled:opacity-50">
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">upgrade</span>Kết chuyển lên lớp
+              </button>
+            </>
+          )}
           <button type="button"
             onClick={() => setFormModal({ open: true, mode: 'create', student: null })}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-label-sm font-semibold text-white bg-[#2563eb] hover:bg-[#1d4ed8] transition-colors shadow-sm">
@@ -933,7 +1186,9 @@ export default function StudentListPage() {
           {students.map((student, idx) => (
             <StudentCard key={student.id} student={student} idx={idx}
               onEdit={s => setFormModal({ open: true, mode: 'edit', student: s })}
-              onDelete={s => setDeleteTarget(s)} />
+              onDelete={s => setDeleteTarget(s)}
+              onRecalcGPA={handleRecalcGPA}
+              isRecalcing={!!gpaLoadingMap[student.id]} />
           ))}
         </div>
       ) : (
@@ -971,6 +1226,14 @@ export default function StudentListPage() {
         isOpen={importOpen} classes={classes}
         onClose={() => setImportOpen(false)}
         onImported={async () => { await fetchPage(); showToast('Import học sinh thành công'); }} />
+
+      <PromoteModal
+        isOpen={promoteOpen} students={students} classes={classes}
+        onClose={() => setPromoteOpen(false)}
+        onPromoted={async (res) => {
+          await fetchPage();
+          showToast(res?.message || 'Kết chuyển lên lớp thành công');
+        }} />
     </div>
   );
 }

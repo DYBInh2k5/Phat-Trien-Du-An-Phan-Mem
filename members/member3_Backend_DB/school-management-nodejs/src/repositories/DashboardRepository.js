@@ -148,6 +148,66 @@ export class DashboardRepository {
     }));
   }
 
+  /**
+   * Thống kê phân bố học lực thật toàn trường theo từng khối (10, 11, 12) từ bảng students (PBI-107).
+   * Dùng cả academic_rank (nếu có) và ngưỡng GPA Thông tư 22/2021 khi học sinh chỉ có điểm GPA.
+   * @async
+   * @returns {Promise<Array<{ name: string, excellent: number, good: number, fair: number, average: number, weak: number }>>}
+   */
+  async getAcademicDistributionByGrade() {
+    const res = await query(
+      `SELECT
+         COALESCE(sc.grade_level, NULLIF(substring(s.class_name from '^[0-9]+'), '')::int, 10) AS grade_level,
+         COUNT(*) FILTER (WHERE LOWER(COALESCE(s.academic_rank, '')) LIKE '%xuất sắc%' OR (COALESCE(s.academic_rank, '') = '' AND s.gpa >= 9.0)) AS excellent,
+         COUNT(*) FILTER (WHERE LOWER(COALESCE(s.academic_rank, '')) LIKE '%giỏi%' OR (COALESCE(s.academic_rank, '') = '' AND s.gpa >= 8.0 AND s.gpa < 9.0)) AS good,
+         COUNT(*) FILTER (WHERE LOWER(COALESCE(s.academic_rank, '')) LIKE '%khá%' OR (COALESCE(s.academic_rank, '') = '' AND s.gpa >= 6.5 AND s.gpa < 8.0)) AS fair,
+         COUNT(*) FILTER (WHERE LOWER(COALESCE(s.academic_rank, '')) LIKE '%trung bình%' OR LOWER(COALESCE(s.academic_rank, '')) = 'tb' OR (COALESCE(s.academic_rank, '') = '' AND s.gpa >= 5.0 AND s.gpa < 6.5)) AS average,
+         COUNT(*) FILTER (WHERE LOWER(COALESCE(s.academic_rank, '')) LIKE '%yếu%' OR LOWER(COALESCE(s.academic_rank, '')) LIKE '%chưa đạt%' OR (s.gpa IS NOT NULL AND s.gpa < 5.0)) AS weak
+       FROM students s
+       LEFT JOIN school_classes sc ON sc.class_name = s.class_name
+       WHERE s.status = 'ACTIVE' AND s.deleted_at IS NULL
+       GROUP BY 1
+       ORDER BY 1 ASC`
+    );
+    if (!res || !res.rows) return [];
+    return res.rows.map((row) => ({
+      name: `Khối ${row.grade_level}`,
+      'Xuất sắc': parseInt(row.excellent, 10) || 0,
+      'Giỏi': parseInt(row.good, 10) || 0,
+      'Khá': parseInt(row.fair, 10) || 0,
+      'Trung bình': parseInt(row.average, 10) || 0,
+      'Yếu': parseInt(row.weak, 10) || 0,
+    }));
+  }
+
+  /**
+   * Chuỗi số liệu GPA trung bình theo lớp (dùng làm sparkline thật cho KPI học lực — PBI-107).
+   * @async
+   * @returns {Promise<Array<{ label: string, rate: number }>>}
+   */
+  async getPassingRateByClass() {
+    const res = await query(
+      `SELECT
+         class_name,
+         COUNT(*) AS total,
+         COUNT(*) FILTER (WHERE gpa >= 5.0) AS passing
+       FROM students
+       WHERE status = 'ACTIVE' AND deleted_at IS NULL AND gpa IS NOT NULL
+       GROUP BY class_name
+       ORDER BY class_name ASC`
+    );
+    if (!res || !res.rows) return [];
+    return res.rows.map((row) => {
+      const total = parseInt(row.total, 10) || 0;
+      const passing = parseInt(row.passing, 10) || 0;
+      return {
+        label: row.class_name,
+        rate: total > 0 ? Math.round((passing / total) * 100) : 0,
+        count: total,
+      };
+    });
+  }
+
   // ── GVCN Dashboard ────────────────────────────────────────────────────────
 
   /**

@@ -107,3 +107,22 @@ NGÀY CẬP NHẬT: 17/11/2026 (TUẦN 10 / 15 TUẦN HỌC KỲ 2631 - VIETQR M
 - **`ProfilePage.jsx` (`/profile`) & `ErrorBoundary.jsx`**: Xem/chỉnh sửa hồ sơ cá nhân qua `PUT /api/auth/profile` + `AuthContext.updateUser()`, bọc `ErrorBoundary` toàn app trong `App.jsx`.
 - **`NotificationsPage.jsx`**: Nút *Đánh dấu tất cả đã đọc* (optimistic update) & `BroadcastModal` cho BGH (4 chế độ: Toàn trường / Vai trò / Khối / Lớp).
 - **`AttendancePage.jsx` (UAT-06)**: Dropdown chọn **Tiết học** (`0 = Đầu giờ GVCN`, `1..10 = Tiết GVBM`), tự điền môn từ TKB và ô `LateMinutesInput` khi chọn *Đi trễ*.
+
+---
+
+## Cập Nhật Tính Năng & Đồng Bộ Frontend (12/12/2026)
+
+- **`BGHTuitionPage.jsx` (PBI-68 & G13)**: Tích hợp 2 tab (`Học phí` + `Chờ duyệt` đối soát VietQR), bộ lọc nâng cao (tìm mã/tên HS, lớp, trạng thái, khoản thu), modal CRUD & Import Excel (`{ tuitions: rows }`). Chuẩn hóa thống nhất logic thanh toán qua `getTuitionAmounts()` và `isTuitionPaid()` cho KPI (`khoản thu đã thanh toán` / `khoản thu chưa thanh toán`), bộ lọc, bảng, `exportTuitionExcel()`, `Demo VietQR` và `handleApprove()`; hiển thị lỗi thực tế khi xóa thất bại ở `DeleteConfirmModal` và khóa nút xóa khoản đã thu tiền.
+- **`StudentGradebookPage.jsx` & `exportEngine.js`**: Kết hợp biểu đồ Recharts giao diện HSU với xử lý môn nhận xét `Đ`/`CĐ` (`KAN-150`); giữ đồng thời bộ hàm Excel học phí và `exportMembersToCSV()` (UTF-8 BOM).
+- **`SystemSettingsPage.jsx`, `KpiCardSparkline.jsx` & `stubs.js`**: Đồng bộ 3 tab mở rộng (`PBI-69`), sparkline KPI cho dashboard GV/GVCN/PH, sửa import `ClassesSubjectsTab.jsx` (`../api/stubs.js`) và khôi phục `createStub`.
+- **Kiểm thử**: `vite build` (696 modules) PASS & `vitest run` **13/13 PASS**.
+
+---
+
+## Cập Nhật Tính Năng, ESLint PBI-79 & Đồng Bộ Dependencies (13/12/2026)
+
+- **BGH duyệt/từ chối thanh toán học phí thủ công (G13)**: Hoàn thiện tải badge chờ duyệt ngay khi mount (`loadPendingPayments()`), đồng bộ lại cả 2 danh sách sau khi Duyệt/Từ chối, hiển thị lỗi ở nút Làm mới, sửa fallback `order_code`, bổ sung JSDoc tiếng Việt tại `stubs.js` và thêm `src/tests/BGHTuitionPage.test.jsx`.
+- **Sổ điểm & Quản lý học sinh (`GradebookPage.jsx`, `StudentListPage.jsx`)**: Thêm tab **Tổng kết cả năm (TT22)** (`GET /api/gradebooks/annual-summary`) & tab **Đơn phúc khảo** (`GET /api/gradebook/review-requests`); thêm nút **Tính lại GPA** (`POST /api/students/:id/calculate-gpa`), nút **Kết chuyển lên lớp** (chỉ `BGH`) kèm `PromoteModal` (`POST /api/students/promote`) và thêm `src/tests/StudentListPage.test.jsx`.
+- **`[PBI-79]` ESLint 9 React 18 + Vite 6**: Thêm `eslint.config.js` kèm `eslint@^9`, `@eslint/js@^9`, `globals`, `eslint-plugin-react-hooks@^5`, `eslint-plugin-react-refresh@^0.4`; sửa 11 lỗi `rules-of-hooks` ở `VietQrPaymentModal.jsx` và 1 lỗi `no-useless-escape` ở `ProfilePage.jsx`.
+- **Đồng bộ `package.json` / `package-lock.json`**: Quay về đúng phiên bản `upstream/main` (`autoprefixer ^10.6.1`, `recharts ^3.11.2`, `vite ^6.3.5`) để tránh xung đột với cả nhóm (chỉ bổ sung `devDependencies` ESLint).
+- **Kiểm thử**: `npm run lint` **PASS (0 errors)**, `vitest run` **19/19 PASS** (5/5 file test), `vite build` **PASS** (696 modules).
