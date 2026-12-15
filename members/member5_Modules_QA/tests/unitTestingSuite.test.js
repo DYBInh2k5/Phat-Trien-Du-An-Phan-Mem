@@ -11,6 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { calculateAverageSubjectScore, evaluateAcademicRank, convertGPA10To4 } from '../../member4_Logic_Security/gpaCalculationLogic.js';
 import { authorizeRoles, ROLES } from '../../member4_Logic_Security/rbacMiddleware.js';
 import { AuditLogger } from '../../member3_Backend_DB/school-management-nodejs/src/utils/AuditLogger.js';
+// KAN-199 / PBI-81: nhập GradeBookService để kiểm thử trực tiếp công thức
+// ĐTBmcn Thông tư 22: (ĐTBmhk1 + 2 × ĐTBmhk2) / 3 và hàm xếp loại cả năm,
+// thay vì dựng lại công thức trong test (tránh test "tự đúng").
+import { GradeBookService } from '../../member3_Backend_DB/school-management-nodejs/src/services/GradeBookService.js';
 import { formatTlv, crc16Ccitt, generateVietQrPayload, buildVietQrData } from '../../member3_Backend_DB/school-management-nodejs/src/utils/vietQrHelper.js';
 import { exportGradeBookToExcel, exportReportCardToPDF, exportTuitionReceiptToPDF, rankAcademicScore, generateReceiptLookupCode, buildScoreDistribution, exportScoreDistributionToExcel, buildSubjectScoreDistribution, buildAwardLists, exportAwardReportToExcel,
   buildGradebookImportTemplate, exportGradebookImportTemplateToExcel, validateGradebookImportRows,
@@ -1096,6 +1100,163 @@ export function runSystemUnitTests() {
   } catch (err) {
     failed += 1;
     console.error(`FAIL: [Test 47: hợp đồng bộ kiểm thử Playwright] -> ${err.message}`);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // KAN-199 / PBI-81 — Bộ kiểm thử hồi quy cho các bản vá siết RBAC và
+  // luồng Tổng kết Cả năm Thông tư 22.
+  //
+  // Bối cảnh: member3 vừa siết quyền các endpoint nhạy cảm (TKB, duyệt/khóa
+  // sổ toàn trường, khóa sổ môn học, cron cảnh báo) và bổ sung API tổng kết
+  // Cả năm. Bộ test này có nhiệm vụ "khóa" hành vi đó lại: nếu ai đó gỡ mất
+  // requireBGH / authorizeRoles khỏi route, test phải đỏ ngay.
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // ─── Test 48 — KAN-199: Công thức ĐTBmcn Cả năm theo Thông tư 22 ─────────
+  // ĐTBmcn = (ĐTBmhk1 + 2 × ĐTBmhk2) / 3, làm tròn 1 chữ số thập phân.
+  // Gọi trực tiếp GradeBookService.calculateAnnualSubjectScore của backend.
+
+  /** Hàm rút gọn để ca test đọc dễ hơn. */
+  const annualScoreQA = (hk1, hk2) => GradeBookService.calculateAnnualSubjectScore(hk1, hk2);
+
+  assertEqual('Test 48a: HK1=8.0, HK2=9.0 → Cả năm 8.7 (26/3 làm tròn)', annualScoreQA(8.0, 9.0), 8.7);
+  assertEqual('Test 48b: HK1=7.0, HK2=7.0 → Cả năm 7', annualScoreQA(7.0, 7.0), 7);
+  assertEqual('Test 48c: HK1=9.0, HK2=8.0 → Cả năm 8.3 (25/3 làm tròn)', annualScoreQA(9.0, 8.0), 8.3);
+  assertEqual('Test 48d: HK2 có trọng số gấp đôi HK1 (6.5 và 7.5 → 7.2)',
+    annualScoreQA(6.5, 7.5), 7.2);
+  assertEqual('Test 48e: Biên dưới HK1=0, HK2=10 → 6.7', annualScoreQA(0, 10), 6.7);
+  assertEqual('Test 48f: Chỉ có điểm HK1 → lấy nguyên HK1', annualScoreQA(6.5, null), 6.5);
+  assertEqual('Test 48g: Chỉ có điểm HK2 → lấy nguyên HK2', annualScoreQA(null, 7.5), 7.5);
+  assertEqual('Test 48h: Thiếu cả hai học kỳ → null (không bịa điểm 0)',
+    annualScoreQA(null, null), null);
+  assertEqual('Test 48i: Điểm 0 là giá trị hợp lệ, khác với "chưa nhập"',
+    annualScoreQA(0, 0), 0);
+
+  // ─── Test 49 — KAN-199: Xếp loại học tập Cả năm theo Điều 9 TT22 ─────────
+  // Xếp loại dựa đồng thời trên điểm các môn tính điểm và kết quả Đ/CĐ của
+  // các môn đánh giá bằng nhận xét (Giáo dục thể chất, Nghệ thuật...).
+
+  const rankQA = (scoreSubjects, commentSubjects = []) => GradeBookService
+    .evaluateTT22AcademicRank({ scoreSubjects, commentSubjects });
+
+  assertEqual('Test 49a: 8 môn đều 8.0 + nhận xét Đ → Tốt',
+    rankQA([8, 8, 8, 8, 8, 8, 8, 8], ['Đ', 'Đ']), 'Tốt');
+  assertEqual('Test 49b: 8 môn đều 7.0 → Khá (không đủ 6 môn từ 8.0)',
+    rankQA([7, 7, 7, 7, 7, 7, 7, 7], ['Đ']), 'Khá');
+  assertEqual('Test 49c: 8 môn đều 6.0 → Đạt', rankQA([6, 6, 6, 6, 6, 6, 6, 6], ['Đ']), 'Đạt');
+  assertEqual('Test 49d: Có môn dưới 3.5 → Chưa đạt',
+    rankQA([3, 3, 3, 3, 3, 3, 3, 3], ['Đ']), 'Chưa đạt');
+  assertEqual('Test 49e: Một môn 6.4 kéo cả lớp xuống Khá (dưới ngưỡng 6.5 của Tốt)',
+    rankQA([9, 9, 9, 9, 9, 9, 9, 6.4], ['Đ']), 'Khá');
+  assertEqual('Test 49f: Học sinh chỉ học môn nhận xét, toàn Đ → Đạt',
+    rankQA([], ['Đ', 'Đ', 'Đ']), 'Đạt');
+  assertEqual('Test 49g: Học sinh chỉ học môn nhận xét, có CĐ → Chưa đạt',
+    rankQA([], ['Đ', 'CĐ']), 'Chưa đạt');
+
+  // ─── Test 50 — KAN-199: Hợp đồng RBAC trên server.js (kiểm tra tĩnh) ─────
+  // Các route nhạy cảm phải còn middleware siết quyền. Đây là "hợp đồng"
+  // giữa member5 (QA) và member3 (Backend): gỡ middleware = test đỏ.
+  const serverFileQA = fileURLToPath(new URL(
+    '../../member3_Backend_DB/school-management-nodejs/server.js',
+    import.meta.url,
+  ));
+  let serverSrcQA = '';
+  try {
+    serverSrcQA = fs.readFileSync(serverFileQA, 'utf8');
+  } catch {
+    serverSrcQA = '';
+  }
+
+  /**
+   * Tìm dòng khai báo route trong server.js.
+   * @param {'get'|'post'|'put'|'delete'|'patch'} method Phương thức HTTP.
+   * @param {string} routePath Đường dẫn route, ví dụ '/api/schedules'.
+   * @returns {string} Nội dung dòng khai báo, hoặc '' nếu không thấy.
+   */
+  const routeLineQA = (method, routePath) => serverSrcQA
+    .split('\n')
+    .find((line) => line.includes("app." + method + "('" + routePath + "'")) || '';
+
+  const scheduleCreateLine = routeLineQA('post', '/api/schedules');
+  const scheduleDeleteLine = routeLineQA('delete', '/api/schedules');
+  const reportApproveLine = routeLineQA('post', '/api/reports/bgh/approve');
+  const reportLockAllLine = routeLineQA('post', '/api/reports/bgh/lock-all');
+  const reportUnlockLine = routeLineQA('post', '/api/reports/bgh/approve-unlock');
+  const gradeLockLine = routeLineQA('post', '/api/gradebook/lock');
+  const cronLine = routeLineQA('get', '/api/cron/daily-alerts');
+  const annualLine = routeLineQA('get', '/api/gradebooks/annual-summary');
+
+  assertEqual('Test 50a: POST /api/schedules yêu cầu Ban Giám Hiệu',
+    /requireBGH/.test(scheduleCreateLine), true);
+  assertEqual('Test 50b: DELETE /api/schedules yêu cầu Ban Giám Hiệu',
+    /requireBGH/.test(scheduleDeleteLine), true);
+  assertEqual('Test 50c: POST /api/reports/bgh/approve yêu cầu Ban Giám Hiệu',
+    /requireBGH/.test(reportApproveLine), true);
+  assertEqual('Test 50d: POST /api/reports/bgh/lock-all yêu cầu Ban Giám Hiệu',
+    /requireBGH/.test(reportLockAllLine), true);
+  assertEqual('Test 50e: POST /api/reports/bgh/approve-unlock yêu cầu Ban Giám Hiệu',
+    /requireBGH/.test(reportUnlockLine), true);
+  // LƯU Ý (14/12/2026): main đã siết thêm — /api/gradebook/lock chỉ còn
+  // BGH và GVCN (GV bị loại), khớp quy định "chỉ giáo viên chủ nhiệm được
+  // chốt sổ môn học của lớp mình". Test khóa lại chính sách mới này.
+  assertEqual('Test 50f: POST /api/gradebook/lock chỉ cho BGH/GVCN',
+    /authorizeRoles\('BGH',\s*'GVCN'\)/.test(gradeLockLine), true);
+  assertEqual('Test 50g: POST /api/gradebook/lock không mở cho GV/HS/PH',
+    /'(GV|HS|PH)'/.test(gradeLockLine), false);
+  assertEqual('Test 50h: GET /api/cron/daily-alerts dùng verifyCronOrBGH',
+    /verifyCronOrBGH/.test(cronLine), true);
+  assertEqual('Test 50i: verifyCronOrBGH có nhánh CRON_SECRET cho Vercel Cron',
+    /const verifyCronOrBGH[\s\S]{0,400}CRON_SECRET/.test(serverSrcQA), true);
+  assertEqual('Test 50j: verifyCronOrBGH fallback về JWT + requireBGH',
+    /const verifyCronOrBGH[\s\S]{0,600}requireBGH/.test(serverSrcQA), true);
+  assertEqual('Test 50k: Có API tổng kết Cả năm TT22',
+    /\/api\/gradebooks\/annual-summary/.test(annualLine), true);
+
+  // ─── Test 51 — KAN-199: Hành vi middleware thật với 5 vai trò ────────────
+  // Dùng rbacMiddleware.js của member4 (không dựng lại logic) để xác nhận
+  // HS/PH/GVCN không thể chạm vào các thao tác quản trị.
+  const bghOnlyQA = authorizeRoles('BGH');
+  // Khớp chính sách hiện hành trên main: khóa sổ môn học = BGH + GVCN.
+  const gradeLockQA = authorizeRoles('BGH', 'GVCN');
+
+  assertEqual('Test 51a: HS gọi thao tác chỉ-BGH → 403',
+    callMiddlewareQA(bghOnlyQA, { user: { role: ROLES.HS } }).status, 403);
+  assertEqual('Test 51b: PH gọi thao tác chỉ-BGH → 403',
+    callMiddlewareQA(bghOnlyQA, { user: { role: ROLES.PH } }).status, 403);
+  assertEqual('Test 51c: GVCN gọi thao tác chỉ-BGH → 403',
+    callMiddlewareQA(bghOnlyQA, { user: { role: ROLES.GVCN } }).status, 403);
+  assertEqual('Test 51d: GV gọi thao tác chỉ-BGH → 403',
+    callMiddlewareQA(bghOnlyQA, { user: { role: ROLES.GV } }).status, 403);
+  assertEqual('Test 51e: BGH gọi thao tác chỉ-BGH → đi tiếp',
+    callMiddlewareQA(bghOnlyQA, { user: { role: ROLES.BGH } }).nextCalled, true);
+  assertEqual('Test 51f: Thiếu token gọi thao tác chỉ-BGH → 401',
+    callMiddlewareQA(bghOnlyQA, {}).status, 401);
+  assertEqual('Test 51g: HS gọi khóa sổ môn học → 403',
+    callMiddlewareQA(gradeLockQA, { user: { role: ROLES.HS } }).status, 403);
+  assertEqual('Test 51h: PH gọi khóa sổ môn học → 403',
+    callMiddlewareQA(gradeLockQA, { user: { role: ROLES.PH } }).status, 403);
+  assertEqual('Test 51i: GVCN được khóa sổ môn học lớp mình → đi tiếp',
+    callMiddlewareQA(gradeLockQA, { user: { role: ROLES.GVCN } }).nextCalled, true);
+  assertEqual('Test 51j: GV (bộ môn) KHÔNG được khóa sổ môn học → 403',
+    callMiddlewareQA(gradeLockQA, { user: { role: ROLES.GV } }).status, 403);
+
+  // ─── Test 52 — KAN-199: Bộ gap detection phải phủ các endpoint mới ───────
+  // Bảo đảm báo cáo khoảng trống (gapDetection.test.js) không bị bỏ quên khi
+  // backend thêm/đổi endpoint, tránh tình trạng QA tưởng "đã phủ" nhưng không.
+  try {
+    const gapFileQA = fileURLToPath(new URL('gapDetection.test.js', import.meta.url));
+    const gapSrcQA = fs.readFileSync(gapFileQA, 'utf8');
+    assertEqual('Test 52a: Gap detection có ca cho /api/schedules',
+      /\/api\/schedules/.test(gapSrcQA), true);
+    assertEqual('Test 52b: Gap detection có ca cho lock-all toàn trường',
+      /lock-all/.test(gapSrcQA), true);
+    assertEqual('Test 52c: Gap detection có ca cho cron daily-alerts',
+      /daily-alerts/.test(gapSrcQA), true);
+    assertEqual('Test 52d: Gap detection có ca cho tổng kết Cả năm',
+      /annual-summary/.test(gapSrcQA), true);
+  } catch (err) {
+    failed += 1;
+    console.error(`FAIL: [Test 52: hợp đồng gap detection] -> ${err.message}`);
   }
 
   // ─── Summary ─────────────────────────────────────────────────────────────
