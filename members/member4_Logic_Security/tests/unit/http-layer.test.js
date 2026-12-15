@@ -1,4 +1,5 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import pino from 'pino';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
@@ -217,9 +218,10 @@ describe('authenticate + can', () => {
   const usersRepository = { findById: vi.fn(async (id) => users.get(id) ?? null) };
   const sessionStore = createSessionStore();
   const authenticate = createAuthenticate({ tokenService: tokens, sessionStore, usersRepository });
+  const testLimiter = rateLimit({ windowMs: 60_000, limit: 1000 });
   const app = miniApp((a) => {
-    a.get('/me', authenticate, (req, res) => res.json(req.user));
-    a.get('/bgh', authenticate, can('dashboard:bgh'), (_req, res) => res.json({}));
+    a.get('/me', testLimiter, authenticate, (req, res) => res.json(req.user));
+    a.get('/bgh', testLimiter, authenticate, can('dashboard:bgh'), (_req, res) => res.json({}));
     a.get('/no-auth', can('dashboard:bgh'), (_req, res) => res.json({}));
   });
   const token = (sid = 's1', extra = {}) => tokens.signAccess({ userId: USER_ID, sid, ...extra });

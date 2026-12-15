@@ -1,20 +1,10 @@
-/**
- * ==============================================================================
- * DỰ ÁN HỆ THỐNG QUẢN LÝ LỚP HỌC (HTQLLH) - THPT HSU
- * ==============================================================================
- * Tệp: members/member4_Logic_Security/src/modules/teaching-assignments/teaching-assignments.module.js
- * Vai trò: Phân hệ Phân công Giảng dạy GVBM theo Lớp/Môn/Học kỳ (PBI-56)
- * Kiến trúc: Clean Architecture - Repository / Service / Routes
- * Tác giả: Trần Quang Vinh (Member 4 - Logic & Security)
- * Ngày cập nhật: 07/12/2026
- * ==============================================================================
- */
 import { z } from 'zod';
 import { isManager } from '../../common/auth/permissions.js';
 import { Errors } from '../../common/errors/app-error.js';
 import { buildMeta, pagedQuery, paginationShape, toOffset } from '../../common/http/pagination.js';
 import { idParamSchema, uuidSchema } from '../../common/http/schemas.js';
 import { actorContext, withTransaction } from '../../db/transaction.js';
+import { assertYearOpen } from '../academic/year-guard.js';
 
 const SELECT = `
   SELECT ta.id, ta.teacher_id, t.user_id AS teacher_user_id, t.staff_code, u.full_name AS teacher_name,
@@ -76,37 +66,6 @@ export function createTeachingAssignmentsRepository(pool) {
       );
       return rows[0]?.id ?? null;
     },
-    /**
-     * Cập nhật phân công giảng dạy (đổi GV, lớp, môn hoặc học kỳ).
-     * Lấy school_year_id tương ứng từ bảng classes để bảo toàn FK ghép (semester_id, school_year_id).
-     * @param {string} id - UUID phân công cần cập nhật
-     * @param {{ teacherId?: string, classId?: string, subjectId?: string, semesterId?: string }} patch
-     * @param {import('pg').PoolClient} [client]
-     * @returns {Promise<boolean>} true nếu cập nhật thành công
-     */
-    async update(id, patch, client) {
-      const { rowCount } = await exec(client).query(
-        `UPDATE teaching_assignments ta
-         SET teacher_id = COALESCE($2, ta.teacher_id),
-             class_id = COALESCE($3, ta.class_id),
-             school_year_id = c.school_year_id,
-             subject_id = COALESCE($4, ta.subject_id),
-             semester_id = COALESCE($5, ta.semester_id)
-         FROM classes c
-         WHERE ta.id = $1
-           AND ta.deleted_at IS NULL
-           AND c.id = COALESCE($3, ta.class_id)
-           AND c.deleted_at IS NULL`,
-        [
-          id,
-          patch.teacherId ?? null,
-          patch.classId ?? null,
-          patch.subjectId ?? null,
-          patch.semesterId ?? null,
-        ],
-      );
-      return rowCount === 1;
-    },
     async softDelete(id, client) {
       const { rowCount } = await exec(client).query(
         'UPDATE teaching_assignments SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL',
@@ -133,6 +92,7 @@ export function createTeachingAssignmentsService({ pool, repo, audit }) {
       withTransaction(
         pool,
         async (client) => {
+          await assertYearOpen(client, { classId: input.classId });
           const id = await repo.create(input, client);
           if (!id) {
             throw Errors.notFound('Lớp');
@@ -148,13 +108,7 @@ export function createTeachingAssignmentsService({ pool, repo, audit }) {
         actorContext(actor),
       ),
 
-    /**
-     * Cập nhật thông tin phân công giảng dạy (chỉ ADMIN/BGH) và ghi Audit Log before/after.
-     * @param {object} actor - Người thực hiện đã xác thực
-     * @param {string} id - UUID phân công giảng dạy
-     * @param {{ teacherId?: string, classId?: string, subjectId?: string, semesterId?: string }} input
-     */
-    update: (actor, id, input) =>
+    remove: (actor, id) =>
       withTransaction(
         pool,
         async (client) => {
@@ -162,43 +116,8 @@ export function createTeachingAssignmentsService({ pool, repo, audit }) {
           if (!before) {
             throw Errors.notFound('Phân công giảng dạy');
           }
-          const updated = await repo.update(id, input, client);
-          if (!updated) {
-            throw Errors.notFound('Lớp');
-          }
-          const after = await repo.findById(id, client);
-          await audit.record(
-            actor,
-            'TEACHING_ASSIGNMENT_UPDATE',
-            {
-              entity: 'teaching_assignments',
-              entityId: id,
-              before: {
-                teacherId: before.teacher.id,
-                classId: before.class.id,
-                subjectId: before.subject.id,
-                semesterId: before.semester.id,
-              },
-              after: {
-                teacherId: after.teacher.id,
-                classId: after.class.id,
-                subjectId: after.subject.id,
-                semesterId: after.semester.id,
-              },
-            },
-            client,
-          );
-          return after;
-        },
-        actorContext(actor),
-      ),
-
-    remove: (actor, id) =>
-      withTransaction(
-        pool,
-        async (client) => {
-          const before = await repo.findById(id, client);
-          if (!before || !(await repo.softDelete(id, client))) {
+          await assertYearOpen(client, { classId: before.class.id });
+          if (!(await repo.softDelete(id, client))) {
             throw Errors.notFound('Phân công giảng dạy');
           }
           await audit.record(
@@ -224,17 +143,6 @@ const createBody = z.strictObject({
   subjectId: uuidSchema,
   semesterId: uuidSchema,
 });
-
-const updateBody = z
-  .strictObject({
-    teacherId: uuidSchema.optional(),
-    classId: uuidSchema.optional(),
-    subjectId: uuidSchema.optional(),
-    semesterId: uuidSchema.optional(),
-  })
-  .refine((body) => Object.keys(body).length > 0, {
-    message: 'Cần cung cấp ít nhất một trường để cập nhật phân công giảng dạy',
-  });
 
 const listQuery = z.strictObject({
   ...paginationShape,
@@ -265,14 +173,6 @@ export function teachingAssignmentsModule({ teachingAssignmentsService: svc }) {
         status: 201,
         schemas: { body: createBody },
         handler: (req) => svc.create(req.user, req.valid.body),
-      },
-      {
-        method: 'patch',
-        path: '/:id',
-        summary: 'Cập nhật phân công giảng dạy (đổi GV, lớp, môn hoặc học kỳ)',
-        permission: 'teaching:manage',
-        schemas: { params: idParamSchema, body: updateBody },
-        handler: (req) => svc.update(req.user, req.valid.params.id, req.valid.body),
       },
       {
         method: 'delete',

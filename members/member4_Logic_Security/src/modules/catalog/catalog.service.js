@@ -338,6 +338,7 @@ export function createCatalogService({ pool, catalogRepository: repo, scope, aud
     setHomeroom: (actor, classId, { teacherId }) =>
       write(actor, 'HOMEROOM_ASSIGN', 'classes', async (client) => {
         const klass = await requireClass(classId, client);
+        await requireOpenYear(klass.schoolYearId, client);
         if (!(await repo.findTeacher(teacherId, client))) {
           throw Errors.notFound('Giáo viên');
         }
@@ -348,6 +349,11 @@ export function createCatalogService({ pool, catalogRepository: repo, scope, aud
     enroll: (actor, classId, input) =>
       write(actor, 'ENROLLMENT_CREATE', 'enrollments', async (client) => {
         const klass = await requireClass(classId, client);
+        await requireOpenYear(klass.schoolYearId, client);
+        // Hồ sơ đã xóa mềm / không tồn tại => 404 (trước đây lọt xuống DB thành 409 / 422 khó hiểu).
+        if (!(await repo.studentExists(input.studentId, client))) {
+          throw Errors.notFound('Học sinh');
+        }
         const id = await repo.enroll(
           { ...input, classId, schoolYearId: klass.schoolYearId },
           client,

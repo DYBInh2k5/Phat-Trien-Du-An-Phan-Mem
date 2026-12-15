@@ -781,6 +781,84 @@ export default () =>
       fail(await call('get', `/students/${b.id}/conduct-suggestion`, { as: gv2Name }), 404);
     });
 
+    it('KAN-208: nhật ký rèn luyện — chỉ GVCN/BGH ghi; HS/PH chỉ xem của mình', async () => {
+      const [a, b] = s.students;
+      const body = {
+        studentId: a.id,
+        semesterId: s.hk1,
+        recordDate: '2025-11-20',
+        kind: 'KHEN_THUONG',
+        title: 'Nhặt được của rơi trả lại',
+      };
+      fail(await call('post', '/conduct-records', { as: gv2Name, body }), 404);
+      fail(await call('post', '/conduct-records', { as: s.hsUser, body }), 403);
+      fail(
+        await call('post', '/conduct-records', {
+          as: gvName,
+          body: { ...body, recordDate: '2026-03-01' },
+        }),
+        422,
+      );
+      const rec = ok(await call('post', '/conduct-records', { as: gvName, body }), 201);
+      ok(
+        await call('post', '/conduct-records', {
+          as: BGH,
+          body: { ...body, studentId: b.id, kind: 'VI_PHAM', title: 'Không mặc đồng phục' },
+        }),
+        201,
+      );
+      const own = ok(await call('get', '/conduct-records', { as: s.phUser }));
+      expect(own.map((r) => r.id)).toEqual([rec.id]);
+      fail(await call('get', `/conduct-records/${rec.id}`, { as: gv2Name }), 404);
+      const patched = ok(
+        await call('patch', `/conduct-records/${rec.id}`, {
+          as: gvName,
+          body: { description: 'Trả ví cho bạn lớp bên' },
+        }),
+      );
+      expect(patched.description).toBe('Trả ví cho bạn lớp bên');
+      ok(await call('delete', `/conduct-records/${rec.id}`, { as: BGH }));
+      expect(ok(await call('get', '/conduct-records', { as: s.hsUser }))).toEqual([]);
+    });
+
+    it('KAN-219: phúc khảo — PH gửi; sổ khóa thì không sửa điểm; BGH mở khóa, GV chấp nhận', async () => {
+      const [a, b] = s.students;
+      const body = {
+        studentId: a.id,
+        gradebookId: s.book,
+        componentCode: 'CK',
+        reason: 'Con tôi nghĩ bài cuối kỳ bị chấm sót câu 3',
+      };
+      fail(
+        await call('post', '/grade-review-requests', {
+          as: s.phUser,
+          body: { ...body, studentId: b.id },
+        }),
+        404,
+      );
+      const review = ok(await call('post', '/grade-review-requests', { as: s.phUser, body }), 201);
+      expect(review).toMatchObject({ status: 'PENDING', originalScore: 9 });
+      fail(await call('post', '/grade-review-requests', { as: s.hsUser, body }), 409);
+      fail(await call('get', `/grade-review-requests/${review.id}`, { as: gv2Name }), 404);
+      const approve = { decision: 'APPROVED', newScore: 9.5, note: 'Chấm lại câu 3' };
+      fail(
+        await call('post', `/grade-review-requests/${review.id}/review`, {
+          as: gvName,
+          body: approve,
+        }),
+        409,
+      );
+      ok(await call('post', `/gradebooks/${s.book}/unlock`, { as: BGH, body: { reason: REASON } }));
+      const done = ok(
+        await call('post', `/grade-review-requests/${review.id}/review`, {
+          as: gvName,
+          body: approve,
+        }),
+      );
+      expect(done).toMatchObject({ status: 'APPROVED', newScore: 9.5, currentScore: 9.5 });
+      ok(await call('post', `/gradebooks/${s.book}/lock`, { as: gvName }));
+    });
+
     it('cảnh báo: gửi theo role + user; tiếp nhận / bỏ qua; người ngoài không đụng được', async () => {
       const alert = ok(
         await call('post', '/alerts', {

@@ -1,16 +1,4 @@
-# HTQLLH School API v2 — Member 4: Logic & Security (Node.js · Express 5 · Neon Postgres)
-
-> **Phụ trách**: Trần Quang Vinh (`member4_Logic_Security`)
-> **Tương thích hệ thống nhóm**:
-> - Giữ nguyên 3 file adapter ở root phục vụ QA Suite (`member5_Modules_QA`) và tài liệu RTM: [`gpaCalculationLogic.js`](gpaCalculationLogic.js), [`jwtAuthMiddleware.js`](jwtAuthMiddleware.js), [`rbacMiddleware.js`](rbacMiddleware.js).
-> - Giữ nguyên sơ đồ kiến trúc CSDL 26 bảng: [`docs/HTQLLH_ERD.drawio`](docs/HTQLLH_ERD.drawio) và tài liệu OpenAPI 3.1: [`docs/openapi.json`](docs/openapi.json).
->
-> **Độ phủ 5 PBI Sprint 6 trong module Member 4 v2**:
-> - `PBI-40`: Chặn HS/PH/GV gọi `/api/v1/dashboard/bgh` & `/api/v1/reports/bgh`, lọc BOLA 2 tầng (`scope.js` + `v_user_accessible_students`) tại `/students`, `/students/:id/grades`, `/attendance`, `/leave-requests`.
-> - `PBI-45`: RBAC 2 tầng cho khóa/khóa hàng loạt/duyệt/mở khóa sổ điểm (`/gradebooks/lock-all`, `/:id/approve|lock|unlock`), xác thực `/classes` & `/subjects`, liên kết `students.user_id` + `student_code` (claim `stc` trong JWT).
-> - `PBI-53`: Trung tâm Cảnh báo Hệ thống (`OPEN/ACKNOWLEDGED/DISMISSED`, `/alerts/:id/acknowledge`, `/alerts/:id/dismiss`, `/alerts/dismiss-all`) kèm Audit Log + `recentActivity` trong `/dashboard/bgh`.
-> - `PBI-56`: Phân hệ Phân công Giảng dạy CRUD đầy đủ (`GET/POST/PATCH/DELETE /api/v1/teaching-assignments`, chỉ ADMIN/BGH ghi/sửa/xóa) + ràng buộc GVBM đúng lớp/môn/học kỳ (`scope.isAssignedTeacher`).
-> - `PBI-65`: Trigger `trg_audit_logs_no_update_delete` / `trg_audit_logs_no_truncate`, bắt buộc lý do ≥ 20 ký tự khi sửa điểm sau duyệt (BR-05) & API `POST /api/v1/gradebooks/:id/reject` trả sổ về `DRAFT` kèm cảnh báo GV.
+# HTQLLH School API v2 (Node.js · Express 5 · Neon Postgres)
 
 API quản lý trường học: tài khoản & phân quyền, danh mục (năm học, học kỳ, môn, lớp), hồ sơ học sinh – phụ huynh,
 phân công giảng dạy, sổ điểm theo **Thông tư 22**, điểm danh, đơn xin nghỉ, trung tâm cảnh báo, dashboard và nhật ký
@@ -181,17 +169,21 @@ Phân quyền 2 tầng:
 2. **Phạm vi dữ liệu** (`src/common/auth/scope.js`, chống BOLA): HS chỉ thấy mình, PH thấy con, GV thấy HS lớp mình
    chủ nhiệm/dạy, ADMIN/BGH thấy toàn trường. Truy cập hồ sơ ngoài phạm vi trả **404** (không lộ sự tồn tại).
 
-| Nghiệp vụ                        | Ai được làm                                               |
-| -------------------------------- | --------------------------------------------------------- |
-| Duyệt / trả sổ điểm, mở khóa sổ  | ADMIN, BGH                                                |
-| Khóa sổ điểm                     | ADMIN, BGH, GVCN của lớp                                  |
-| Nhập điểm, nộp sổ                | GV **được phân công** đúng lớp + môn + học kỳ (sai → 403) |
-| Phân công giảng dạy / chủ nhiệm  | ADMIN, BGH                                                |
-| Duyệt đơn xin nghỉ               | ADMIN, BGH, GVCN lớp hiện tại của học sinh                |
-| Dashboard BGH, nhật ký kiểm toán | ADMIN, BGH (HS/PH/GV → 403)                               |
-| Dashboard GVCN                   | ADMIN, BGH, GV (HS/PH → 403)                              |
-| Cảnh báo                         | Xem/xử lý: người nhận (cán bộ). Tạo: ADMIN, BGH           |
-| Quản lý tài khoản                | ADMIN                                                     |
+| Nghiệp vụ                         | Ai được làm                                                       |
+| --------------------------------- | ----------------------------------------------------------------- |
+| Duyệt / trả sổ điểm, mở khóa sổ   | ADMIN, BGH                                                        |
+| Khóa sổ điểm                      | ADMIN, BGH, GVCN của lớp                                          |
+| Nhập điểm, nộp sổ                 | GV **được phân công** đúng lớp + môn + học kỳ (sai → 403)         |
+| Xem sổ điểm                       | ADMIN, BGH, GVCN (mọi môn của lớp), GVBM (chỉ môn được phân công) |
+| Ghi / sửa / xóa nhật ký rèn luyện | ADMIN, BGH, GVCN của lớp (GVBM → 403)                             |
+| Gửi đơn phúc khảo                 | HS (cho mình), PH (cho con); người khác → 404                     |
+| Duyệt đơn phúc khảo               | ADMIN, BGH, GVBM được phân công môn đó                            |
+| Phân công giảng dạy / chủ nhiệm   | ADMIN, BGH                                                        |
+| Duyệt đơn xin nghỉ                | ADMIN, BGH, GVCN lớp hiện tại của học sinh                        |
+| Dashboard BGH, nhật ký kiểm toán  | ADMIN, BGH (HS/PH/GV → 403)                                       |
+| Dashboard GVCN                    | ADMIN, BGH, GV (HS/PH → 403)                                      |
+| Cảnh báo                          | Xem/xử lý: người nhận (cán bộ). Tạo: ADMIN, BGH                   |
+| Quản lý tài khoản                 | ADMIN                                                             |
 
 Access token (JWT HS256, 15 phút) chứa `sub` (uuid) và `stc` (mã học sinh với tài khoản HS). Role **không** nằm trong
 token mà đọc từ DB mỗi request, nên thu hồi role có hiệu lực ngay. Refresh token xoay vòng; dùng lại token cũ sẽ thu
@@ -350,6 +342,7 @@ bằng `rateLimit: { limit, windowMs }` trong route, Swagger tự ghi dòng **Gi
 | `PUT /users/me/password`            | 5 lần / 15 phút | dò mật khẩu hiện tại bằng token đánh cắp được |
 | `POST /uploads/signature`           | 30 lần / phút   | tốn quota Cloudinary                          |
 | `POST /leave-requests`              | 20 lần / giờ    | spam đơn => spam thông báo GVCN               |
+| `POST /grade-review-requests`       | 20 lần / giờ    | spam đơn => spam thông báo GVBM               |
 | `POST /alerts`                      | 60 lần / giờ    | mỗi cảnh báo đẩy thông báo tới nhiều người    |
 | `POST /notifications/realtime/auth` | 60 lần / phút   | pusher-js xin chữ ký mỗi lần kết nối lại      |
 
@@ -447,9 +440,13 @@ DRAFT ──submit──▶ SUBMITTED ──approve──▶ APPROVED ──lock
 - Khi khóa sổ, trigger chụp ĐTBmhk vào `subject_term_results`.
 - **Công bố điểm:** HS/PH chỉ thấy điểm khi sổ đã được BGH duyệt (`APPROVED` / `LOCKED`), đúng lúc họ nhận thông báo
   `GRADES_PUBLISHED`. Trong `GET /students/:id/grades`, môn chưa duyệt vẫn hiện nhưng không có điểm (`published:
-  false`), và học lực chỉ xếp khi mọi môn đã công bố. ADMIN/BGH và GV chủ nhiệm / dạy lớp của em đó thấy cả điểm nháp.
-  GV đồng thời là phụ huynh của một em ở lớp mình không dạy thì chỉ thấy như phụ huynh.
+  false`), và học lực chỉ xếp khi mọi môn đã công bố. ADMIN/BGH và GVCN lớp của em đó thấy cả điểm nháp mọi môn;
+  GV bộ môn chỉ thấy điểm nháp môn mình được phân công, môn khác thấy như HS/PH. GV đồng thời là phụ huynh của một em ở
+  lớp mình không dạy thì chỉ thấy như phụ huynh.
 - `audit_logs` chỉ cho INSERT: trigger chặn UPDATE / DELETE / TRUNCATE.
+- **Phúc khảo** (`/grade-review-requests`): HS/PH gửi cho một đầu điểm đã công bố (môn cho điểm số), mỗi đầu điểm 1
+  đơn đang chờ. GVBM được phân công hoặc BGH chấp nhận (`newScore`, sửa điểm kèm audit) hoặc từ chối (cần `note`). Sổ
+  `LOCKED` thì chấp nhận trả 409: BGH phải mở khóa trước.
 
 ## Định dạng response
 
@@ -461,7 +458,8 @@ DRAFT ──submit──▶ SUBMITTED ──approve──▶ APPROVED ──lock
 ```
 
 Danh sách có phân trang (`?page=&limit=`, mặc định 20, tối đa 100, luôn trả `meta`): `/users`, `/students`,
-`/gradebooks`, `/teaching-assignments`, `/attendance`, `/leave-requests`, `/alerts`, `/audit-logs`. Các danh mục nhỏ, có
+`/gradebooks`, `/teaching-assignments`, `/attendance`, `/leave-requests`, `/conduct-records`, `/grade-review-requests`,
+`/alerts`, `/audit-logs`. Các danh mục nhỏ, có
 giới hạn tự nhiên (năm học, học kỳ, môn, giáo viên, lớp, học sinh trong một lớp) trả đủ một lần, không có `meta`.
 
 Quy ước verb: `PATCH` = sửa một phần tài nguyên; `PUT` = thay thế (điểm, mật khẩu, GVCN); **hành động chuyển trạng

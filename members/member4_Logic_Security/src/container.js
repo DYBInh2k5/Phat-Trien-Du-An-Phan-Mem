@@ -34,10 +34,20 @@ import { createCatalogRepository } from './modules/catalog/catalog.repository.js
 import { catalogModule } from './modules/catalog/catalog.routes.js';
 import { createCatalogService } from './modules/catalog/catalog.service.js';
 import {
+  conductModule,
+  createConductRepository,
+  createConductService,
+} from './modules/conduct/conduct.module.js';
+import {
   createDashboardRepository,
   createDashboardService,
   dashboardModule,
 } from './modules/dashboard/dashboard.module.js';
+import {
+  createGradeReviewsRepository,
+  createGradeReviewsService,
+  gradeReviewsModule,
+} from './modules/grade-reviews/grade-reviews.module.js';
 import { createGradebooksRepository } from './modules/gradebooks/gradebooks.repository.js';
 import { gradebooksModule, studentGradesModule } from './modules/gradebooks/gradebooks.routes.js';
 import { createGradebooksService } from './modules/gradebooks/gradebooks.service.js';
@@ -160,6 +170,14 @@ export function buildContainer({
     leaveRequestsRepository: createLeaveRequestsRepository(pool),
     studentsService,
   });
+  const conductService = createConductService({
+    ...shared,
+    conductRepository: createConductRepository(pool),
+  });
+  const gradeReviewsService = createGradeReviewsService({
+    ...shared,
+    gradeReviewsRepository: createGradeReviewsRepository(pool),
+  });
   const dashboardService = createDashboardService({
     dashboardRepository: createDashboardRepository(pool),
   });
@@ -199,6 +217,8 @@ export function buildContainer({
       gradebooksModule({ gradebooksService }),
       attendanceModule({ attendanceService }),
       leaveRequestsModule({ leaveRequestsService }),
+      conductModule({ conductService }),
+      gradeReviewsModule({ gradeReviewsService }),
       alertsModule({ alertsService }),
       dashboardModule({ dashboardService }),
       uploadsModule({ mediaService }),

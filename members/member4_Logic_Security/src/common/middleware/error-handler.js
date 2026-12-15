@@ -47,6 +47,17 @@ export function createErrorHandler({ logger, isProduction }) {
         .status(413)
         .json(body(req.id, ERROR_CODES.PAYLOAD_TOO_LARGE, 'Dữ liệu gửi lên quá lớn'));
     }
+    // Lỗi 4xx do Express / thư viện ném (vd URL có mã %XX hỏng => URIError status 400):
+    // giữ mã 4xx, KHÔNG trả nguyên message của thư viện ra ngoài.
+    const clientStatus = err?.status ?? err?.statusCode;
+    if (
+      err instanceof URIError ||
+      (Number.isInteger(clientStatus) && clientStatus >= 400 && clientStatus < 500)
+    ) {
+      return res
+        .status(Number.isInteger(clientStatus) && clientStatus < 500 ? clientStatus : 400)
+        .json(body(req.id, ERROR_CODES.BAD_REQUEST, 'Yêu cầu không hợp lệ'));
+    }
     const pg = typeof err?.code === 'string' ? PG_ERRORS[err.code] : undefined;
     if (pg) {
       const [status, code, message] = pg;

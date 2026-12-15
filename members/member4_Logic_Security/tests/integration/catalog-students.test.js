@@ -319,35 +319,6 @@ describe.skipIf(!hasDatabase)('Catalog, Students, Teaching assignments', () => {
       );
 
       h.expectError(
-        await h.api('patch', `/teaching-assignments/${assignment.id}`, {
-          as: 'gv.chi',
-          body: { teacherId: h.ids['teacher:gv.an'] },
-        }),
-        403,
-      );
-      h.expectError(
-        await h.api('patch', `/teaching-assignments/${assignment.id}`, {
-          as: 'bgh.lan',
-          body: {},
-        }),
-        422,
-      );
-      const updatedAssignment = h.expectOk(
-        await h.api('patch', `/teaching-assignments/${assignment.id}`, {
-          as: 'bgh.lan',
-          body: { teacherId: h.ids['teacher:gv.an'] },
-        }),
-      );
-      expect(updatedAssignment.teacher.id).toBe(h.ids['teacher:gv.an']);
-      // Hoàn tác về gv.chi để giữ nguyên ngữ cảnh kiểm tra xóa mềm bên dưới
-      h.expectOk(
-        await h.api('patch', `/teaching-assignments/${assignment.id}`, {
-          as: 'bgh.lan',
-          body: { teacherId: h.ids['teacher:gv.chi'] },
-        }),
-      );
-
-      h.expectError(
         await h.api('delete', `/teaching-assignments/${assignment.id}`, { as: 'gv.chi' }),
         403,
       );

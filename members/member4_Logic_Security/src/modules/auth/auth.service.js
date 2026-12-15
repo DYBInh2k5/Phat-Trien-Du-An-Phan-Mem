@@ -3,6 +3,7 @@ import { NO_LOGIN_GUARD } from '../../common/auth/login-guard.js';
 import { hasRole, ROLES } from '../../common/auth/permissions.js';
 import { AppError, Errors } from '../../common/errors/app-error.js';
 import { ERROR_CODES } from '../../common/errors/error-codes.js';
+import { sanitizeText } from '../../common/http/schemas.js';
 import { withTransaction } from '../../db/transaction.js';
 import { NO_NOTIFIER } from '../notifications/notifications.module.js';
 import { toPublicUser } from '../users/users.repository.js';
@@ -102,7 +103,8 @@ export function createAuthService({
           }
           username = `${base}.${randomBytes(3).toString('hex')}`;
         }
-        const fullName = (profile.name ?? '').trim().slice(0, 100) || base;
+        // Tên từ Google cũng chuẩn hóa như tên nhập tay (NFC, bỏ ký tự vô hình / điều khiển).
+        const fullName = sanitizeText(profile.name ?? '').slice(0, 100) || base;
         const id = await usersRepository.create(
           { username, passwordHash, fullName, email: profile.email, hasPassword: false },
           client,

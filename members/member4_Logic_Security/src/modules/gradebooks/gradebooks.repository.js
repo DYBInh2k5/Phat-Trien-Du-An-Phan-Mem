@@ -51,14 +51,21 @@ const toEntry = (r) => ({
 export function createGradebooksRepository(pool) {
   const exec = (client) => client ?? pool;
   return {
-    async list({ classIds, classId, semesterId, status, limit, offset }, client) {
+    /** viewerUserId = null: xem mọi sổ; ngược lại chỉ sổ của lớp chủ nhiệm hoặc lớp + môn + HK được phân công. */
+    async list({ viewerUserId, classId, semesterId, status, limit, offset }, client) {
       const { rows, total } = await pagedQuery(exec(client), {
         sql: `${HEADER}
-           AND ($1::uuid[] IS NULL OR g.class_id = ANY($1))
+           AND ($1::uuid IS NULL
+                OR g.class_id IN (SELECT h.class_id FROM v_current_homerooms h WHERE h.teacher_user_id = $1)
+                OR EXISTS (SELECT 1 FROM teaching_assignments ta
+                           JOIN teachers t ON t.id = ta.teacher_id
+                           WHERE t.user_id = $1 AND t.deleted_at IS NULL AND ta.deleted_at IS NULL
+                             AND ta.class_id = g.class_id AND ta.subject_id = g.subject_id
+                             AND ta.semester_id = g.semester_id))
            AND ($2::uuid IS NULL OR g.class_id = $2)
            AND ($3::uuid IS NULL OR g.semester_id = $3)
            AND ($4::text IS NULL OR g.status = $4)`,
-        params: [classIds, classId ?? null, semesterId ?? null, status ?? null],
+        params: [viewerUserId, classId ?? null, semesterId ?? null, status ?? null],
         orderBy: 'sy.code DESC, sm.code, c.name COLLATE natural_vi, s.code, g.id',
         limit,
         offset,
@@ -91,24 +98,6 @@ export function createGradebooksRepository(pool) {
         [id, from, to],
       );
       return rowCount === 1;
-    },
-
-    /**
-     * Khóa toàn bộ sổ điểm đang ở trạng thái APPROVED của một học kỳ (PBI-45).
-     * Trigger DB tự điền locked_at/locked_by, chụp ĐTBmhk vào subject_term_results và ghi audit từng sổ.
-     * @param {string} semesterId - UUID học kỳ cần khóa sổ hàng loạt
-     * @param {import('pg').PoolClient} [client]
-     * @returns {Promise<string[]>} Danh sách UUID các sổ điểm vừa được khóa
-     */
-    async lockAllApprovedBySemester(semesterId, client) {
-      const { rows } = await exec(client).query(
-        `UPDATE gradebooks
-         SET status = 'LOCKED'
-         WHERE semester_id = $1 AND status = 'APPROVED' AND deleted_at IS NULL
-         RETURNING id`,
-        [semesterId],
-      );
-      return rows.map((r) => r.id);
     },
 
     async listEntries(gradebookId, client) {

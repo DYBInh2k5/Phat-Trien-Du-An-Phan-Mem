@@ -42,6 +42,11 @@ export function createApp({ config, pool, logger, pusher, redis, google }) {
     }),
   );
   app.use(helmet());
+  // Dữ liệu điểm / hồ sơ học sinh là dữ liệu cá nhân: trình duyệt và proxy dùng chung không được lưu cache.
+  app.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
   app.use(cors({ origin: config.corsOrigins.length > 0 ? config.corsOrigins : false }));
   app.use(express.json({ limit: '1mb' }));
   if (container.dispatcher) {

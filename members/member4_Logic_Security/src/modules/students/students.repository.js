@@ -144,6 +144,12 @@ export function createStudentsRepository(pool) {
     /** Tìm PH theo SĐT để 1 PH nhiều con dùng chung một hồ sơ; chưa có thì tạo mới. */
     async upsertGuardian({ fullName, phone, email, occupation }, client) {
       if (phone) {
+        // Khóa theo SĐT tới hết transaction: 2 request thêm cùng SĐT không cùng lúc "không thấy"
+        // rồi cùng tạo hồ sơ PH trùng (đã gặp: 8 request song song => 5 hồ sơ trùng).
+        await exec(client).query(
+          "SELECT pg_advisory_xact_lock(hashtext('guardian-phone:' || $1))",
+          [phone],
+        );
         const { rows } = await exec(client).query(
           'SELECT id FROM guardians WHERE phone = $1 AND deleted_at IS NULL ORDER BY created_at LIMIT 1',
           [phone],
